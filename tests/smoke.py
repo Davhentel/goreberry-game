@@ -1,0 +1,186 @@
+import json
+import os
+import shutil
+
+from playwright.sync_api import sync_playwright
+
+
+def run(p):
+    errors = []
+    p.set_default_timeout(8000)
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    p.on(
+        "console", lambda msg: errors.append(msg.text) if msg.type == "error" else None
+    )
+    p.goto(os.getenv("URL", "http://127.0.0.1:4173/goreberry-game/"))
+    p.wait_for_selector("nav")
+
+    def tap(s):
+        p.get_by_text(s, exact=True).first.tap()
+
+    def click(css):
+        p.locator(css).first.tap()
+
+    def state():
+        return p.evaluate("JSON.parse(localStorage.getItem('verbogyo'))")
+
+    def tab(n):
+        p.locator("nav button").nth(n).tap()
+
+    def size(w, h):
+        p.set_viewport_size(dict(width=w, height=h))
+
+    def scrollcheck():
+        for i in [1, 2, 3, 4, 5, 6, 7, 8]:
+            if i == 8:
+                click(".settings")
+            else:
+                tab(i)
+            over = p.locator(".scroll").evaluate(
+                "(e)=>[e.scrollWidth-e.clientWidth, e.scrollHeight-e.clientHeight]"
+            )
+            assert over[0] <= 1, (i, p.viewport_size, over)
+            assert p.evaluate("document.documentElement.scrollHeight<=innerHeight")
+
+    size(375, 812)
+    click(".rotate")
+    scrollcheck()
+    tab(0)
+    for w, h in [(568, 320), (844, 390), (1366, 768)]:
+        size(w, h)
+        scrollcheck()
+        tab(0)
+    print("panels ok")
+    size(640, 360)
+    click(".settings")
+    tap("Kétkaros")
+    click(".switch:last-child")
+    assert state()["settings"]["twin"]
+    p.reload()
+    click(".settings")
+    assert p.locator("button.selected").count() >= 2
+    with p.expect_download() as downloaded:
+        tap("JSON exportálása")
+    assert json.load(open(downloaded.value.path())) == state()
+    tap("Archero Automata")
+    p.on("dialog", lambda d: d.accept())
+    p.locator("input[type=file]").set_input_files(str(downloaded.value.path()))
+    p.get_by_text("Mentés betöltve.").wait_for()
+    assert state()["settings"]["twin"]
+    print("settings and saved file ok")
+    tab(7)
+    click(".panel .money")
+    tap("Összes karakter feloldása")
+    tap("Összes pálya feloldása")
+    tap("+10 Ultimátum fegyver")
+    p.get_by_role("switch", name="Isten mód").tap()
+    assert (
+        state()["gold"] == 10500
+        and state()["unlocked"] == 500
+        and len(state()["characters"]) == 9
+        and len(state()["bag"]) == 15
+    )
+    p.locator("input[type=search]").fill("Káosz-katana")
+    click(".spawn button")
+    assert state()["upgrades"][92] == 1
+    tap("Képességek")
+    p.locator("input[type=search]").fill("Kövér Szív")
+    click(".spawn button")
+    tab(2)
+    tap("FELSZERELÉS")
+    assert state()["equipped"][1] == 104
+    tab(1)
+    tap("Pestis Pál")
+    tap("Kiválasztás")
+    assert state()["hero"] == 8
+    tab(7)
+    p.locator("input[type=number]").fill("500")
+    tap("Ugrás")
+    p.wait_for_selector(".hud")
+    assert state()["level"] == 500
+    assert "141 / 141" in p.inner_text(".health")
+    print("admin ok")
+    client = p.context.new_cdp_session(p)
+
+    def touch(kind, pts):
+        client.send(
+            "Input.dispatchTouchEvent",
+            {
+                "type": "touch" + kind,
+                "touchPoints": [{"id": i, "x": x, "y": y} for i, x, y in pts],
+            },
+        )
+
+    touch("Start", [(1, 100, 170)])
+    touch("Start", [(1, 100, 170), (2, 480, 150)])
+    touch("Move", [(1, 155, 190), (2, 443, 120)])
+    p.wait_for_timeout(450)
+    touch("End", [])
+    click(".dash")
+    p.wait_for_selector(".dash:disabled")
+    click(".hud button")
+    tap("ADMIN")
+    p.get_by_role("switch", name="Együtéses ölés").tap()
+    tap("3×")
+    p.locator("input[type=number]").fill("1")
+    tap("Ugrás")
+    click(".hud button")
+    tap("Beállítások")
+    tap("Archero Automata")
+    click('button[aria-label="Bezárás"]')
+    tap("Folytatás")
+    p.keyboard.down("KeyD")
+    p.wait_for_timeout(700)
+    p.keyboard.up("KeyD")
+    p.wait_for_selector(".choices", timeout=9000)
+    before = state()["gold"]
+    click(".draft .row button")
+    assert state()["gold"] == before - 100
+    click(".choices button")
+    p.wait_for_selector(".choices", timeout=9000)
+    click(".draft .row button:last-child")
+    click(".choices button")
+    p.get_by_text("Győzelem!").wait_for(timeout=9000)
+    assert sum(state()["journal"]) == 15 and state()["gold"] == before - 100 + 150
+    tap("A Kínzó-Tábor")
+    tab(7)
+    tap("10×")
+    tap("Főboss-szoba")
+    p.get_by_text("Győzelem!").wait_for()
+    assert state()["journal"][32] == 1
+    tap("A Kínzó-Tábor")
+    print("combat ok")
+    tab(7)
+    click("button.danger")
+    tap("Folytatás")
+    tap("Mégse")
+    assert state()["gold"] > 0
+    click("button.danger")
+    tap("Folytatás")
+    tap("Végleges törlés")
+    p.wait_for_selector("nav")
+    p.wait_for_timeout(450)
+    assert p.evaluate("localStorage.length") == 0
+    p.evaluate("localStorage.setItem('verbogyo','not JSON')")
+    p.reload()
+    click(".settings")
+    tap("Kétkaros")
+    assert state()["version"] == 1 and state()["unlocked"] == 1
+    print("reset and corrupt save ok")
+    p.evaluate("""localStorage.setItem("verbogyo", JSON.stringify({
+     version:0,currencies:{gold:132},unlockedLevel:700,hero:12,settings:{gore:6}
+ }))""")
+    p.reload()
+    click(".settings")
+    tap("Kétkaros")
+    migrated = state()
+    assert migrated["gold"] == 132 and migrated["hero"] == 0
+    assert migrated["unlocked"] == 500 and migrated["settings"]["gore"] == 2
+    assert not errors, errors[:5]
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        with pw.chromium.launch(executable_path=shutil.which("chromium")) as browser:
+            run(browser.new_page(has_touch=True, is_mobile=True))

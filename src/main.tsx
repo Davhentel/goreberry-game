@@ -20,14 +20,18 @@ import { asset, heroes, worldIndex, worlds } from './catalog'
 import { Room, type Hud, type Screen } from './engine/Room'
 import { enableAudio, tone } from './engine/Audio'
 import { update, useGame, type Cheats } from './store/gameStore'
-import { Admin, Icon, Levels, Money, Panel, Preferences, Section, tabs } from './Panels'
+import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
 import { SkillSystem } from './engine/SkillSystem'
+import { BattleInfo, Levels, Modes, Rewards, RoomInfo } from './components/Worlds'
+import { daily, type RunMode } from './data/biomes20'
+import type { Run } from './engine/Room'
 import './styles.css'
 import './characters.css'
 import './components/draft.css'
+import './components/worlds.css'
 
-function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
+function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode) => void }) {
   const s = useGame()
   useEffect(() => {
     loadHero(s.hero)
@@ -55,8 +59,9 @@ function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
       >
         <HeroImage id={s.hero} alt={heroes[s.hero].name} />
       </button>
+      <Modes start={play} />
       <div className="start">
-        <button onClick={play} className="launch">
+        <button onClick={() => play('campaign')} className="launch">
           <Play fill="currentColor" />
           <span>
             MÉSZÁRLÁS
@@ -88,22 +93,26 @@ function App() {
     skills: new SkillSystem(),
     carry: undefined as Room['carry'] | undefined,
   }))
-  const bossOnly = useRef(false)
-  function play(level: number, boss = false, continuing = false) {
+  const current = useRef<Run>({ mode: 'campaign', level: 1, trial: daily() })
+  function play(level: number, mode: RunMode = 'campaign', continuing = false) {
     if (continuing && engine.current) {
       queued.skills = engine.current.skills
       queued.carry = engine.current.carry
     }
-    bossOnly.current = boss
+    current.current = { level, mode, trial: continuing ? current.current.trial : daily() }
     enableAudio()
-    update((g) => {
-      g.level = level
-      g.unlocked = Math.max(level, g.unlocked)
-    })
+    if (mode === 'campaign')
+      update((g) => {
+        g.level = level
+        g.unlocked = Math.max(level, g.unlocked)
+      })
     open(0)
     setScreen('fight')
     showHud(undefined)
     start((i) => i + 1)
+  }
+  function launch(mode: RunMode) {
+    play(mode === 'campaign' ? s.level : mode === 'daily' ? daily().world * 10 + 1 : 1, mode)
   }
   function camp() {
     open(0)
@@ -118,7 +127,7 @@ function App() {
       showHud,
       setScreen,
       queued.skills,
-      bossOnly.current,
+      current.current,
       queued.carry,
     )
     queued.skills = new SkillSystem()
@@ -136,7 +145,8 @@ function App() {
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
   }, [page])
-  const h = heroes[s.hero]
+  const h = heroes[s.hero],
+    game = engine.current
   return (
     <main
       className="game h-dvh w-screen overflow-hidden select-none touch-none"
@@ -151,7 +161,7 @@ function App() {
       {!run ? (
         <>
           <div className="backdrop" style={{ backgroundImage: 'url(' + asset('ui/camp.jpg') + ')' }} />
-          {page === 0 && <Camp open={open} play={() => play(s.level)} />}
+          {page === 0 && <Camp open={open} play={launch} />}
           <div className="top">
             <button className="profile" onClick={() => open(1)}>
               <div className="portrait">
@@ -191,9 +201,9 @@ function App() {
           <canvas
             className="absolute inset-0 w-full h-full touch-none select-none"
             ref={canvas}
-            aria-label="Harci próbaszoba"
+            aria-label="Harci aréna"
           />
-          {screen === 'fight' && hud && (
+          {screen === 'fight' && hud && game && (
             <>
               {hud.hp < hud.max / 4 && <div className="vignette" />}
               <div className="hud">
@@ -205,7 +215,15 @@ function App() {
                   <i style={{ width: (100 * hud.hp) / hud.max + '%' }} />
                 </div>
                 <span>
-                  {s.level}. szint · {hud.wave}/3. hullám
+                  {game.endless
+                    ? '∞ ' + hud.wave + '. hullám'
+                    : (game.isDaily ? game.room.room + '/10. szoba' : game.level + '. szint') +
+                      ' · ' +
+                      (game.room.mini
+                        ? 'Miniboss'
+                        : game.room.boss
+                          ? 'Főboss'
+                          : hud.wave + '/' + game.room.waves + '. hullám')}
                 </span>
                 <span className="counter">
                   <Skull size={17} />
@@ -220,6 +238,7 @@ function App() {
                   <Pause fill="currentColor" />
                 </button>
               </div>
+              <BattleInfo game={game} hud={hud} />
               <div className="power-meter" style={{ borderColor: h.color }}>
                 <span>{h.skill}</span>
                 <b style={{ color: h.color }}>{hud.ability}</b>
@@ -249,9 +268,7 @@ function App() {
                   <h2>
                     {screen === 'pause' ? 'Szünet' : screen === 'won' ? 'Győzelem!' : 'Elvéreztél!'}
                   </h2>
-                  <p>
-                    {s.level}. szint · {worlds[worldIndex(s.level)][0]}
-                  </p>
+                  {game && <RoomInfo game={game} />}
                   {screen === 'lost' && <h3 style={{ color: h.color }}>{h.epitaph}</h3>}
                   {screen === 'pause' ? (
                     <>
@@ -274,18 +291,22 @@ function App() {
                         {hud?.kills} legyőzve <Money amount={hud?.gold ?? 0} currency={0} />
                         {screen === 'won' && (
                           <>
-                            <Money amount={1} currency={1} />
+                            <Money amount={game?.isDaily ? 2 : 1} currency={1} />
                             <Money amount={2 + s.talents[8]} currency={2} />
                           </>
                         )}
                       </div>
+                      {game && hud && <Rewards game={game} hud={hud} />}
                       <div className="row">
-                        {screen === 'won' && s.level < 500 && (
-                          <button className="gold" onClick={() => play(s.level + 1, false, true)}>
+                        {screen === 'won' && game?.continues && (
+                          <button
+                            className="gold"
+                            onClick={() => play(game.level + 1, game.run.mode, true)}
+                          >
                             Következő szint
                           </button>
                         )}
-                        <button onClick={() => play(s.level)}>
+                        <button onClick={() => launch(current.current.mode)}>
                           <RotateCcw />
                           Újra
                         </button>

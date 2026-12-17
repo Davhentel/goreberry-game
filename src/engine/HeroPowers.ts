@@ -1,5 +1,5 @@
 import type { stats } from '../store/gameStore'
-import type { Flash, Pools, Projectile, Shot } from './ObjectPool'
+import type { Flash, Pools, Projectile, Shot, Source } from './ObjectPool'
 
 export type Point = { x: number; y: number }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -37,7 +37,7 @@ type Arena = {
   player: Point
   foes: readonly Target[]
   pools: Pools
-  damage: (target: Target, amount: number, critical: boolean) => void
+  damage: (target: Target, amount: number, critical: boolean, source?: Source) => void
   announce: (title: string) => void
   wall: (p: Point) => void
 }
@@ -169,6 +169,8 @@ export class HeroPowers {
     b.y = p.y
     b.vx = Math.cos(angle) * speed
     b.vy = Math.sin(angle) * speed
+    b.z = 18
+    b.vz = kind === 'muffin' ? 95 : 0
     b.ttl = 2.7
     b.crit = critical
     b.kind = kind

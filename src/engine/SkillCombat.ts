@@ -89,7 +89,7 @@ export class SkillCombat {
     hero.rate = base.rate * factor(v.haste)
     hero.crit = base.crit + v.aim
     hero.critDamage = base.critDamage + v.crit
-    const max = Math.round((base.hp + v.heart) * (1 - v.deal / 300))
+    const max = Math.max(1, Math.round((base.hp + v.heart) * (1 - v.deal / 300) * this.skills.hpFactor))
     hud.hp = Math.min(max, hud.hp + Math.max(0, max - hud.max))
     hud.max = max
     this.refreshSatellites()
@@ -134,7 +134,7 @@ export class SkillCombat {
       v.deal +
       this.berserk +
       (this.running > 0 ? v.runner : 0) +
-      (e.id >= 32 ? v.boss : 0) +
+      ((e.id >= 32 && e.id < 52) || e.id >= 84 ? v.boss : 0) +
       (e.hp === e.max ? v.firstBlood : 0) +
       (e.hp > e.max / 2 ? v.breaker : 0) +
       (e.fragile > 0 ? v.fracture : 0)
@@ -155,12 +155,18 @@ export class SkillCombat {
     }
     return target
   }
-  private strike(e: Target, percent: number) {
+  private strike(e: Target, percent: number, source: Ability) {
     if (e.hp > 0 && percent > 0)
-      this.arena.damage(e, Math.max(1, Math.round((this.arena.hero.attack * percent) / 100)), false)
+      this.arena.damage(
+        e,
+        Math.max(1, Math.round((this.arena.hero.attack * percent) / 100)),
+        false,
+        source,
+      )
   }
-  private area(p: Point, r: number, percent: number) {
-    for (const e of this.arena.foes) if (e.hp > 0 && dist(e, p) <= r + e.r) this.strike(e, percent)
+  private area(p: Point, r: number, percent: number, source: Ability) {
+    for (const e of this.arena.foes)
+      if (e.hp > 0 && dist(e, p) <= r + e.r) this.strike(e, percent, source)
   }
   private fx(
     source: Ability,
@@ -178,6 +184,7 @@ export class SkillCombat {
     f.radius = radius
     f.source = source
     f.shape = shape
+    f.z = shape === 'fall' ? 190 : 0
     f.vx = to ? to.x - p.x : 0
     f.vy = to ? to.y - p.y : 0
     f.ttl = f.duration = duration
@@ -187,11 +194,11 @@ export class SkillCombat {
   }
   private blast(source: Ability, p: Point, radius: number, percent: number) {
     this.fx(source, p, radius)
-    this.area(p, radius, percent)
+    this.area(p, radius, percent, source)
   }
   private link(source: Ability, from: Point, to: Target, percent: number) {
     this.fx(source, from, 6, 'beam', 0.22, 0, to)
-    this.strike(to, percent)
+    this.strike(to, percent, source)
   }
   private chain(from: Target, count: number, percent: number, source: Ability) {
     this.visited.clear()
@@ -216,7 +223,8 @@ export class SkillCombat {
     for (const e of this.arena.foes) {
       const dx = e.x - this.p.x,
         dy = e.y - this.p.y
-      if (dx * x + dy * y >= 0 && Math.abs(dx * y - dy * x) < e.r + radius) this.strike(e, percent)
+      if (dx * x + dy * y >= 0 && Math.abs(dx * y - dy * x) < e.r + radius)
+        this.strike(e, percent, source)
     }
   }
   private shot(source: Ability, p: Point, a: number, percent: number, speed = 480) {
@@ -348,7 +356,7 @@ export class SkillCombat {
       b.visited.add(e.slot)
       if (b.pierce > 0) b.pierce--
       else b.ttl = 0
-      this.arena.damage(e, b.damage, false)
+      this.arena.damage(e, b.damage, false, b.source)
       if (b.source === 'cookie' || b.source === 'spider') this.blast(b.source, e, 110, 125)
       if (b.source === 'tesla') this.chain(e, 3, 80, 'tesla')
     }
@@ -397,7 +405,7 @@ export class SkillCombat {
       }
       if (e.hp > 0 && e.hp / e.max < Math.max(v.execute / 100, v.scaffold / 3)) {
         this.fx('execute', e, 54)
-        this.arena.damage(e, e.hp, false)
+        this.arena.damage(e, e.hp, false, v.scaffold ? 'scaffold' : 'execute')
       }
     }
     if (v.swamp) this.fx('swamp', e, 165, 'field', 3, 65)
@@ -535,7 +543,23 @@ export class SkillCombat {
     const burn = e.burn > 0 ? Math.max(v.spark, v.fusion ? 20 : 0, v.fireballs ? 24 : 0) : 0
     const poison = e.poison > 0 ? Math.max(v.gas, v.swamp ? 40 : 0) : 0
     const bleed = e.bleeding > 0 ? Math.max(v.bleed, v.crown ? 60 : 0) : 0
-    this.strike(e, (burn + poison) * factor(v.fusion) + bleed)
+    this.strike(
+      e,
+      (burn + poison) * factor(v.fusion) + bleed,
+      v.fusion && (burn || poison)
+        ? 'fusion'
+        : bleed > Math.max(burn, poison)
+          ? v.crown
+            ? 'crown'
+            : 'bleed'
+          : burn >= poison
+            ? v.fireballs
+              ? 'fireballs'
+              : 'spark'
+            : v.swamp
+              ? 'swamp'
+              : 'gas',
+    )
   }
   private refreshSatellites() {
     const {
@@ -617,6 +641,7 @@ export class SkillCombat {
       this.strike(
         target,
         key === 'axes' ? 110 : melee ? 75 : key === 'crown' ? 145 : 80 * factor(v.fusion),
+        key,
       )
     }
   }
@@ -661,7 +686,7 @@ export class SkillCombat {
       if (f.source === 'swamp') e.poison = 3.05
       if (hit) {
         if (f.source === 'vortex') this.heal(2)
-        this.strike(e, f.strength)
+        if (f.source) this.strike(e, f.strength, f.source)
       }
     }
   }
@@ -670,13 +695,14 @@ export class SkillCombat {
     for (let i = pool.count - 1; i >= 0; i--) {
       const f = pool.entries[i]
       f.ttl -= dt
+      if (f.shape === 'fall') f.z = 190 * Math.max(0, Math.min(1, f.ttl / f.duration))
       if (f.shape === 'field') this.field(f, dt)
       if (f.ttl > 0) continue
       if (f.shape === 'fall' && f.source) {
         if (f.source === 'rain')
           for (const e of this.arena.foes) {
             if (e.hp > 0 && dist(e, f) < f.radius + e.r && e.hp <= e.max / 4)
-              this.arena.damage(e, e.hp, false)
+              this.arena.damage(e, e.hp, false, 'rain')
           }
         this.blast(f.source, f, f.radius, f.strength)
       }
@@ -740,7 +766,7 @@ export class SkillCombat {
     if (this.ready('laser', 2, dt)) this.ray('laser', angle(p, target), v.laser, 12)
     if (this.ready('cage', 4, dt)) {
       target.root = v.cage
-      this.strike(target, 60)
+      this.strike(target, 60, 'cage')
     }
     if (this.ready('storm', 2, dt)) this.circle('storm', p, v.storm, 95)
     if (this.ready('zeus', 3, dt))

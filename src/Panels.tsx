@@ -1,19 +1,8 @@
+import { enemyAsset, enemies, behaviors } from './data/enemies'
 import { Characters } from './Characters'
 import { useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, ChevronRight, Lock, Minus, Plus, Search, Trash2, X } from 'lucide-react'
-import {
-  asset,
-  heroes,
-  items,
-  slots,
-  slot,
-  ranks,
-  rarity,
-  enemies,
-  talents,
-  worlds,
-  worldIndex,
-} from './catalog'
+import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
+import { asset, heroes, items, slots, slot, ranks, rarity, talents, worlds, worldIndex } from './catalog'
 import {
   addItem,
   getState,
@@ -236,15 +225,16 @@ function Journal() {
   const s = useGame()
   return (
     <div className="grid-list">
-      {[...enemies, ...worlds.map((w) => w[1])].map((name, i) => (
+      {enemies.map(({ name, ai, rank }, i) => (
         <article key={i} className="card">
           <img
             loading="lazy"
             alt=""
             className={s.journal[i] ? '' : 'unseen'}
-            src={asset(i < 32 ? 'enemies/' + (i + 1) + '.png' : 'bosses/' + (i - 31) + '.png')}
+            src={asset(enemyAsset(i))}
           />
           <h3>{name}</h3>
+          <small>{rank === 'normal' ? behaviors[ai] : rank === 'mini' ? 'Miniboss' : 'Főboss'}</small>
           <p>Legyőzve {s.journal[i]} alkalommal</p>
         </article>
       ))}
@@ -375,50 +365,6 @@ export function Preferences({ inFight }: { inFight: boolean }) {
   )
 }
 
-export function Levels({ play }: { play: (level: number) => void }) {
-  const s = useGame()
-  const [chapter, set] = useState(Math.floor((s.level - 1) / 10))
-  return (
-    <div className="stack">
-      <div className="row">
-        <button aria-label="Előző fejezet" disabled={!chapter} onClick={() => set(chapter - 1)}>
-          <ChevronLeft />
-        </button>
-        <h3>
-          {chapter + 1}. fejezet · {worlds[chapter % 20][0]}
-        </h3>
-        <button
-          aria-label="Következő fejezet"
-          disabled={chapter === 49}
-          onClick={() => set(chapter + 1)}
-        >
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="levels">
-        {Array.from({ length: 10 }, (_, i) => {
-          const level = chapter * 10 + i + 1
-          return (
-            <button
-              key={i}
-              className={level === s.level ? 'selected' : ''}
-              disabled={level > s.unlocked}
-              onClick={() => play(level)}
-            >
-              {level > s.unlocked ? <Lock /> : <Icon id={i === 9 ? 3 : 0} />}
-              {level}. szint
-            </button>
-          )
-        })}
-      </div>
-      <p>
-        Három hullám · Győzelemért 1 Vérgyémánt és {2 + s.talents[8]} Lélekszilánk. A legyőzött
-        ellenfelek Aranyfogat hagynak hátra.
-      </p>
-    </div>
-  )
-}
-
 export function Admin({
   cheats,
   setCheats,
@@ -428,7 +374,7 @@ export function Admin({
 }: {
   cheats: Cheats
   setCheats: (c: Cheats) => void
-  jump: (i: number, boss?: boolean) => void
+  jump: (i: number) => void
   skills: SkillSystem
   grant: (id: number) => boolean
 }) {
@@ -525,7 +471,7 @@ export function Admin({
         <button className="gold" disabled={!valid} onClick={() => jump(+level)}>
           Ugrás
         </button>
-        <button disabled={!valid} onClick={() => jump(Math.ceil(+level / 10) * 10, true)}>
+        <button disabled={!valid} onClick={() => jump(Math.ceil(+level / 10) * 10)}>
           Főboss-szoba
         </button>
         <span>

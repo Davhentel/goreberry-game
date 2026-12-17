@@ -8,14 +8,33 @@ Minden fázist **külön ChatGPT Codex feladatként** indíts el. Várd meg a Pu
 
 ```text
 Olvasd el az `AGENTS.md`, a `docs/art-bible/README.md` és a `SPEC.md` 1., 2., 3. és 12. fejezetét.
-Építsd fel a VÉRBOGYÓ: Vidám Kis Mészárlás játék 1. fázisát 100%-ban magyar nyelven:
+Építsd fel a VÉRBOGYÓ: Vidám Kis Mészárlás játék 1. fázisát 100%-ban magyar nyelven a `goreberry-game` GitHub repóban:
 
-1. Inicializálj egy Vite + React + TypeScript + Tailwind CSS projektet a repó gyökerében, plusz hozz létre egy `.github/workflows/deploy.yml` fájlt automatikus GitHub Pages publikáláshoz (helyes Vite `base` beállítással).
-2. Írj egy `scripts/slice_assets.py` (Python + Pillow) szkriptet és futtasd is le: szeletelje ki a `docs/art-bible/` mappában lévő 24 db magyar grafikai lapból a karaktereket (4 nézet), a 20 pályát, a 32 ellenséget, a 20 Főbosst, a 104 fegyverikont és a 104 felszerelés/kincs ikont a `public/assets/` mappába (a világos hátterű karaktereknél és ellenségeknél chroma-key átlátszósággal).
-3. Építsd meg a 60 FPS Canvas 2D játékmotort (`src/engine/`): `GameLoop.ts`, `ObjectPool.ts` (előre allokált poolok lövedékekre, részecskékre, szövegekre, pickupokra), `DecalCanvas.ts` (tartós vérréteg), Archero automata + Twin-Stick irányítás és mobil virtuális joystick.
-4. Építsd meg a verziózott `localStorage` store-t (`src/store/gameStore.ts`), a `fomenu.jpg` stílusára épülő animált magyar Főmenüt (Kínzó-Tábor), a teljes Beállítások fület és a teljes **Admin fület** (valuták, feloldók, Item/Skill Spawner, Pályaugró 1-500, Isten Mód, One-Hit Kill, sebesség, plusz a **NAGY PIROS `☢️ MINDEN TÖRLÉSE (TELJES RESET)`** gomb dupla megerősítéssel).
+1. Inicializálj egy Vite + React + TypeScript + Tailwind CSS projektet a repó gyökerében.
+   - FONTOS: A GitHub repó neve `goreberry-game`, ezért a `vite.config.ts`-ben a `base` értéke KÖTELEZŐEN `'/goreberry-game/'` legyen, hogy GitHub Pages-en minden asset (`public/assets/...`) hiba nélkül betöltődjön!
+   - Hozz létre egy `.github/workflows/deploy.yml` fájlt, amely minden `main` push után automatikusan buildeli a projektet és publikálja GitHub Pages-re (`actions/upload-pages-artifact` + `actions/deploy-pages`).
+2. Írj egy `scripts/slice_assets.py` (Python + Pillow) szkriptet és FUTTASD IS LE a sandboxban:
+   - Szeletelje ki a `docs/art-bible/` mappában lévő 24 db `.jpg` grafikai lapból a karaktereket (4 nézetben), a 20 pályát, a 32 ellenséget, a 20 Főbosst, a 104 fegyverikont és a 104 felszerelés/kincs ikont a `public/assets/` almappáiba (`characters/`, `biomes/`, `enemies/`, `bosses/`, `weapons/`, `armors/`, `ui/`).
+   - A világos stúdióhátterű karaktereknél (`karakterek_1..3.jpg`) és ellenségeknél (`ellensegek_1..2.jpg`) chroma-key + él-simítással tegye átlátszóvá a hátteret PNG formátumban.
+   - A `fomenu.jpg`-t is másold át `public/assets/ui/fomenu.jpg` néven.
+3. Építsd meg a 60 FPS Canvas 2D játékmotort (`src/engine/`):
+   - `GameLoop.ts`, `ObjectPool.ts` (előre allokált poolok: PlayerProjectiles 600, EnemyProjectiles 600, Particles 1500, FloatingTexts 200, Pickups 300), `DecalCanvas.ts` (tartós vérréteg a padlón).
+   - Irányítás: Archero Automata mód (WASD/nyilak vagy érintőképernyős virtuális joystick; megálláskor automata lövés a legközelebbi ellenre) ÉS váltható Kétkaros (Twin-Stick) egércélzás mód.
+   - Készíts egy azonnal kipróbálható teszt harci szobát.
+4. Építsd meg a verziózott `localStorage` állapotkezelőt (`src/store/gameStore.ts`), amely tárolja a valutákat (Aranyfog, Vérgyémánt, Lélekszilánk), karaktereket, táskát, talenteket, feloldott pályákat (1-500), Bonc-Naplót és beállításokat.
+5. Készítsd el a `fomenu.jpg` elrendezésére épülő, 100%-ban magyar nyelvű Főmenüt („A Kínzó-Tábor”) alsó navigációval (`JÁTÉK`, `KARAKTER`, `TÁSKA`, `TALENT`, `KOVÁCS`, `BOLT`, `BONC-NAPLÓ`, `ADMIN`), a működő Beállítások panelt (Brutalitás szintek, képernyőrázás, irányítás, FPS, JSON Export/Import), valamint a teljes **ADMIN FÜLET** (valuta gombok, feloldók, Tárgy/Skill Spawner váz, Pályaugró 1-500, Isten Mód, One-Hit Kill, 3x/10x sebesség, plusz a **NAGY PIROS `☢️ MINDEN TÖRLÉSE (TELJES RESET)`** gomb dupla megerősítő ablakkal, ami végleg törli a `localStorage`-t és újraindítja a játékot).
+5. **Reszponzív Fektetett (`Landscape`) Elrendezés (`100dvh` / `h-dvh`):**
+   - Használj `h-dvh w-screen overflow-hidden select-none touch-none` konténert a játék nézetnél, hogy mobil böngészőben (Chrome/Safari) se csússzon el a címsor vagy az alsó sáv miatt.
+   - Fektetett mobilnézetben (alacsonyabb képernyőmagasság, pl. `max-h-[520px]` vagy `orientation: landscape` + touch/keskeny magasság) a menük, a `TÁSKA`, a `KARAKTER`, a `KOVÁCS`, a `BOLT` és a `SkillDraftModal` kártyaválasztó kompakttá, görgethető/rácsos fektetett kártya-elrendezésre váltson, hogy semmilyen gomb (pl. `MÉSZÁRLÁS INDÍTÁSA`, `ÚJRASORSOLÁS`, `FELSZERELÉS`, `TELJES RESET`) ne lógjon ki a képernyőről.
+   - Ha valaki telefonon álló (`portrait`) módban nyitja meg a játékot, jelenjen meg egy diszkrét, egy koppintással elrejthető ajánlás: *„Fordítsd el a telefont fektetett állásba a legjobb harci élményért!”* (de állóban is maradjon használható).
+6. **Kétkezes Érintőképernyős Irányítás Fektetett Módban (`src/engine/TouchControls.ts`):**
+   - **Bal hüvelykujj (Mozgás):** Dinamikus / lebegő virtuális analóg joystick a képernyő bal felében bárhol megérintve (`pointerdown` / `pointermove` / `pointerup`), deadzone-nal és finom vizuális gyűrűvel.
+   - **Jobb hüvelykujj (Célzás / Speciális / Pause):**
+     - `Archero Automata` módban: a bal karral mozogsz, megálláskor automatikusan lő a legközelebbi célpontra, a jobb oldalon pedig legyen egy gyors **Kitérés / Dash** (ha van) és egy **Szünet / Admin** gomb.
+     - `Kétkaros (Twin-Stick)` módban: a képernyő jobb felében bárhol húzva működjön a jobb analóg célzókar, amely mutatja a célzási irányt.
+   - A `touch-action: none` és `user-select: none` legyen beállítva a Canvas és a vezérlőkörnyezet körül, hogy hosszan nyomva ne hozza elő a böngésző helyi menüjét vagy szövegkijelölését.
 
-Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával, 0 hibával!
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, és csak 0 hibával zárd le a PR-t!\
 ```
 
 ---
@@ -24,13 +43,14 @@ Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával, 0 hibával!
 
 ```text
 Olvasd el az `AGENTS.md` és a `SPEC.md` 4. fejezetét.
-Implementáld mind a 9 magyar játszható karaktert (Piroska, Bömbölő Béla, Csontrágó Csabi, Hentes Huba, Kacagó Kíra, Tűpárna Tibi, Nekro-Nóri, Vérfarkas Vilmos, Pestis Pál):
+Implementáld mind a 9 magyar játszható karaktert (Piroska, Bömbölő Béla, Csontrágó Csabi, Hentes Huba, Kacagó Kíra, Tűpárna Tibi, Nekro-Nóri, Vérfarkas Vilmos, Pestis Pál) 100% magyarul:
 
-1. Készítsd el a `src/data/characters.ts` és `src/graphics/SpriteRenderer.ts` modulokat a `public/assets/characters/` mappába szeletelt 4 szöges (Elölnézet, Oldalnézet, Hátulnézet, Akciópóz) sprite-ok használatával (squash-and-stretch mozgás, tükrözés, támadás-villanás és egyedi morbid halál animáció mind a 9 karakternél).
-2. Kösd be mind a 9 karakter VALÓDI egyedi passzív/aktív harci képességét és VFX-ét a Canvas motorba.
-3. A magyar nyelvű `KARAKTER` képernyőn lehessen 4 irányba forgatni a karaktereket, megtekinteni az összes magyar statisztikát, és feloldani őket Aranyfogért vagy Vérgyémántért (vagy Admin fülről).
+1. Hozd létre a `src/data/characters.ts` és `src/graphics/SpriteRenderer.ts` modulokat a `public/assets/characters/` mappába kivágott 4 szöges (`Elölnézet`, `Oldalnézet`, `Hátulnézet`, `Akciópóz`) PNG sprite-ok használatával (procedurális rajzolási fallbackkel, ha bármi hiányozna).
+2. Implementáld a squash-and-stretch mozgás- és lövésanimációkat, irány szerinti nézetváltást/tükrözést, találat-villanást és mind a 9 karakter egyedi, fekete humorú **Morbid Halál** effektjét.
+3. Kösd be mind a 9 karakter VALÓDI egyedi harci passzívját és VFX-ét a Canvas motorba (Napalm-muffin, Chi-tenyérrobbanás, Átkozott Totem, Vérszomj + forgószél, Kitérés utáni 300% Kritikus Vérzés, Osztódó csontnyíl, Csontváz-nyulak + Hullarobbantás, Bestia-átváltozás, Pestis-stack + szellem-százlábú).
+4. A Főmenü közepén élő animációval álljon a kiválasztott karakter, a `KARAKTER` fülön pedig lehessen 4 irányba forgatni őket, megnézni minden magyar statisztikájukat (ÉP, TÁM, Kritikus Esély, stb.), és feloldani őket Aranyfogért / Vérgyémántért (vagy Admin fülről).
 
-Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 ```
 
 ---
@@ -41,11 +61,16 @@ Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
 Olvasd el az `AGENTS.md` és a `SPEC.md` 9. és 10. fejezetét.
 Implementáld a teljes futam közbeni roguelite képességrendszert rövidítések nélkül, 100% magyarul:
 
-1. Hozd létre a `src/data/skills100.ts` (MIND A 100 képesség Gyakori/Ritka/Epikus/Legendás/Ultimátum szintekkel) és `src/data/evolutions15.ts` (MIND A 15 titkos evolúció) fájlokat.
-2. Építsd meg a `SkillSystem.ts` és `SkillDraftModal.tsx` komponenseket: pontos százalékos sorsolás (44% / 30% / 16% / 8% / 2%), stackelés, garantált Evolúció felajánlás maxolt pároknál, és egyszeri **Újrasorsolás** (Aranyfog VAGY 15% aktuális ÉP feláldozásával **Vér-Újrasorsolás**).
-3. Kösd be mind a 100 skill és mind a 15 evolúció valódi harci logikáját és VFX-ét az `ObjectPool` használatával, plusz kösd be a kereshető Skill Spawnert az Admin fülön.
+1. Hozd létre a `src/data/skills100.ts` fájlt MIND A 100 magyar képességgel (1-30 Gyakori, 31-55 Ritka, 56-75 Epikus, 76-90 Legendás, 91-100 Ultimátum), pontosan a `SPEC.md`-ben megadott nevekkel, max stack limitekkel és stack-bónusz képletekkel.
+2. Hozd létre a `src/data/evolutions15.ts` fájlt MIND A 15 titkos Képesség-Evolúcióval és pontos maxolt pár-feltételekkel.
+3. Építsd meg a `src/engine/SkillSystem.ts` és `src/components/SkillDraftModal.tsx` komponenseket:
+   - Pontos százalékos sorsolás: Gyakori 44%, Ritka 30%, Epikus 16%, Legendás 8%, Ultimátum 2% (a Mázlista Hulla talent módosítójával).
+   - Stackelés működjön (`Lv 1 → Lv 2...`), és ha egy Evolúció mindkét alap-skillje max szintű, a következő választásnál garantáltan jelenjen meg a lila-arany **EVOLÚCIÓ** kártya.
+   - Egyszeri **Újrasorsolás (Reroll)** választásonként két opcióval: **Aranyfog** (`100 × aktuális szoba`) VAGY **Vér-Újrasorsolás** (`15% aktuális ÉP feláldozása`).
+4. Kösd be MIND A 100 skill és MIND A 15 evolúció valódi harci logikáját és VFX-ét az `ObjectPool` használatával (keringő bárdok/gömbök, láncvillám, fekete lyuk, klónok, guillotine-eső, nukleáris plüssbomba, időfagyasztás, szivárvány halálsugár, gore-nova láncreakció stb.).
+5. Kösd be az Admin fülön a kereshető „Képesség-generátor” listát (1 kattintással hozzáadható bármelyik a 100 skillből vagy 15 evolúcióból).
 
-Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 ```
 
 ---
@@ -56,11 +81,15 @@ Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
 Olvasd el az `AGENTS.md` és a `SPEC.md` 8. és 11. fejezetét.
 Építsd meg a teljes világ-, ellenség- és játékmód-rendszert 100% magyarul:
 
-1. Hozd létre a `src/data/biomes20.ts` és `src/data/enemies.ts` modulokat a `public/assets/` mappába kivágott 20 aréna-, 32 ellenség- és 20 Főboss-sprite használatával.
-2. Implementáld mind a 20 világ egyedi csapdáit, az 5. szobás Mini-Bossokat, a 9. szobás Vér-Oltárt, a 10. szobás 2 fázisú Főbossokat (200. szinten 3 fázisú Süti-Sátán + 1.2 mp VS Boss-banner), valamint a 201–350 (Rémlátomás) és 351–500 (Pokoli Húsdaráló) skálázást.
-3. Tedd be a szobákba az interaktív **Dinamit-Vérhordókat**, **Savtartályokat** és **Húsdaráló Kapcsolókat**, plusz a **Vér-Kombó Számlálót**, a No-Hit **Bűnös Kereskedő („Ördög Alkuja”)** portált, a **Végtelen Mészárszék (Endless Arena)** és a **Napi Kínzó-Kihívások (Mutátorok)** módokat.
+1. Hozd létre a `src/data/biomes20.ts` és `src/data/enemies.ts` modulokat a `public/assets/biomes/`, `public/assets/enemies/` és `public/assets/bosses/` mappákba kivágott valódi PNG sprite-okkal (és procedurális kiegészítéssel a többi ellenségnél).
+2. Implementáld mind a 20 világ egyedi környezeti csapdáit, az 5. szobás **Mini-Bossokat** (piros telegraph zónák, +35% ÉP + Ritka+ skill), a 9. szobás **Vér-Oltárt**, a 10. szobás 2 fázisú **Főbossokat** (200. szinten 3 fázisú **SÜTI-SÁTÁN** + 1.2 mp-es **Boss VS Splash-banner**).
+3. Implementáld az 500 szintes skálázást:
+   - 1–200. szint: **NORMÁL** (a 20 egyedi világ).
+   - 201–350. szint: **RÉMLÁTOMÁS** (sötétített szűrő, mutáns ellenség-affixok, 2x jobb Ultimátum drop).
+   - 351–500. szint: **POKOLI HÚSDARÁLÓ** (vérvörös apokalipszis szűrő, dupla Mini-Boss az 5. szobában, 3 fázisú Főbossok).
+4. Tedd be a harci szobákba az interaktív **Dinamit-Vérhordókat**, **Savtartályokat** és ráléphető **Húsdaráló Kapcsolókat**, plusz a **Vér-Kombó Számlálót** (*Fröccsen! → Húsdaráló! → Bűnügyi Helyszín! → POLGÁRPUKKASZTÓ MÉSZÁRLÁS!*), a sérülés nélküli Boss-harc után nyíló **Bűnös Kereskedő („Ördög Alkuja”)** portált, a **Végtelen Mészárszék (Endless Arena)** és a **Napi Kínzó-Kihívások (Mutátorok)** módokat.
 
-Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 ```
 
 ---
@@ -71,11 +100,11 @@ Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
 Olvasd el az `AGENTS.md` és a `SPEC.md` 5., 6., 7. és 11. fejezetét.
 Implementáld a teljes felszerelés- és meta-rendszert rövidítések nélkül, 100% magyarul:
 
-1. Hozd létre a `src/data/weapons100.ts` (MIND A 104 egyedi fegyver) és `src/data/armors100.ts` (MIND A 100 egyedi felszerelés: 25 Sisak, 25 Mellvért, 25 Nadrág, 25 Cipő) adatfájlokat a `public/assets/weapons/` és `public/assets/armors/` kivágott ikonokkal és az 5 magyar ritkasági kerettel (Gyakori -> Ultimátum).
-2. Építsd meg a `TÁSKA` panelt (szűrés, felszerelés, tömeges szétszedés, 3→1 **Összeolvasztás**), valamint mind a **6 tematikus szett** (Hentes, Pestisdoktor, Plüss-Démon, Krematórium, Pszicho-Bohóc, Csont-Király) valós 2/4 és 4/4 harci bónuszait.
-3. Implementáld a **Kínzó-Kovácsot** (+1..+20, 5 Átok-ráolvasás, stat-reroll/zárolás), a **Boltot** (Pity ládák nyitási animációval + napi 6 ajánlat), a **12 Permanens Talent** fát, a **Bonc-Naplót** (Bestiárium mérföldkő jutalmakkal) és az Admin fül teljes 204 tárgyas kereshető spawnerét.
+1. Hozd létre a `src/data/weapons100.ts` (MIND A 104 egyedi magyar fegyver) és `src/data/armors100.ts` (MIND A 100 egyedi magyar felszerelés: 25 Sisak, 25 Mellvért, 25 Nadrág, 25 Cipő) adatfájlokat a `public/assets/weapons/` és `public/assets/armors/` kivágott ikonjaival és az 5 magyar ritkasági kerettel (`Gyakori`, `Ritka`, `Epikus`, `Legendás`, `Ultimátum`).
+2. Építsd meg a `TÁSKA` panelt (szűrés, rendezés, felszerelés, tömeges szétszedés -> Aranyfog + Lélekszilánk, és 3→1 **Összeolvasztás**), plusz kösd be mind a **6 tematikus szett** (Hentes, Pestisdoktor, Plüss-Démon, Krematórium, Pszicho-Bohóc, Csont-Király) valós 2/4 és 4/4 harci bónuszait.
+3. Implementáld a **Kínzó-Kovácsot** (`+1`-től `+20`-ig szintezés, 5 Átok-ráolvasás valós harci effekttel, mellékstat újrasorsolás és zárolás Vérgyémánttal), a **Boltot** (Gyakori / Epikus / Ultimátum Vér-Láda nyitási animációval és Pity számlálóval + 6 napi ajánlat), a **12 Permanens Talent** fát, a **Bonc-Naplót** (Bestiárium mérföldkő Vérgyémántokkal és +2%/+5% permanens faj-sebzéssel) és az Admin fül teljes 204 tárgyas kereshető spawnerét + „Mind a 10 Ultimátum Fegyver” gyorsgombot.
 
-Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 ```
 
 ---
@@ -84,9 +113,9 @@ Ellenőrizd `npx tsc --noEmit` és `npm run build` futtatásával.
 
 ```text
 Olvasd el az `AGENTS.md` és a `SPEC.md` 1., 2. és 11. fejezetét.
-Polírozd tökéletesre a játékot:
+Végezd el a játék végső polírozását és teljes magyarítási auditját:
 
-1. Implementáld a Web Audio API hangmotort (`src/engine/AudioSynth.ts`) az összes rajzfilmes-morbid harci effekttel, Legendás/Ultimátum hangokkal és procedurális háttérzene-looppal.
-2. Finomhangold a harci juice-t: hitstop, képernyőrázás, 25% ÉP alatti vér-vignette + szívverés, 3 szintű Brutalitás (Gore) kapcsoló, és készítsd el a futamvégi **DPS-Mérő és Boncolási Jelentés** képernyőt (skill-sebzés megoszlás, kifolyt vér literben, max kombó).
-3. Végezz teljes magyarítási és kód-auditot: győződj meg róla, hogy egyetlen angol szöveg sem maradt a UI-ban, minden a 204 tárgyból, 100 skillből, 15 evolúcióból, 9 karakterből és 20 világból működik, és az `npx tsc --noEmit` + `npm run build` 0 hibával lefut.
+1. Implementáld a Web Audio API szintetizált hangmotort (`src/engine/AudioSynth.ts`) külső hangfájlok nélkül: fegyverlövések, cuppanó vérfröccsenés, csontreccsenés, kritikus csattanás, láncvillám, robbanás, guillotine, Aranyfog-csilingelés, boss-ordítás, Legendás harsona, Ultimátum démoni kacaj + procedurális dark-cartoon háttérzene-loop (Főmenü, Harc, Boss).
+2. Finomhangold a harci juice-t: hitstop (30-60 ms), képernyőrázás, 25% ÉP alatti vér-vignette + szívverés, 3 szintű Brutalitás kapcsoló (`Cuki` / `Brutális` / `Polgárpukkasztó Max`), valamint készítsd el a futamvégi **DPS-Mérő és Boncolási Jelentés** képernyőt (fegyver/skill/evolúció sebzésmegoszlás %, kifolyt vér literben, max kombó).
+3. Teljes audit: ellenőrizd, hogy egyetlen angol felirat sem maradt a UI-ban, a `vite.config.ts` `base: '/goreberry-game/'` beállítása érintetlen, minden a 204 tárgyból, 100 skillből, 15 evolúcióból, 9 karakterből és 20 világból működik, és az `npx tsc --noEmit` + `npm run build` 0 hibával lefut.
 ```

@@ -1,6 +1,6 @@
 # VÉRBOGYÓ: Vidám Kis Mészárlás
 
-A Kínzó-Táborból indítható háromhullámos harci próbaszoba. A játék magyar nyelvű és a böngészőben menti a haladást.
+A Kínzó-Táborból 500 szintes kampány, végtelen aréna és napi kihívás indítható. A játék magyar nyelvű és a böngészőben menti a haladást.
 
 ## Indítás
 
@@ -17,9 +17,36 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - **Archero Automata** módban mozogj a WASD billentyűkkel, a nyilakkal vagy a képernyő bal oldalán húzva az ujjad. A karakter megálláskor a legközelebbi célpontra lő.
 - **Kétkaros** módban egérrel vagy a jobb hüvelykujjaddal célozhatsz mozgás közben is. A kitéréshez használd a szóközt vagy a jobb alsó gombot.
 - Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Admin és a Beállítások panelt.
-- Az első két hullám után képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
+- A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
 A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A teljes törlés két megerősítés után az adott webhely **teljes localStorage-tartalmát** törli. Azonos GitHub Pages-tartományon lévő más projektek mentéseit is érintheti.
+
+## Húsz világ, ötven fejezet
+
+A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ, a csapda és a főboss. A nyilak, a fejezetlista vagy a lenti képek segítségével válthatsz. A pályaképek előnézetek. A harcban a motor külön rajzolja a talajt, a vérnyomokat, az árnyékokat, a takarásban lévő szereplőket és a levegőben mozgó tárgyakat.
+
+| Szoba | Feladat és jutalom |
+| --- | --- |
+| 1–4. | Élj túl három hullámot, kerüld el a piros veszélyzónákat! |
+| 5. | Győzd le a minibosst! A jutalom a maximális ÉP 35%-ának visszatöltése és legalább Ritka képesség. |
+| 6–8. | Négy káoszhullám, sűrűbb csapdákkal. |
+| 9. | Az elit ellenfelek legyőzése után a Vér-Oltár Epikus vagy Legendás képességet kínál. |
+| 10. | A főboss fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van. |
+
+Ha a miniboss vagy a főboss szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot.
+
+- **Normál, 1–200. szint.** A húsz világ tízszobás fejezetekben követi egymást. A 201. és 401. szinten a világsorrend elölről indul.
+- **Rémlátomás, 201–350. szint.** Minden ellenfél robbanó halált, fagyasztó aurát vagy pajzsot kap. Az Ultimátum fegyver esélye ölésenként 2%-ról 4%-ra nő. A kártyasorsolásban is kétszeres az Ultimátum súlya.
+- **Pokoli Húsdaráló, 351–500. szint.** Dupla miniboss, háromfázisú főbossok és exponenciálisan növekvő ellenséges ÉP és sebzés.
+
+A piros hordók láncban robbannak, 350% TÁM sebzést okoznak és kábítanak. A zöld tartályból kifolyó sav hat másodpercig gyengíti az ellenfeleket, akik a tócsában 50%-kal több sebzést kapnak. A padlókapcsolóra lépve öt sor penge söpör végig a szobán.
+
+Három másodpercen belüli újabb ölés folytatja a vérkombót. Három öléstől +15% támadási sebesség és +20% Aranyfog jár. A futam végén lenyithatod a sebzésbontást. A vérmennyiség becslés a kiosztott sebzés és a brutalitás alapján.
+
+### Extra módok
+
+- **Végtelen Mészárszék.** Minden hullám után választhatsz a még fejleszthető képességekből. Tíz hullámonként változik a világ. A mentés megőrzi a legtöbb teljesített hullámot és a legjobb egy másodperc alatt kiosztott sebzést.
+- **Napi Kínzó-Kihívás.** A helyi naptári nap határozza meg a világot és a módosítót. Légy résen, mert gyorsabb ellenfelek, sűrűbb csapdák, több ellenséges ÉP vagy gyorsabb lövedékek várnak. Mind a tíz szobáért külön-külön két Vérgyémánt jár. A napi rekordot külön mentjük a kampánytól.
 
 ## A kilenc játszható hős
 
@@ -73,7 +100,7 @@ A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorr
 
 ## Ellenőrzés és közzététel
 
-Az `npm test` a kilenc hőst, a sorsolási esélyeket, a szinthatárokat, a 15 evolúciós párt, a fizetést és a harci hatásokat ellenőrzi.
+Az `npm test` a kilenc hőst, a sorsolási esélyeket, a szinthatárokat, a 15 evolúciós párt, a fizetést, az 500 szint adatait, a 40 főellenfél támadásait, a csapdákat és a harci hatásokat ellenőrzi.
 
 ```sh
 npm test
@@ -88,8 +115,11 @@ A futó előnézet ellen másik terminálban indítható a böngészős próba. 
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke.py
+python3 tests/worlds.py
 ```
 
 Ha a rendszerben már van `chromium`, a böngésző telepítése kihagyható. Másik kiszolgáló használatához az `URL` változóban add meg a teljes címet a `/goreberry-game/` végződéssel.
+
+A `.github/workflows/check.yml` a `main` ágra szánt PR-okon típusellenőrzést, teszteket és buildet futtat.
 
 A GitHubon a **Settings → Pages → Build and deployment → Source** beállítás legyen **GitHub Actions**. A `.github/workflows/deploy.yml` minden `main` ágra küldött változtatásnál típusellenőrzést és buildet futtat, majd a `dist/` mappát publikálja.

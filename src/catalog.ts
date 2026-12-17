@@ -206,64 +206,10 @@ export const armors = [
   'DIMENZIÓ GÖRKORI',
   'ISTENI VÉRTAPOSÓ',
 ]
-export const worlds = [
-  ['Vattacukor Mészárszék', 'Karamell Hentes'],
-  ['Vidám Óvoda Romjai', 'Marika Néni'],
-  ['Plüss Boncterem', 'Franken-Plüss'],
-  ['Gombás Meseerdő', 'Király-Galóca'],
-  ['Fogtündér Kamra', 'Fogtündér Melinda'],
-  ['Cukormáz Temető', 'Csont-Gróf Kálmán'],
-  ['Bohóc Cirkusz', 'Kacagó Kázmér'],
-  ['Húsdaráló Farm', 'Mecha-Tehén 3000'],
-  ['Sav-Mocsár', 'Kacsa-Király Károly'],
-  ['Mézeskalács Falu', 'Banyaszörny Berta'],
-  ['Baba-Klinika', 'Annabella Baba'],
-  ['Szivárvány Csatorna', 'Patkány-Császár'],
-  ['Édesség Inkvizíció', 'Szent Diabétesz'],
-  ['Hógolyós Fagyasztó', 'Télapó-Terminátor'],
-  ['Guillotine Vidámpark', 'Guillotine-Körhinta'],
-  ['Apokalipszis Sivatag', 'Vér-Homokféreg'],
-  ['Neon-Kórterem', 'Nagy Agy Üvegben'],
-  ['Lávakatlan', 'Láva-Bárány'],
-  ['Mészáros Mennyország', 'Főangyal Gábriel'],
-  ['Süti-Sátán Trónterme', 'SÜTI-SÁTÁN (3 fázisú Végső Főboss)'],
-]
-
+import { biomes } from './data/biomes20'
+export { worldIndex } from './data/biomes20'
+export const worlds = biomes.map((b) => [b.name, b.boss])
 export { heroes } from './data/characters'
-export const enemies = [
-  'Gumimaci-zombi',
-  'Vattacukor nyuszi',
-  'Guruló húsgombóc',
-  'Kocka-gólem',
-  'Félbevarrt mackó',
-  'Szikés pingvin',
-  'Gombszemű polip',
-  'Gomba-törpe',
-  'Húsevő tulipán',
-  'Szárnyas szuvas fog',
-  'Fogszabályzó-pók',
-  'Csont-csivava',
-  'Pszicho-bohóc',
-  'Láncfűrészes malac',
-  'Savköpő kacsa',
-  'Kannibál mézeskalács',
-  'Póklábú babafej',
-  'Ollós nővérke',
-  'Nindzsa patkány',
-  'Vécészörny',
-  'Pap-pillecukor',
-  'Ostya-lovag',
-  'Pszicho-hóember',
-  'Pingvin kommandós',
-  'Dodzsem-őrült',
-  'Őrült hörcsög',
-  'Öklű kaktusz',
-  'Fecskendő-zombi',
-  'Röntgen-csontváz',
-  'Láva-kisördög',
-  'Géppuskás kerub',
-  'Sokszemű szeráf',
-]
 export const talents = [
   ['Bőrkeményedés', '+10 ÉP'],
   ['Hentes Erő', '+3 TÁM'],
@@ -297,7 +243,6 @@ export const rarity = (id: number) =>
             : 0
     : Math.floor(((id - 104) % 25) / 5)
 export const ranks = ['Gyakori', 'Ritka', 'Epikus', 'Legendás', 'Ultimátum']
-export const worldIndex = (level: number) => Math.floor((level - 1) / 10) % 20
 export const asset = (path: string) => import.meta.env.BASE_URL + 'assets/' + path
 export const heroImage = (i: number, view = 'front') =>
   asset('characters/' + (i + 1) + '-' + view + '.png')

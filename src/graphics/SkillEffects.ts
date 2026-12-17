@@ -252,7 +252,7 @@ function flash(c: Pen, f: SkillEffect, t: number, gore: number) {
   const u = 1 - f.ttl / f.duration
   const hue = color(f.source)
   if (f.shape === 'fall') {
-    c.translate(0, -190 * Math.min(1, f.ttl / 0.55))
+    c.translate(0, -f.z)
     c.scale(1.35, 1.35)
     if (f.source === 'nuke') {
       c.scale(2, 2)

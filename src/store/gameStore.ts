@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { heroes, unlockPrice } from '../data/characters'
 import { items, slot, rarity, talents } from '../catalog'
+import { enemies } from '../data/enemies'
 
 const KEY = 'verbogyo'
 const initial = () => ({
@@ -16,7 +17,8 @@ const initial = () => ({
   equipped: [0, -1, -1, -1, -1],
   upgrades: Array<number>(items.length).fill(0),
   talents: Array<number>(talents.length).fill(0),
-  journal: Array<number>(52).fill(0),
+  records: { waves: 0, maxDps: 0, day: 0, daily: 0, dailyDps: 0 },
+  journal: Array<number>(enemies.length).fill(0),
   settings: { gore: 1, shake: true, twin: false, fps: false, numbers: true, music: 20, sound: 40 },
 })
 export type Save = ReturnType<typeof initial>
@@ -54,6 +56,8 @@ export function parseSave(json: string): Save {
   s.upgrades = s.upgrades.map((_, i) => clamp(raw.upgrades?.[i], 0, 20))
   s.talents = s.talents.map((_, i) => clamp(raw.talents?.[i], 0, 1))
   s.journal = s.journal.map((_, i) => clamp(raw.journal?.[i], 0))
+  for (const key of Object.keys(s.records) as (keyof Save['records'])[])
+    s.records[key] = clamp(raw.records?.[key], 0, key === 'daily' ? 10 : 1_000_000_000)
   const p = raw.settings ?? {}
   for (const k of ['shake', 'twin', 'fps', 'numbers'] as const)
     if (typeof p[k] === 'boolean') s.settings[k] = p[k]

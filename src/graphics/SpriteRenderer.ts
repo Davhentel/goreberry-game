@@ -1,3 +1,5 @@
+import { maskBoss } from './BossMasks'
+import { enemyAsset } from '../data/enemies'
 import { asset, heroImage } from '../catalog'
 import { heroes, views } from '../data/characters'
 import type { HeroPowers } from '../engine/HeroPowers'
@@ -15,8 +17,24 @@ export function picture(src: string) {
 export function loadHero(id: number) {
   return views.map((view) => picture(heroImage(id, view)))
 }
-export const foeImage = (id: number) =>
-  picture(asset(id < 32 ? 'enemies/' + (id + 1) + '.png' : 'bosses/' + (id - 31) + '.png'))
+const skins = new Map<number, HTMLCanvasElement>()
+export function foeImage(id: number) {
+  const image = picture(asset(enemyAsset(id)))
+  if (id < 32 || !image.naturalWidth) return image
+  const saved = skins.get(id)
+  if (saved) return saved
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const c = canvas.getContext('2d')!
+  if (id < 52) maskBoss(c, image, id - 32)
+  else {
+    c.filter = 'hue-rotate(' + (65 + ((id * 47) % 242)) + 'deg) saturate(1.6)'
+    c.drawImage(image, 0, 0)
+  }
+  skins.set(id, canvas)
+  return canvas
+}
 
 function silhouette(c: CanvasRenderingContext2D, color: string, view: number) {
   function ellipse(x: number, y: number, rx: number, ry: number, fill: string) {
@@ -55,15 +73,9 @@ export function fallbackImage(id: number, view: number) {
   silhouette(c, heroes[id].color, view)
   return canvas.toDataURL()
 }
-function shadow(c: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  c.fillStyle = '#19091aa6'
-  c.beginPath()
-  c.ellipse(x, y, size * 0.38, size * 0.105, 0, 0, Math.PI * 2)
-  c.fill()
-}
 export function sprite(
   c: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: HTMLImageElement | HTMLCanvasElement,
   x: number,
   y: number,
   size: number,
@@ -71,16 +83,16 @@ export function sprite(
   flip = false,
 ) {
   const bob = Math.sin(t * 7)
-  shadow(c, x, y + size * 0.39, size)
+
   c.save()
   c.translate(x, y - bob * 2)
   c.scale((flip ? -1 : 1) * (1 - 0.035 * bob), 1 + 0.035 * bob)
-  if (image.naturalWidth) {
-    const k = size / Math.max(image.naturalWidth, image.naturalHeight)
-    const w = k * image.naturalWidth,
-      h = k * image.naturalHeight
-    c.drawImage(image, -w / 2, -h / 2, w, h)
-  } else if (image.complete) {
+  const iw = image instanceof HTMLCanvasElement ? image.width : image.naturalWidth
+  const ih = image instanceof HTMLCanvasElement ? image.height : image.naturalHeight
+  if (iw) {
+    const k = size / Math.max(iw, ih)
+    c.drawImage(image, (-iw * k) / 2, (-ih * k) / 2, iw * k, ih * k)
+  } else if (image instanceof HTMLImageElement && image.complete) {
     c.scale(size / 68, size / 68)
     silhouette(c, '#e62c44', 0)
   }
@@ -123,7 +135,7 @@ export function paintHero(
   const size = 74 * powers.size
   const squeeze = 1 - Math.min(1, defeat * 1.6)
   const feet = p.y + 26
-  shadow(c, p.x, feet, size)
+
   c.save()
   c.translate(p.x - 5 * kick * Math.cos(aim), feet - hop - 42 * Math.sin(Math.PI * defeat))
   c.rotate((moving ? stride * 0.07 : 0) + defeat * Math.PI * 2 + (flash > 0 ? 0.11 : 0))

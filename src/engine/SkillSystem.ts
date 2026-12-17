@@ -13,6 +13,8 @@ export class SkillSystem {
   private levels = new Uint8Array(cards.length + 1)
   readonly power = Object.fromEntries(cards.map((c) => [c.key, 0])) as Record<Ability, number>
   total = 0
+  hpFactor = 1
+  private minimum = 0
   rewindsUsed = 0
   immortalUsed = false
   choices: Card[] = []
@@ -41,7 +43,7 @@ export class SkillSystem {
   }
   private draw(previous: Card[]) {
     const result: Card[] = this.ready.slice(0, 3)
-    const available = skills100.filter((c) => !this.maxed(c.id))
+    const available = skills100.filter((c) => c.tier >= this.minimum && !this.maxed(c.id))
     const fresh = available.filter((c) => !previous.includes(c))
     // With very few cards left, include every fresh option before reusing a previous offer.
     const scarce = fresh.length < 3 - result.length
@@ -64,8 +66,17 @@ export class SkillSystem {
     }
     return result
   }
-  begin(lucky: boolean) {
+  offer(min: number, max: number) {
+    const available = skills100.filter((c) => c.tier >= min && c.tier <= max && !this.maxed(c.id))
+    return available[Math.floor(this.random() * available.length)]
+  }
+  begin(lucky: boolean, minimum = 0, nightmare = false) {
+    this.minimum = minimum
     this.weights = chances(lucky)
+    if (nightmare) {
+      this.weights[0] -= this.weights[4]
+      this.weights[4] *= 2
+    }
     this.rerolled = false
     this.choices = this.draw([])
     return this.choices.length > 0
@@ -74,7 +85,7 @@ export class SkillSystem {
     return (
       !this.rerolled &&
       this.choices.some((c) => c.tier !== 5) &&
-      skills100.some((c) => !this.maxed(c.id) && !this.choices.includes(c))
+      skills100.some((c) => c.tier >= this.minimum && !this.maxed(c.id) && !this.choices.includes(c))
     )
   }
   reroll(blood: boolean, room: number, hp: number, gold: number) {

@@ -25,6 +25,8 @@ export type Shot = 'normal' | 'muffin' | 'bone' | 'bleed' | 'centipede'
 function projectile() {
   return {
     ...body(),
+    z: 0,
+    vz: 0,
     damage: 0,
     crit: false,
     kind: 'normal' as Shot,
@@ -70,6 +72,7 @@ export function createPools() {
     SkillEffects: new ObjectPool(384, () => ({
       ...body(),
       source: '' as Source,
+      z: 0,
       shape: 'ring' as Shape,
       radius: 0,
       duration: 0,

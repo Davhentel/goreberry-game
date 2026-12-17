@@ -112,6 +112,7 @@ def run(p):
             },
         )
 
+    p.wait_for_selector(".boss-intro", state="detached")
     touch("Start", [(1, 100, 170)])
     touch("Start", [(1, 100, 170), (2, 480, 150)])
     touch("Move", [(1, 155, 190), (2, 443, 120)])
@@ -150,7 +151,11 @@ def run(p):
         expected += enemies * (10 + bonus)
         click(".choices button")
     p.get_by_text("Győzelem!").wait_for(timeout=9000)
-    assert sum(state()["journal"]) == 15 and state()["gold"] == expected
+    assert sum(state()["journal"]) == 15
+    earned = int(p.locator(".dialog .money").first.inner_text())
+    assert state()["gold"] == before - 100 + earned
+    # Active streaks add 20% per kill, rounded per coin.
+    assert expected <= state()["gold"] <= expected + round((expected - before + 100) * .2) + 7
     tap("A Kínzó-Tábor")
     tab(7)
     tap("10×")

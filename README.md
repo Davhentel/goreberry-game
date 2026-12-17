@@ -1,2 +1,2 @@
-# goreberry-game
+# VÉRBOGYÓ: Vidám Kis Mészárlás
 Gyilkolós Roguelite játék

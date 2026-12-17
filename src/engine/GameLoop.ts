@@ -13,10 +13,16 @@ export class GameLoop {
   private tick = (now: number) => {
     const dt = Math.max(0, Math.min((now - this.previous) / 1000, 0.1))
     this.previous = now
-    this.remainder += dt * this.speed()
+    const speed = this.speed()
+    this.remainder += dt * speed
     while (this.remainder >= 1 / 60) {
       this.update(1 / 60)
       this.remainder -= 1 / 60
+      // Don't carry accelerated time into the defeat animation or a menu.
+      if (this.speed() !== speed) {
+        this.remainder = 0
+        break
+      }
     }
     this.frames++
     if (now - this.lastCount >= 500) {

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { heroes, items, slot, rarity, talents } from '../catalog'
+import { heroes, unlockPrice } from '../data/characters'
+import { items, slot, rarity, talents } from '../catalog'
 
 const KEY = 'verbogyo'
 const initial = () => ({
@@ -96,12 +97,24 @@ export function addItem(s: Save, id: number) {
   if (!s.bag.includes(id)) s.bag.push(id)
   else s.upgrades[id] = Math.min(20, s.upgrades[id] + 1)
 }
-export function stats(s: Save) {
-  const h = heroes[s.hero],
+export function chooseHero(id: number, payment?: keyof typeof unlockPrice) {
+  if (!Number.isInteger(id) || !heroes[id]) return
+  update((s) => {
+    if (!s.characters.includes(id)) {
+      if (!payment || s[payment] < unlockPrice[payment]) return
+      s[payment] -= unlockPrice[payment]
+      s.characters.push(id)
+    }
+    s.hero = id
+  })
+}
+export function stats(s: Save, id = s.hero) {
+  const h = heroes[id],
     t = s.talents
   const bonus = s.equipped.map((id) => (id < 0 ? 0 : 1 + rarity(id) * 2 + s.upgrades[id]))
   return {
     ...h,
+    critDamage: h.critDamage + 15 * t[3],
     attack: h.attack + 3 * t[1] + bonus[0],
     hp: h.hp + 10 * t[0] + bonus[1] + 2 * bonus[2] + bonus[3],
     crit: h.crit + 3 * t[2],

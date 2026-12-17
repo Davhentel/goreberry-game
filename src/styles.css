@@ -263,7 +263,8 @@ nav {
   height: 100%;
   width: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 4px 1px #40122178) drop-shadow(0 0 13px #ff754762);
+  filter: drop-shadow(0 4px 1px #40122178)
+    drop-shadow(0 0 13px color-mix(in srgb, currentColor 36%, transparent));
   animation: breathe 2.4s ease-in-out infinite;
   transform-origin: bottom;
 }
@@ -571,7 +572,6 @@ label {
 }
 .row,
 .card,
-.hero-list,
 .spawn {
   background: #160e216b;
   padding: 0.72em;
@@ -614,8 +614,6 @@ input[type='search'] {
 .grid-list,
 .spawn,
 .levels,
-.hero-list,
-.characters,
 .choices {
   display: grid;
   gap: 0.7em;
@@ -663,42 +661,13 @@ input[type='search'] {
   filter: grayscale(1);
   opacity: 0.58;
 }
-.characters {
-  grid-template-columns: 2fr 3fr;
-  min-height: 100%;
-}
-.hero-list,
 .choices {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.hero-list button,
 .levels button,
 .choices button {
   flex-direction: column;
   position: relative;
-}
-.hero-list img {
-  height: clamp(34px, 10dvh, 144px);
-  object-fit: contain;
-}
-.hero-list svg {
-  position: absolute;
-  right: 0.32em;
-  top: 0.32em;
-}
-.turn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  gap: 0.35em;
-}
-.turn img {
-  height: 24dvh;
-  width: 55%;
-}
-.turn button:not(.square) {
-  padding: 0.22em;
 }
 .levels {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -926,20 +895,16 @@ input[type='search'] {
   .row,
   .card,
   .grid-list,
-  .hero-list,
   .spawn {
     gap: 0.4em;
   }
   h2 {
     font-size: 1.45em;
   }
-  .hero-list img,
   .card img {
     height: 11dvh;
   }
-  .turn img {
-    height: 18dvh;
-  }
+
   .grid-list {
     grid-template-columns: repeat(auto-fit, minmax(12em, 1fr));
   }
@@ -1072,8 +1037,6 @@ input[type='search'] {
   .stack,
   .row,
   .grid-list,
-  .characters,
-  .hero-list,
   .dialog {
     gap: 0.5em;
   }
@@ -1090,19 +1053,8 @@ input[type='search'] {
     font-size: 0.95em;
     flex-wrap: wrap;
   }
-  .characters,
   .choices {
     grid-template-columns: 1fr;
-  }
-  .hero-list button:not(.square) {
-    padding: 0.4em;
-    font-size: 0.95em;
-  }
-  .hero-list img {
-    height: 8dvh;
-  }
-  .turn img {
-    height: 16dvh;
   }
   .levels {
     grid-template-columns: repeat(2, minmax(0, 1fr));

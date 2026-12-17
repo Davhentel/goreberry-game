@@ -21,6 +21,26 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 
 A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A teljes törlés két megerősítés után az adott webhely **teljes localStorage-tartalmát** törli. Azonos GitHub Pages-tartományon lévő más projektek mentéseit is érintheti.
 
+## A kilenc játszható hős
+
+A **Karakter** fülön koppints egy portréra. A nyilakkal négy nézet között válthatsz. A **Bónuszokkal** gomb a felszerelésed és a talentjeid hatását is beleszámítja az értékekbe. Fektetett telefonon a jobb oldali adatlap külön görgethető.
+
+Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyémántért oldható fel. A vásárlással rögtön ki is választod. Kipróbáláshoz az **Admin** fülön az összes hőst egyszerre feloldhatod.
+
+| Hős | Mire figyelj a harcban? |
+| --- | --- |
+| Piroska | Minden negyedik lövés robbanó muffin, amely a közelben állókat is meggyújtja. |
+| Bömbölő Béla | Az ötödik találat hátralöki az ellenfeleket. A falnak csapódás tovább sebzi őket. |
+| Csontrágó Csabi | Nyolc másodpercenként mérgező, lassító totemet idéz. Tartsd az ellenfeleket a zöld körben. |
+| Hentes Huba | A sérülésektől felgyorsul és erősödik, legfeljebb 80%-kal. A forgó bárdok a közeli ellenfeleket vágják meg. |
+| Kacagó Kíra | Alapból 20% az esélye a kitérésre. Sikeres kitérés után a következő támadás 300%-os kritikus sebzést és vérzést okoz. |
+| Tűpárna Tibi | Minden harmadik lövés két nyílra válik szét. Mindkettő két célpontot találhat el. |
+| Nekro-Nóri | A legyőzött ellenfelek felrobbannak. Legfeljebb három csontváznyúl harcol melletted. |
+| Vérfarkas Vilmos | Tíz másodpercenként négy másodpercre átváltozik. Mérete 40%-kal nő, páncélja 20%-ról 30%-ra emelkedik. A földrengést körkörös karmolás követi. |
+| Pestis Pál | A találatokkal halmozódik a fertőzés. A halálos savrobbanás továbbterjeszti, a szellem-százlábú pedig átsuhan az ellenfeleken. |
+
+A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll.
+
 ## Grafikai állományok
 
 A 24 eredeti JPEG a [grafikai atlaszban](docs/art-bible/README.md) található. Újraszeletelés Python 3.12-vel, virtuális környezetben:
@@ -34,13 +54,16 @@ A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorr
 
 ## Ellenőrzés és közzététel
 
+Az `npm test` mind a kilenc hős képességét ellenőrzi a harci motor másodpercenkénti 60 lépésével.
+
 ```sh
+npm test
 npx tsc --noEmit
 npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, az irányítást, a harcot, az Admin funkciókat, a mentést és a törlést.
+A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, a hősök 36 nézetét, a feloldást mindkét pénznemmel, az irányítást, a harcot, az Admin funkciókat, a mentést és a törlést.
 
 ```sh
 python3 -m pip install playwright

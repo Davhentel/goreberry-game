@@ -14,16 +14,22 @@ import {
   X,
   House,
 } from 'lucide-react'
-import { asset, heroImage, heroes, worldIndex, worlds } from './catalog'
+import { HeroImage } from './Characters'
+import { loadHero } from './graphics/SpriteRenderer'
+import { asset, heroes, worldIndex, worlds } from './catalog'
 import { Room, type Hud, type Screen } from './engine/Room'
 import { enableAudio, tone } from './engine/Audio'
 import { update, useGame, type Cheats } from './store/gameStore'
 import { Admin, Icon, Levels, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal } from './SkillDraftModal'
 import './styles.css'
+import './characters.css'
 
 function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
   const s = useGame()
+  useEffect(() => {
+    loadHero(s.hero)
+  }, [s.hero])
   return (
     <div className="camp">
       <img className="logo" src={asset('ui/title.png')} alt="VÉRBOGYÓ: Vidám Kis Mészárlás" />
@@ -39,8 +45,13 @@ function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
           />
         ))}
       </div>
-      <button className="hero" aria-label={'Karakter · ' + heroes[s.hero].name} onClick={() => open(1)}>
-        <img alt={heroes[s.hero].name} src={heroImage(s.hero)} />
+      <button
+        className="hero"
+        style={{ color: heroes[s.hero].color }}
+        aria-label={'Karakter · ' + heroes[s.hero].name}
+        onClick={() => open(1)}
+      >
+        <HeroImage id={s.hero} alt={heroes[s.hero].name} />
       </button>
       <div className="start">
         <button onClick={play} className="launch">
@@ -133,7 +144,7 @@ function App() {
           <div className="top">
             <button className="profile" onClick={() => open(1)}>
               <div className="portrait">
-                <img alt="" src={s.hero === 0 ? asset('ui/berry.png') : heroImage(s.hero)} />
+                {s.hero === 0 ? <img alt="" src={asset('ui/berry.png')} /> : <HeroImage id={s.hero} />}
               </div>
               <span>
                 <small>{s.unlocked}. SZINT</small>
@@ -198,6 +209,10 @@ function App() {
                   <Pause fill="currentColor" />
                 </button>
               </div>
+              <div className="power-meter" style={{ borderColor: h.color }}>
+                <span>{h.skill}</span>
+                <b style={{ color: h.color }}>{hud.ability}</b>
+              </div>
               <button
                 className="dash"
                 disabled={hud.dash > 0}
@@ -230,6 +245,7 @@ function App() {
                   <p>
                     {s.level}. szint · {worlds[worldIndex(s.level)][0]}
                   </p>
+                  {screen === 'lost' && <h3 style={{ color: h.color }}>{h.epitaph}</h3>}
                   {screen === 'pause' ? (
                     <>
                       <p>

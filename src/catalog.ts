@@ -346,49 +346,7 @@ export const worlds = [
   ['Süti-Sátán Trónterme', 'SÜTI-SÁTÁN (3 fázisú Végső Főboss)'],
 ]
 
-export const heroes = [
-  { name: 'Piroska', role: 'Piromán Mágus', hp: 90, attack: 28, rate: 1.1, crit: 15, speed: 100 },
-  { name: 'Bömbölő Béla', role: 'Vér-Monk', hp: 135, attack: 22, rate: 1.6, crit: 12, speed: 112 },
-  { name: 'Csontrágó Csabi', role: 'Vudu Sámán', hp: 105, attack: 24, rate: 1.2, crit: 10, speed: 102 },
-  {
-    name: 'Hentes Huba',
-    role: 'Berserker Harcos',
-    hp: 165,
-    attack: 30,
-    rate: 0.95,
-    crit: 14,
-    speed: 94,
-  },
-  {
-    name: 'Kacagó Kíra',
-    role: 'Zsigerelő Orgyilkos',
-    hp: 85,
-    attack: 26,
-    rate: 1.75,
-    crit: 28,
-    speed: 120,
-  },
-  {
-    name: 'Tűpárna Tibi',
-    role: 'Csontnyíl Íjász',
-    hp: 95,
-    attack: 25,
-    rate: 1.45,
-    crit: 20,
-    speed: 108,
-  },
-  { name: 'Nekro-Nóri', role: 'Hulla-Karmester', hp: 100, attack: 21, rate: 1.15, crit: 12, speed: 100 },
-  {
-    name: 'Vérfarkas Vilmos',
-    role: 'Mutáns Druida',
-    hp: 155,
-    attack: 27,
-    rate: 1.05,
-    crit: 15,
-    speed: 98,
-  },
-  { name: 'Pestis Pál', role: 'Pestisdoktor', hp: 110, attack: 23, rate: 1.35, crit: 16, speed: 106 },
-]
+export { heroes } from './data/characters'
 export const enemies = [
   'Gumimaci-zombi',
   'Vattacukor nyuszi',

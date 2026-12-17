@@ -79,26 +79,39 @@ Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 
 ```text
 Olvasd el az `AGENTS.md` és a `SPEC.md` 8. és 11. fejezetét.
-Építsd meg a teljes világ-, ellenség- és játékmód-rendszert 100% magyarul:
+Építsd meg a VÉRBOGYÓ: Vidám Kis Mészárlás játék 4. fázisát 100%-ban magyar nyelven a `goreberry-game` repóban:
 
-1. Hozd létre a `src/data/biomes20.ts` és `src/data/enemies.ts` modulokat a `public/assets/biomes/`, `public/assets/enemies/` és `public/assets/bosses/` mappákba kivágott valódi PNG sprite-okkal (és procedurális kiegészítéssel a többi ellenségnél).
-2. Implementáld mind a 20 világ egyedi környezeti csapdáit, az 5. szobás **Mini-Bossokat** (piros telegraph zónák, +35% ÉP + Ritka+ skill), a 9. szobás **Vér-Oltárt**, a 10. szobás 2 fázisú **Főbossokat** (200. szinten 3 fázisú **SÜTI-SÁTÁN** + 1.2 mp-es **Boss VS Splash-banner**).
-3. Implementáld az 500 szintes skálázást:
-   - 1–200. szint: **NORMÁL** (a 20 egyedi világ).
-   - 201–350. szint: **RÉMLÁTOMÁS** (sötétített szűrő, mutáns ellenség-affixok, 2x jobb Ultimátum drop).
-   - 351–500. szint: **POKOLI HÚSDARÁLÓ** (vérvörös apokalipszis szűrő, dupla Mini-Boss az 5. szobában, 3 fázisú Főbossok).
-4. Tedd be a harci szobákba az interaktív **Dinamit-Vérhordókat**, **Savtartályokat** és ráléphető **Húsdaráló Kapcsolókat**, plusz a **Vér-Kombó Számlálót** (*Fröccsen! → Húsdaráló! → Bűnügyi Helyszín! → POLGÁRPUKKASZTÓ MÉSZÁRLÁS!*), a sérülés nélküli Boss-harc után nyíló **Bűnös Kereskedő („Ördög Alkuja”)** portált, a **Végtelen Mészárszék (Endless Arena)** és a **Napi Kínzó-Kihívások (Mutátorok)** módokat.
+1. **VALÓDI 2.5D TÉRHATÁSÚ ARÉNÁK (NE LAPOS KÉPHÁTTÉR LEGYEN!):**
+   - A `docs/art-bible/palyak_1_10.jpg` és `palyak_11_20.jpg` (és a belőlük kivágott `public/assets/biomes/`) képeket használd kártya-előnézetként a pályaválasztóban, illetve szín- és hangulat-referenciaként, DE a harci pályát **rétegzett 2.5D térként** építsd fel a Canvas 2D motorban (Archero 2 feeling):
+     - Rétegezés: textúrázott/mintás padló → tartós vérréteg (`DecalCanvas`) → lágy ovális talajárnyék minden entitás és tárgy alatt → **Y-koordináta szerinti mélység-rendezés (Y-sorting)**, hogy a karakterek, ellenségek, 2.5D-s magasított falak, oszlopok, dobozok és hordók természetesen takarják egymást → felső fény/füst/részecske réteg.
+     - Legyen `z` (magasság) koordináta az ugró ellenségeknek, a levegőben repülő lövedékeknek és a fentről lecsapó csapdáknak (jégcsap, meteor-muffin, fényoszlop, guillotine), amelyeknél a talajon előre látható növekvő árnyék/piros célkör jelzi a becsapódást.
+     - Finom dinamikus kamerakövetés, perem-árnyékolás és minden világhoz egyedi fény-/atmoszféra-effekt (pl. lebegő spórák, konfetti, pernye, hó, savgőz).
 
-FONTOS MÉLYSÉG- ÉS TÉRHATÁS-KÖVETELMÉNY (NE SIMA KÉPHÁTTÉRKÉNT RAKD BE A PÁLYÁKAT!):
-A pályák ne lapos, statikus képek legyenek, amikre rákerülnek a figurák, hanem hozzanak térhatású, mélységérzetes (2.5D-szerű) akciójáték-hangulatot (mint az Archero 2):
+2. **20 EGYEDI VILÁG, ELLENSÉGEK ÉS BOSSOK (`src/data/biomes20.ts`, `src/data/enemies.ts`):**
+   - Implementáld mind a 20 világot (1. Vattacukor Mészárszék → 20. Süti-Sátán Trónterme) a saját 10 szobás szerkezetével:
+     - 1–4. szoba: alap + csapda hullámok
+     - **5. szoba:** egyedi **Mini-Boss** (piros telegraph zónákkal, garantált +35% ÉP és Ritka+ skill)
+     - 6–8. szoba: káosz-hullámok
+     - 9. szoba: Elit Előszoba + opcionális **Vér-Oltár** (-25% Max ÉP-ért garantált Epikus/Legendás skill)
+     - **10. szoba:** egyedi **Főboss** 2 fázissal (a 200. szinten **SÜTI-SÁTÁN** 3 fázissal), belépéskor 1.2 mp-es rajzfilmes **VS Boss-bannerrel**.
+   - Kösd be a `public/assets/enemies/` és `public/assets/bosses/` kivágott sprite-okat, plusz a maradék ellenségeket egyedi AI viselkedésekkel (közelharci, távolsági, robbanó, ugráló, föld alatti, mesterlövész, rántó).
+   - Mind a 20 világ egyedi környezeti csapdája (húsdaráló lefolyó, legó-mező, defibrillátor-csempe, spórafelhő, fogorvosi fúró, csontkezek, lufi-akna, kombájn-pengék, sav-gejzír, kemence, porcelán-golyó, csatorna-áramlat, cukor-lézer, jégcsap, hullámvasút-kocsi, futóhomok, sokk-rács, láva-gejzír, fényoszlop, vérrúnák) **külön animált, működő entitás** legyen a pályán.
 
-1. A `palyak_1_10.jpg` és `palyak_11_20.jpg` képeket szín-, minta- és hangulat-referenciaként használd (és kártya-előnézetként a pályaválasztóban), de a játéktér padlóját, magasított falait, oszlopait és díszleteit rétegezve rajzold ki a Canvas motorban.
-2. Minden karakter, ellenfél, boss, hordó és csapda alatt legyen lágy, ovális talajárnyék, és a rajzolás történjen Y-sorrendben (mélység szerint), hogy az előrébb/hátrébb lévő elemek természetesen takarják egymást.
-3. Adj hozzá finom magasság/mélység érzetet (`z` tengely / árnyékméret változás ugrásnál, lövedék-magasságnál és fentről érkező csapásoknál, valamint enyhe dinamikus kamera-elmozdulás / fények / árnyékok).
-4. Minden pálya-csapda és interaktív elem (húsdaráló lefolyó, legó, defibrillátor, savgejzír, lézer, hordó, kapcsoló) külön animált entitásként működjön, ne csak rajzolt mintaként a képen.
+3. **500 SZINTES SKÁLÁZÁS:**
+   - 1–200. szint: **NORMÁL** (1–20. világ).
+   - 201–350. szint: **RÉMLÁTOMÁS** (sötétített torzított hangulat, minden ellenfél 1 mutáns affixszal: robbanó halál / fagyasztó aura / pajzsos, 2x jobb Ultimátum drop).
+   - 351–500. szint: **POKOLI HÚSDARÁLÓ** (vérvörös apokalipszis hangulat, dupla Mini-Boss az 5. szobában, 3 fázisú Főbossok, agresszív exponenciális skálázás).
 
+4. **INTERAKTÍV PÁLYAELEMEK ÉS EXTRA JÁTÉKMÓDOK:**
+   - Minden szobában 2–4 szétlőhető **Dinamit-Vérhordó** (350% láncrobbanás + kábítás), **Savtartály** (6 mp páncéltörő savtócsa) és ráléphető **Húsdaráló Kapcsoló**.
+   - **Vér-Kombó Számláló** (3x Fröccsen! → 10x Húsdaráló! → 25x Bűnügyi Helyszín! → 50x POLGÁRPUKKASZTÓ MÉSZÁRLÁS! + aktív bónuszok).
+   - **Bűnös Kereskedő („Ördög Alkuja”)** titkos portál sérülés nélküli (No-Hit) Mini-Boss vagy Főboss harc után (-25% Max ÉP-ért Legendás/Ultimátum skill).
+   - **Végtelen Mészárszék (Endless Arena)** és **Napi Kínzó-Kihívások (Mutátorok)** módok a JÁTÉK menüből, rekordmentéssel.
 
-Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
+5. **KÖTELEZŐ MEGKÖTÉSEK:**
+   - 100% magyar nyelvű UI, `vite.config.ts` `base: '/goreberry-game/'` érintetlen marad, `ObjectPool` használata minden lövedékhez/részecskéhez, és a fektetett (`landscape`) mobilnézet + kétkezes érintővezérlés továbbra is hibátlanul működjön.
+
+Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, és csak 0 hibával zárd le a PR-t!
 ```
 
 ---

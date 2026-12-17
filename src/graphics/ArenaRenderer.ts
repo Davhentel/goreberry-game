@@ -2,7 +2,7 @@ import type { Encounter } from '../data/biomes20'
 import { ObjectPool } from '../engine/ObjectPool'
 import { falling, moving, type Hazard, type Prop } from '../engine/Arena'
 import type { Foe } from '../engine/Enemies'
-import { sprite, foeImage } from './SpriteRenderer'
+import { sprite } from './SpriteRenderer'
 type Pen = CanvasRenderingContext2D
 const tau = Math.PI * 2,
   ink = '#2e172e'
@@ -502,7 +502,7 @@ export function paintProp(c: Pen, o: Prop, room: Encounter, t: number) {
   }
   c.restore()
 }
-export function paintFoe(c: Pen, e: Foe, t: number, flip: boolean) {
+export function paintFoe(c: Pen, e: Foe, gore: number) {
   const { x, y, z, r } = e
   c.save()
   c.translate(x, y - z)
@@ -512,9 +512,13 @@ export function paintFoe(c: Pen, e: Foe, t: number, flip: boolean) {
     c.restore()
     return
   }
-  if (e.flash > 0) c.globalAlpha = 0.55
+  if (e.anim.state === 'dead') {
+    sprite(c, e, gore)
+    c.restore()
+    return
+  }
   if (e.shield > 0) disc(c, 0, 0, r * 1.53, r * 1.53, '#79dfff42', '#baf7ff', 3)
-  sprite(c, foeImage(e.id), 0, 0, r * 2.7, t + e.id, flip)
+  sprite(c, e, gore)
   if (e.elite || e.id >= 84) {
     const top = -r * 1.3
     line(c, ink, 7, -16, top - 12, -11, top + 2, 11, top + 2, 16, top - 12)

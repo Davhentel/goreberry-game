@@ -1,3 +1,4 @@
+import type { AnimationSystem } from '../graphics/AnimationSystem'
 import { ObjectPool } from './ObjectPool.ts'
 import { dist, type Point } from './HeroPowers.ts'
 import type { Encounter } from '../data/biomes20.ts'
@@ -43,6 +44,8 @@ export type Danger =
   | 'hook'
 function hazard() {
   return {
+    owner: undefined as AnimationSystem | undefined,
+    sequence: 0,
     kind: 'drain' as Danger,
     x: 0,
     y: 0,
@@ -155,9 +158,20 @@ export class Arena {
     for (const o of this.props)
       if (o.hp && o.height > z && (o.x - p.x) ** 2 + ((o.y - p.y) * 1.4) ** 2 < (o.r + 4) ** 2) return o
   }
-  add(kind: Danger, p: Point, r: number, warn: number, duration: number, angle = 0, length = 0) {
+  add(
+    kind: Danger,
+    p: Point,
+    r: number,
+    warn: number,
+    duration: number,
+    angle = 0,
+    length = 0,
+    owner?: AnimationSystem,
+  ) {
     const h = this.hazards.take()
     if (!h) return
+    h.owner = owner
+    h.sequence = owner?.sequence ?? 0
     h.x = p.x
     h.y = p.y
     h.kind = kind
@@ -275,7 +289,23 @@ export class Arena {
     for (let i = this.hazards.count - 1; i >= 0; i--) {
       const a = this.hazards.entries[i],
         k = a.kind
+      // A stunned attacker keeps the warning on the floor. Interrupting
+      // the gesture cancels only warnings that have not yet fired.
+      if (a.owner) {
+        if (a.owner.sequence !== a.sequence) {
+          this.hazards.release(i)
+          continue
+        }
+        if (a.owner.held) continue
+        // A landing is still tied to the attacker after takeoff.
+        if (!a.owner.preparing && a.owner.gesture !== 'leap' && a.owner.gesture !== 'dig')
+          a.owner = undefined
+      }
       a.age += dt
+      if (a.age + 1e-8 >= a.warn) {
+        a.owner = undefined
+        a.age = Math.max(a.age, a.warn)
+      }
       if (falling(k)) a.z = 240 * (1 - Math.min(1, a.age / a.warn) ** 3)
       if (a.age < a.warn) continue
       if (a.age >= a.warn + a.duration) {

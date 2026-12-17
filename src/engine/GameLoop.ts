@@ -1,5 +1,9 @@
 export class GameLoop {
   private frame = 0
+  private freeze = 0
+  hitStop() {
+    this.freeze = 0.045
+  }
   private previous = 0
   private remainder = 0
   private frames = 0
@@ -14,12 +18,15 @@ export class GameLoop {
     const dt = Math.max(0, Math.min((now - this.previous) / 1000, 0.1))
     this.previous = now
     const speed = this.speed()
-    this.remainder += dt * speed
+    if (speed > 0) {
+      this.remainder += Math.max(0, dt - this.freeze) * speed
+      this.freeze = Math.max(0, this.freeze - dt)
+    }
     while (this.remainder >= 1 / 60) {
       this.update(1 / 60)
       this.remainder -= 1 / 60
       // Don't carry accelerated time into the defeat animation or a menu.
-      if (this.speed() !== speed) {
+      if (this.freeze > 0 || this.speed() !== speed) {
         this.remainder = 0
         break
       }

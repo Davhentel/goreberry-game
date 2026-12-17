@@ -166,7 +166,7 @@ export function BattleInfo({ game, hud }: { game: Room; hud: Hud }) {
       {room.mini && (
         <div className="boss-hp">
           {room.title}
-          {room.hell ? ' ×2' : ''}
+          {room.hell ? ' ×2' : ' • ' + hud.phase + '/' + room.phases + '. fázis'}
         </div>
       )}
       {room.boss && (

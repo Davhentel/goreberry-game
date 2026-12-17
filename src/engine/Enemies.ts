@@ -1,5 +1,6 @@
+import { AnimationSystem, shiftDuration, type Motion } from '../graphics/AnimationSystem.ts'
 import { enemies } from '../data/enemies.ts'
-import type { Attack, Encounter } from '../data/biomes20.ts'
+import type { Encounter } from '../data/biomes20.ts'
 import { ailments, dist, type Point } from './HeroPowers.ts'
 import { Arena } from './Arena.ts'
 import type { Pools } from './ObjectPool.ts'
@@ -26,12 +27,12 @@ export function createFoe(
   )
   return {
     ...ailments(),
+    anim: new AnimationSystem(),
     x: p.x,
     y: p.y,
     z: 0,
     id,
     slot,
-    flash: 0,
     hp,
     max: hp,
     affix,
@@ -41,17 +42,21 @@ export function createFoe(
     phase: 1,
     turn: 0,
     shot: 0.9 + slot * 0.38,
-    action: '' as Attack | 'dig' | 'burst' | '',
-    timer: 0,
-    duration: 0,
     origin: { x: p.x, y: p.y },
     goal: { x: p.x, y: p.y },
     acid: 0,
   }
 }
 export type Foe = ReturnType<typeof createFoe>
+// A large non-admin hit cannot skip a transformation.
+export function phaseFloor(e: Foe, room: Encounter) {
+  if (e.anim.shifting) return e.hp
+  if (room.phases === 3 && e.phase < 3) return Math.floor(e.max * (e.phase === 1 ? 0.66 : 0.33))
+  return room.phases === 2 && e.phase === 1 ? Math.floor(e.max * 0.5) : 0
+}
 export function phaseAt(e: Foe, room: Encounter) {
-  return Math.min(room.phases, 1 + Math.floor((1 - e.hp / e.max) * room.phases))
+  if (room.phases === 3) return e.hp <= e.max * 0.33 ? 3 : e.hp <= e.max * 0.66 ? 2 : 1
+  return room.phases === 2 && e.hp <= e.max * 0.5 ? 2 : 1
 }
 const tau = 2 * Math.PI
 export class EnemyAI {
@@ -75,40 +80,56 @@ export class EnemyAI {
       b.vx = Math.cos(dir) * speed
       b.vy = Math.sin(dir) * speed
       b.ttl = 8
+      b.phase = e.phase
       b.owner = e.slot
     }
   }
-  private start(e: Foe, p: Point, action: Foe['action'], duration: number) {
-    e.action = action
-    e.duration = e.timer = duration
+  private attack(e: Foe, p: Point, action: Motion, large: boolean) {
+    const a = Math.atan2(p.y - e.y, p.x - e.x),
+      len = Math.hypot(this.arena.w, this.arena.h)
+    const wind =
+      action === 'fan' || action === 'ring'
+        ? 0.57
+        : action === 'burst'
+          ? 0.7
+          : action === 'leap'
+            ? 0.3
+            : action === 'dig'
+              ? 0.23
+              : 1.1 - 0.1 * e.phase
+    const follow = action === 'leap' ? 0.68 : action === 'dig' ? 1.02 : action === 'charge' ? 0.36 : 0.29
+    const m = e.anim
+    m.begin(action, wind, follow, a)
     e.origin.x = e.x
     e.origin.y = e.y
     e.goal.x = p.x
     e.goal.y = p.y
-  }
-  private attack(e: Foe, p: Point, action: Attack, large: boolean) {
-    const a = Math.atan2(p.y - e.y, p.x - e.x),
-      len = Math.hypot(this.arena.w, this.arena.h)
-    const warn = 1.1 - 0.1 * e.phase
     switch (action) {
       case 'fan':
       case 'ring':
-        this.start(e, p, action, 0.57)
-        if (large) this.arena.add('smash', e, e.r + 32, 0.57, 0.17)
+        if (large) this.arena.add('smash', e, e.r + 32, wind, 0.17, 0, 0, m)
         break
       case 'leap':
-        this.start(e, p, action, warn)
-        this.arena.add('smash', p, large ? 84 : 48, warn, 0.21)
+      case 'dig':
+        this.arena.add(
+          action === 'dig' ? 'hands' : 'smash',
+          p,
+          large ? 84 : 48,
+          wind + follow,
+          0.24,
+          0,
+          0,
+          m,
+        )
         break
       case 'charge':
-        this.start(e, p, action, warn + 0.36)
-        this.arena.add('ray', e, e.r * 0.83, warn, 0.36, a, dist(e, p))
+        this.arena.add('ray', e, e.r * 0.83, wind, follow, a, dist(e, p), m)
         break
       case 'beam':
       case 'pull':
-        this.arena.add(action === 'pull' ? 'hook' : 'ray', e, large ? 19 : 11, warn, 0.35, a, len)
+        this.arena.add(action === 'pull' ? 'hook' : 'ray', e, large ? 19 : 11, wind, 0.35, a, len, m)
         if (e.phase >= 2)
-          for (const d of [-0.47, 0.47]) this.arena.add('ray', e, 13, warn + 0.26, 0.33, a + d, len)
+          for (const d of [-0.47, 0.47]) this.arena.add('ray', e, 13, wind + 0.26, 0.33, a + d, len, m)
         break
       case 'rain':
       case 'cleave':
@@ -119,11 +140,37 @@ export class EnemyAI {
             action === 'rain' ? 'muffin' : action === 'cleave' ? 'guillotine' : 'acid',
             { x: p.x + d * Math.cos(a + j * 2.4), y: p.y + d * Math.sin(a + j * 2.4) },
             action === 'flood' ? 60 : 49,
-            warn + j * 0.16,
+            wind + j * 0.16,
             action === 'flood' ? 3 : 0.34,
+            0,
+            0,
+            m,
           )
         }
+        break
+      case 'burst':
+        this.arena.add('explosion', e, 110, wind, 0.25, 0, 0, m)
     }
+  }
+  private release(
+    e: Foe,
+    p: Point,
+    room: Encounter,
+    t: number,
+    large: boolean,
+    detonate: (e: Foe) => void,
+  ) {
+    const { gesture, aim } = e.anim
+    if (gesture === 'leap' || gesture === 'dig' || gesture === 'flood') e.anim.special()
+    if (gesture === 'burst') {
+      detonate(e)
+      return
+    }
+    if (gesture === 'fan' || gesture === 'ring' || gesture === 'shift')
+      this.volley(e, gesture === 'shift' ? t : aim, gesture !== 'fan', large)
+    if (large && e.phase >= 2 && gesture !== 'ring' && gesture !== 'shift')
+      this.volley(e, aim + t, true, true)
+    if (e.phase >= 3) this.arena.environment(room, p)
   }
   advance(
     e: Foe,
@@ -138,34 +185,38 @@ export class EnemyAI {
     const species = enemies[e.id],
       large = species.rank !== 'normal',
       arena = this.arena
+    const m = e.anim,
+      previousX = e.x,
+      previousY = e.y
     const phase = phaseAt(e, room)
-    if (phase > e.phase) {
-      e.phase = phase
-      e.shot = 0
-      this.volley(e, t, true, true)
+    if (phase > e.phase && !m.shifting) {
+      e.phase++
+      e.shot = 0.24
+      e.z = 0
+      m.begin('shift', shiftDuration, 0.23, Math.atan2(p.y - e.y, p.x - e.x))
     }
+    const wasActive = m.active
+    if (m.shifting) m.held = false
+    m.advance(dt)
+    if (m.held) return
+    if (m.released) this.release(e, p, room, t, large, detonate)
+    if (e.hp <= 0) return
     const d = dist(e, p),
       a = Math.atan2(p.y - e.y, p.x - e.x)
     const step =
       dt * pace * (e.root > 0 ? 0 : 1) * (e.slow > 0 ? 1 - e.slowFactor / 100 : 1) * (e.elite ? 1.25 : 1)
-    if (e.action) {
-      e.timer = Math.max(0, e.timer - dt)
-      const k = 1 - e.timer / e.duration
-      if (e.action === 'leap' || e.action === 'dig' || e.action === 'charge') {
-        const progress = e.action === 'charge' ? Math.max(0, 1 - e.timer / 0.36) : k
-        e.x = e.origin.x + (e.goal.x - e.origin.x) * progress
-        e.y = e.origin.y + (e.goal.y - e.origin.y) * progress
-        if (e.action === 'leap') e.z = Math.sin(k * Math.PI) * 128
-        if (e.action === 'dig') e.z = -Math.sin(k * Math.PI) * 67
-      }
-      if (!e.timer) {
-        if (e.action === 'fan' || e.action === 'ring')
-          this.volley(e, Math.atan2(e.goal.y - e.y, e.goal.x - e.x), e.action === 'ring', large)
-        if (e.action === 'burst') detonate(e)
-        e.z = 0
-        e.action = ''
+    if (wasActive) {
+      const action = m.gesture
+      if (!m.preparing && (action === 'leap' || action === 'dig' || action === 'charge')) {
+        const k = m.active ? m.swing : 1
+        e.x = e.origin.x + (e.goal.x - e.origin.x) * k
+        e.y = e.origin.y + (e.goal.y - e.origin.y) * k
+        if (action === 'leap') e.z = 4 * k * (1 - k) * 128
+        if (action === 'dig') e.z = -Math.sin(k * Math.PI) * 67
       }
     } else {
+      m.aim = a
+      if (Math.abs(Math.cos(a)) > 0.05) m.facing = p.x < e.x ? -1 : 1
       const ranged = large || species.ai === 'shoot' || species.ai === 'sniper' || species.ai === 'pull'
       const speed = step * species.speed * (1 + (e.phase - 1) * 0.25)
       const reach = species.ai === 'sniper' ? 340 : large ? 170 : 220
@@ -179,23 +230,19 @@ export class EnemyAI {
         if (large) {
           const action = attacks[e.turn++ % attacks.length]
           this.attack(e, p, action, true)
-          if (e.phase >= 2 && action !== 'ring') this.volley(e, a + t, true, true)
-          if (e.phase >= 3) arena.environment(room, p)
           e.shot = (room.mini ? 2.05 : 1.55) / e.phase
         } else {
           switch (species.ai) {
             case 'burst':
               if (d < 95) {
-                this.start(e, p, 'burst', 0.7)
-                arena.add('explosion', e, 110, 0.7, 0.25)
+                this.attack(e, p, 'burst', false)
               }
               break
             case 'jump':
               this.attack(e, p, 'leap', false)
               break
             case 'dig':
-              this.start(e, p, 'dig', 1.25)
-              arena.add('hands', p, 54, 1.25, 0.44)
+              this.attack(e, p, 'dig', false)
               break
             case 'melee':
               if (d < 115) this.attack(e, p, 'charge', false)
@@ -215,6 +262,7 @@ export class EnemyAI {
       }
     }
     arena.resolve(e, e.r * 0.75, Math.abs(e.z) > 20)
-    if (e.hp > 0 && Math.abs(e.z) < 24 && dist(e, p) < e.r + 15 && e.action !== 'burst') hurt(e)
+    m.travel(e.x - previousX, e.y - previousY, dt, e.r)
+    if (Math.abs(e.z) < 24 && dist(e, p) < e.r + 15 && !m.preparing && species.ai !== 'burst') hurt(e)
   }
 }

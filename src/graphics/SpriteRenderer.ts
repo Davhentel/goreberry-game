@@ -1,3 +1,10 @@
+import { heroView, type AnimationSystem } from './AnimationSystem'
+import type { Foe } from '../engine/Enemies'
+import { enemies } from '../data/enemies'
+import { width, height, leadSide, articulated, heroRig, slash, joints, type Art } from './Rig'
+import { foeDefeat } from './Defeat'
+import { wings, warning, halo, aura, flying, rolling } from './ActorEffects'
+import { star, ring } from './HeroEffects'
 import { maskBoss } from './BossMasks'
 import { enemyAsset } from '../data/enemies'
 import { asset, heroImage } from '../catalog'
@@ -73,87 +80,163 @@ export function fallbackImage(id: number, view: number) {
   silhouette(c, heroes[id].color, view)
   return canvas.toDataURL()
 }
-export function sprite(
-  c: CanvasRenderingContext2D,
-  image: HTMLImageElement | HTMLCanvasElement,
-  x: number,
-  y: number,
-  size: number,
-  t: number,
-  flip = false,
-) {
-  const bob = Math.sin(t * 7)
-
-  c.save()
-  c.translate(x, y - bob * 2)
-  c.scale((flip ? -1 : 1) * (1 - 0.035 * bob), 1 + 0.035 * bob)
-  const iw = image instanceof HTMLCanvasElement ? image.width : image.naturalWidth
-  const ih = image instanceof HTMLCanvasElement ? image.height : image.naturalHeight
-  if (iw) {
-    const k = size / Math.max(iw, ih)
-    c.drawImage(image, (-iw * k) / 2, (-ih * k) / 2, iw * k, ih * k)
-  } else if (image instanceof HTMLImageElement && image.complete) {
-    c.scale(size / 68, size / 68)
-    silhouette(c, '#e62c44', 0)
+const masks = new WeakMap<Art, Map<string, HTMLCanvasElement>>()
+function light(image: Art, color: string) {
+  let variants = masks.get(image)
+  if (!variants) {
+    variants = new Map()
+    masks.set(image, variants)
   }
+  const saved = variants.get(color)
+  if (saved) return saved
+  const canvas = document.createElement('canvas')
+  canvas.width = width(image)
+  canvas.height = height(image)
+  const c = canvas.getContext('2d')!
+  c.drawImage(image, 0, 0)
+  c.globalCompositeOperation = 'source-in'
+  c.fillStyle = color
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  variants.set(color, canvas)
+  return canvas
+}
+function overlay(
+  c: CanvasRenderingContext2D,
+  image: Art,
+  w: number,
+  h: number,
+  color: string,
+  strength: number,
+) {
+  if (strength <= 0) return
+  c.save()
+  c.globalAlpha *= Math.min(1, strength)
+  c.drawImage(light(image, color), -w / 2, -h, w, h)
   c.restore()
 }
-
+export function sprite(c: CanvasRenderingContext2D, e: Foe, gore: number) {
+  const m = e.anim,
+    image = foeImage(e.id),
+    type = enemies[e.id],
+    size = e.r * 2.7
+  const iw = width(image),
+    ih = height(image)
+  if (!iw) {
+    c.save()
+    c.scale(size / 68, size / 68)
+    silhouette(c, '#e62c44', 0)
+    c.restore()
+    return
+  }
+  const k = size / Math.max(iw, ih),
+    w = iw * k,
+    h = ih * k
+  if (m.state === 'dead') {
+    foeDefeat(c, e, image, gore)
+    return
+  }
+  const fly = flying(e),
+    roll = rolling(e)
+  const charge = m.wind,
+    force = m.kick
+  const leap = m.gesture === 'leap' || m.gesture === 'dig'
+  const inflate = m.gesture === 'fan' || m.gesture === 'ring' || m.gesture === 'burst'
+  const scaleX = 1 + charge * (inflate ? 0.24 : 0.12) - force * 0.12
+  const scaleY = 1 + charge * (leap ? -0.4 : inflate ? 0.16 : -0.12) + force * 0.14
+  const hop = fly ? 6 + Math.sin(m.time * 7.5) * 4 : Math.abs(m.stride) * 3
+  const lean = charge * 0.17 - force * 0.21
+  c.save()
+  c.translate(
+    m.knockX * 11 - force * 8 * Math.cos(m.aim),
+    m.knockY * 9 - hop - force * 8 * Math.sin(m.aim),
+  )
+  aura(c, e)
+  if (fly) wings(c, e)
+  c.save()
+  // Several of the atlas drawings already face left.
+  const defaultLeft =
+    type.rank === 'boss'
+      ? [7, 8, 9, 15, 17, 19].includes(type.skin)
+      : [5, 11, 13, 14, 18, 24, 27, 28, 30].includes(type.skin)
+  c.scale(m.facing * (defaultLeft ? -1 : 1), 1)
+  if (roll) c.rotate(m.roll * m.facing)
+  c.translate(0, h * 0.5)
+  c.rotate(-lean + m.jolt * 0.2)
+  c.scale(scaleX, scaleY)
+  if (roll) c.drawImage(image, -w * 0.5, -h, w, h)
+  else articulated(c, image, w, h, m, type.rank === 'boss' ? 0.43 : 0.51, 0.81, !fly)
+  if (type.ai === 'burst' && type.rank === 'normal')
+    overlay(
+      c,
+      image,
+      w,
+      h,
+      '#ff0f17',
+      (0.22 + 0.58 * charge) * (0.55 + 0.45 * Math.sin(m.time * (charge ? 39 : 12))),
+    )
+  if (e.phase > 1)
+    overlay(c, image, w, h, halo[e.phase], m.shifting ? 0.48 + 0.32 * Math.sin(m.time * 47) : 0.15)
+  overlay(c, image, w, h, '#fff', m.flash)
+  c.restore()
+  warning(c, e)
+  c.restore()
+}
 export function paintHero(
   c: CanvasRenderingContext2D,
   images: HTMLImageElement[],
   powers: HeroPowers,
-  t: number,
-  moving: boolean,
+  m: AnimationSystem,
   dx: number,
   dy: number,
-  aim: number,
-  flash: number,
-  defeat: number,
 ) {
-  const { cast, recoil } = powers
   const { player: p, hero } = powers.arena
   const wolf = powers.beast > 0
-  const attacking = recoil > 0.065 || cast > 0.1
-  // Vilmos's action sprite depicts his transformed body.
-  let view = 0
-  if (!defeat) {
-    if (wolf || (attacking && hero.power !== 'beast')) view = 3
-    else if (moving) {
-      if (Math.abs(dx) > 0.55) view = 1
-      else if (dy < 0) view = 2
-    }
-  }
-  if (!images[view].complete) view = 0
-  const facesLeft = view === 3 && (wolf || hero.power === 'palm' || hero.power === 'totem')
-  const flip = (attacking || !moving ? Math.cos(aim) < 0 : dx < 0) !== facesLeft
-  const stride = Math.sin(t * (moving ? 19 : 4))
-  const hop = moving ? Math.abs(stride) * 5 : 0
-  const kick = Math.sin((Math.PI * recoil) / 0.2)
-  const stretch =
-    1 + stride * (moving ? 0.065 : 0.025) + kick * 0.12 + Math.sin((Math.PI * cast) / 0.32) * 0.09
+  const view = heroView(m, hero.power, wolf, dx, dy)
+  const image = images[view].naturalWidth ? images[view] : images[0]
+  const action = image === images[3]
+  const orient = action ? leadSide(joints[hero.power]) : 1
+  const face = m.active || action ? m.facing : dx < 0 ? -1 : 1
   const size = 74 * powers.size
-  const squeeze = 1 - Math.min(1, defeat * 1.6)
-  const feet = p.y + 26
-
+  const tilt = m.wind * 0.08 - m.kick * 0.14
+  const squash = 1 - 0.073 * m.wind + 0.088 * m.kick
   c.save()
-  c.translate(p.x - 5 * kick * Math.cos(aim), feet - hop - 42 * Math.sin(Math.PI * defeat))
-  c.rotate((moving ? stride * 0.07 : 0) + defeat * Math.PI * 2 + (flash > 0 ? 0.11 : 0))
-  c.scale(((flip ? -1 : 1) * squeeze) / stretch, stretch * squeeze)
-  const image = images[view]
-  if (flash > 0) c.filter = 'brightness(3) saturate(.35)'
-  if (wolf) {
-    c.shadowColor = hero.color
-    c.shadowBlur = 15
-  }
+  c.translate(
+    p.x + 12 * m.knockX - 9 * m.kick * Math.cos(m.aim),
+    p.y + 26 + 10 * m.knockY - Math.abs(m.stride) * 4 - 9 * m.kick * Math.sin(m.aim),
+  )
+  c.save()
+  c.rotate(-tilt * face)
+  c.scale((face * orient) / squash, squash)
   if (image.naturalWidth) {
-    const w = Math.min(size * 1.48, (size * image.naturalWidth) / image.naturalHeight)
-    const h = (w * image.naturalHeight) / image.naturalWidth
-    c.drawImage(image, -w / 2, -h, w, h)
+    const w = Math.min(size * 1.48, (size * image.naturalWidth) / image.naturalHeight),
+      h = (w * image.naturalHeight) / image.naturalWidth
+    heroRig(c, image, w, h, m, hero.power, hero.color, action)
+    overlay(c, image, w, h, 'white', m.flash)
   } else if (image.complete) {
     c.scale(size / 68, size / 68)
     c.translate(0, -32)
     silhouette(c, hero.color, view)
+  }
+  c.restore()
+  c.translate(0, -29)
+  c.rotate(m.aim)
+  if (m.active && !m.preparing) {
+    if (hero.power === 'rage' || hero.power === 'dodge' || hero.power === 'beast') {
+      slash(c, 56 * powers.size, hero.color, m.swing)
+      if (wolf) {
+        c.translate(-8, 0)
+        slash(c, 53, hero.color, m.swing)
+      }
+    } else if (hero.power === 'split' || hero.power === 'plague') {
+      c.translate(42, 0)
+      c.scale(1.7 * m.kick, m.kick)
+      star(c, '#fff99a')
+    } else {
+      c.globalAlpha = 1 - m.swing
+      c.translate(28 + m.swing * 29, 0)
+      c.scale(0.54, 1)
+      ring(c, 13 + 22 * m.swing, hero.color, 4)
+    }
   }
   c.restore()
 }

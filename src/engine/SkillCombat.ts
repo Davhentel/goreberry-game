@@ -296,6 +296,7 @@ export class SkillCombat {
     for (let i = 0; i < sats.count; i++) {
       const s = sats.entries[i]
       if (s.source !== 'mirror') continue
+      s.anim.begin('shoot', 0, 0.23, a)
       if (v.mirror) this.shot('mirror', s, angle(s, nearest), 65)
       if (v.salvo) for (let j = -1; j <= 1; j++) this.shot('salvo', s, angle(s, nearest) + j * 0.16, 95)
     }
@@ -582,6 +583,7 @@ export class SkillCombat {
       for (let i = 0; i < count; i++) {
         const s = sats.take()
         if (!s) return
+        s.anim.cancel()
         s.source = key
         s.angle = (tau * i) / count
         s.timer = 0.04 * i
@@ -592,7 +594,9 @@ export class SkillCombat {
   }
   private satellite(s: Satellite, dt: number) {
     const { p, v } = this
-    const key = s.source
+    const key = s.source,
+      x = s.x,
+      y = s.y
     const target = this.closest(s)
     const melee = key === 'undead' || key === 'sect'
     if (melee && target) {
@@ -608,6 +612,15 @@ export class SkillCombat {
       const a = s.angle + this.time * speed
       s.x = center.x + r * Math.cos(a)
       s.y = center.y + r * Math.sin(a)
+    }
+    if (melee || key === 'clones' || key === 'mirror' || key === 'wing' || key === 'drones') {
+      s.anim.advance(dt)
+      s.anim.travel(s.x - x, s.y - y, dt, 18)
+      if (target) {
+        s.anim.facing = target.x < x ? -1 : 1
+        if (key !== 'mirror' && s.timer > 0 && s.timer <= 0.11 && !s.anim.active)
+          s.anim.begin('shoot', s.timer, 0.21, angle(s, target))
+      }
     }
     s.timer -= dt
     if (s.timer > 0 || !target) return
@@ -634,6 +647,7 @@ export class SkillCombat {
     if (key === 'icicles') target.stun = 0.65
     if (key === 'crown') target.bleeding = 3.05
     if (key === 'sect') {
+      s.anim.special()
       for (const e of this.arena.foes) if (dist(s, e) < 120) e.curse = 4
       this.blast(key, s, 110, 105)
     } else {

@@ -361,7 +361,7 @@ export function encounter(n: number, mode: RunMode = 'campaign') {
     scale,
     waves: mini || boss ? 1 : chaos ? 4 : 3,
     bosses: mini && hell ? 2 : 1,
-    phases: boss ? (hell || n === 200 ? 3 : 2) : 1,
+    phases: boss && (hell || n === 200) ? 3 : boss || mini ? 2 : 1,
     ultimate: nightmare ? 0.04 : 0.02,
     title: mini ? biome.mini : boss ? biome.boss : elite ? 'Elit Előszoba' : chaos ? 'Káosz' : 'Ostrom',
   }

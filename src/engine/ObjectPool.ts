@@ -17,9 +17,33 @@ export class ObjectPool<T> {
 function body() {
   return { x: 0, y: 0, vx: 0, vy: 0, ttl: 0 }
 }
+export type Shot = 'normal' | 'muffin' | 'bone' | 'bleed' | 'centipede'
 function projectile() {
-  return { ...body(), damage: 0, crit: false, blast: false }
+  return {
+    ...body(),
+    damage: 0,
+    crit: false,
+    kind: 'normal' as Shot,
+    visited: new Set<number>(),
+    pierce: 0,
+  }
 }
+export type Projectile = ReturnType<typeof projectile>
+export type Flash =
+  | 'fire'
+  | 'chi'
+  | 'palm'
+  | 'wall'
+  | 'dodge'
+  | 'blood'
+  | 'split'
+  | 'bones'
+  | 'bite'
+  | 'quake'
+  | 'claw'
+  | 'acid'
+  | 'summon'
+  | 'axe'
 export function createPools() {
   return {
     PlayerProjectiles: new ObjectPool(600, projectile),
@@ -27,5 +51,7 @@ export function createPools() {
     Particles: new ObjectPool(1500, () => ({ ...body(), color: '', size: 0 })),
     FloatingTexts: new ObjectPool(200, () => ({ ...body(), text: '', color: '' })),
     Pickups: new ObjectPool(300, () => ({ ...body(), amount: 0 })),
+    Effects: new ObjectPool(128, () => ({ ...body(), kind: 'fire' as Flash, radius: 0, duration: 0 })),
   }
 }
+export type Pools = ReturnType<typeof createPools>

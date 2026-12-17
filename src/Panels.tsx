@@ -1,9 +1,9 @@
+import { Characters } from './Characters'
 import { useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight, Lock, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   asset,
   heroes,
-  heroImage,
   items,
   slots,
   slot,
@@ -72,75 +72,6 @@ export function Money({ currency, amount }: { currency: number; amount: number }
   )
 }
 
-function Characters() {
-  const s = useGame()
-  const [id, select] = useState(s.hero)
-  const [view, turn] = useState(0)
-  const h = heroes[id],
-    owned = s.characters.includes(id)
-  const choose = () =>
-    update((g) => {
-      if (!owned) {
-        if (g.gold < 1000) return
-        g.gold -= 1000
-        g.characters.push(id)
-      }
-      g.hero = id
-    })
-  return (
-    <div className="characters">
-      <article className="card">
-        <h3>{h.name}</h3>
-        <div>{h.role}</div>
-        <div className="turn">
-          <button aria-label="Balra forgatás" onClick={() => turn((view + 3) % 4)}>
-            <ChevronLeft />
-          </button>
-          <img
-            alt={['Elölnézet', 'Oldalnézet', 'Hátulnézet', 'Akciópóz'][view]}
-            src={heroImage(id, ['front', 'side', 'back', 'action'][view])}
-          />
-          <button aria-label="Jobbra forgatás" onClick={() => turn((view + 1) % 4)}>
-            <ChevronRight />
-          </button>
-        </div>
-        <p>
-          {h.hp} ÉP · {h.attack} TÁM · {h.crit}% kritikus esély
-        </p>
-        <p>
-          {h.rate.toLocaleString('hu-HU')} támadás/mp · {h.speed}% mozgás
-        </p>
-        <button className="gold" disabled={s.hero === id || (!owned && s.gold < 1000)} onClick={choose}>
-          {s.hero === id ? (
-            'Kiválasztva'
-          ) : owned ? (
-            'Kiválasztás'
-          ) : (
-            <>
-              Feloldás <Money currency={0} amount={1000} />
-            </>
-          )}
-        </button>
-      </article>
-      <div className="hero-list">
-        {heroes.map((hero, i) => (
-          <button
-            key={i}
-            className={id === i ? 'selected' : ''}
-            onClick={() => {
-              select(i)
-              turn(0)
-            }}
-          >
-            <img alt="" loading="lazy" src={heroImage(i)} />
-            {hero.name}
-            {!s.characters.includes(i) && <Lock size={15} />}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 function Inventory({ forge }: { forge: boolean }) {
   const s = useGame()
   const [filter, set] = useState(-1)

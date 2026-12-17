@@ -91,7 +91,7 @@ def run(p):
     tap("FELSZERELÉS")
     assert state()["equipped"][1] == 104
     tab(1)
-    tap("Pestis Pál")
+    p.get_by_role("button", name="Pestis Pál", exact=True).tap()
     tap("Kiválasztás")
     assert state()["hero"] == 8
     tab(7)
@@ -169,7 +169,7 @@ def run(p):
     assert state()["version"] == 1 and state()["unlocked"] == 1
     print("reset and corrupt save ok")
     p.evaluate("""localStorage.setItem("verbogyo", JSON.stringify({
-     version:0,currencies:{gold:132},unlockedLevel:700,hero:12,settings:{gore:6}
+     version:0,currencies:{gold:132},equipped:[0],talents:[0,1],unlockedLevel:700,hero:12,settings:{gore:6}
  }))""")
     p.reload()
     click(".settings")
@@ -177,6 +177,41 @@ def run(p):
     migrated = state()
     assert migrated["gold"] == 132 and migrated["hero"] == 0
     assert migrated["unlocked"] == 500 and migrated["settings"]["gore"] == 2
+    tab(1)
+    roster = p.locator(".lineup button")
+    assert roster.count() == 9
+    for i in range(9):
+        roster.nth(i).tap()
+        assert p.locator(".hero-details dt").count() == 9
+        for direction in ["front", "side", "back", "action"]:
+            img = p.locator(".carousel img")
+            img.evaluate("img => img.decode()")
+            assert img.get_attribute("src").endswith(f"/{i + 1}-{direction}.png")
+            p.get_by_role("button", name="Jobbra forgatás").tap()
+    p.get_by_role("button", name="Balra forgatás").tap()
+    assert p.locator(".carousel img").get_attribute("alt") == "Akciópóz"
+    assert p.locator(".recruit .gold").is_disabled()
+    click(".gem-unlock")
+    assert state()["hero"] == 8 and state()["gems"] == 0
+    p.reload()
+    assert p.locator(".hero img").get_attribute("alt") == "Pestis Pál"
+    tab(7)
+    click(".panel .money")
+    before = state()["gold"]
+    tab(1)
+    roster.nth(1).tap()
+    assert p.locator(".gem-unlock").is_disabled()
+    click(".recruit .gold")
+    assert state()["gold"] == before - 1000 and state()["hero"] == 1
+    roster.nth(8).tap()
+    tap("Kiválasztás")
+    assert state()["gold"] == before - 1000 and state()["hero"] == 8
+    assert sorted(state()["characters"]) == [0, 1, 8]
+    attack = p.locator(".hero-details dd").nth(1)
+    assert attack.inner_text() == "23"
+    tap("Bónuszokkal")
+    assert attack.inner_text() == "27"
+    print("character views, purchases and bonuses ok")
     assert not errors, errors[:5]
 
 

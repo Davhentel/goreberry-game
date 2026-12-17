@@ -5,14 +5,15 @@ import { TouchControls } from './TouchControls'
 import { createPools } from './ObjectPool'
 import { DecalCanvas } from './DecalCanvas'
 import { GameLoop } from './GameLoop'
-import { effect } from './skills'
+import { SkillSystem, cards } from './SkillSystem'
+import { SkillCombat } from './SkillCombat'
+import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
 import { tone } from './Audio'
 
 import { HeroPowers, ailments, dist, type Target, type Point } from './HeroPowers'
 import { paintDefeat, paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
 
 type Foe = Target & {
-  max: number
   shot: number
   image: HTMLImageElement
 }
@@ -76,7 +77,8 @@ export class Room {
       this.shake = 0.12
     },
   })
-  private volley = 1
+  readonly skills: SkillSystem
+  private combat: SkillCombat
   private revived = false
   private note = 0
   private mode: Screen = 'fight'
@@ -95,9 +97,16 @@ export class Room {
     private cheats: () => Cheats,
     private onHud: (h: Hud) => void,
     private onScreen: (s: Screen) => void,
-    grants: number[],
+    skills: SkillSystem,
     bossOnly = false,
+    carry?: { hp: number; revived: boolean },
   ) {
+    this.skills = skills
+    this.combat = new SkillCombat(skills, this.powers, this.hud)
+    if (carry) {
+      this.hud.hp = carry.hp
+      this.revived = carry.revived
+    }
     this.canvas.inert = false
     this.ctx = canvas.getContext('2d')!
     this.controls = new TouchControls(
@@ -115,8 +124,7 @@ export class Room {
     window.addEventListener('resize', this.resize)
     if (bossOnly) this.hud.wave = 3
     this.spawn()
-    for (const id of grants) this.grant(id)
-    if (this.state.talents[9]) this.screen('draft')
+    if (!carry && this.state.talents[9]) this.draft()
     this.loop.start()
   }
   destroy() {
@@ -149,6 +157,7 @@ export class Room {
     this.h = height
     this.decals.resize(width, height)
     this.powers.resize(width, height)
+    this.combat.resize(width, height)
     this.controls.reset()
   }
   private screen(mode: Screen) {
@@ -168,41 +177,46 @@ export class Room {
     if (this.mode !== 'fight' || this.dying || this.hud.dash > 0) return
     this.dashTime = 0.15
     this.invulnerable = 0.32
-    this.hud.dash = 2
+    this.combat.dash(this.dx, this.dy)
+    this.hud.dash = 2 * (1 - this.combat.v.dash / 100)
     tone(340)
   }
+  get carry() {
+    return { hp: this.hud.hp, revived: this.revived }
+  }
+  private draft() {
+    if (this.skills.begin(!!this.state.talents[8])) this.screen('draft')
+    else if (!this.foes.length) this.spawn()
+  }
   grant(id: number) {
-    switch (effect(id)) {
-      case 0:
-        this.hero.attack += 10
-        break
-      case 1:
-        this.hero.rate *= 1.25
-        break
-      case 2:
-        this.hud.max += 30
-        this.hud.hp += 30
-        break
-      case 3:
-        this.hero.speed += 20
-        break
-      case 4:
-        this.hero.crit += 15
-        break
-      case 5:
-        this.volley = Math.min(12, this.volley + 1)
-        break
-    }
-    if (this.mode === 'draft') {
+    const drafting = this.mode === 'draft'
+    const oldCap = this.combat.shieldCap
+    if (!(drafting ? this.skills.choose(id) : this.skills.grant(id))) return false
+    this.combat.sync()
+    this.combat.shields += this.combat.shieldCap - oldCap
+    if (drafting) {
       if (!this.foes.length) this.spawn()
       this.screen('fight')
-    }
+    } else this.onHud({ ...this.hud })
+    const card = cards[id - 1]
+    this.text(this.player, card.name, card.tier === 5 ? '#ffcd32' : '#95ffb0')
+    this.burst(this.player, card.tier === 5 ? '#dd70ff' : '#ffe276', card.tier === 5 ? 65 : 20)
+    tone(card.tier === 5 ? 1175 : 784, 0.25)
+    return true
   }
-  sacrifice() {
-    this.hud.hp = Math.max(1, Math.floor(this.hud.hp * 0.85))
+  reroll(blood: boolean) {
+    if (this.mode !== 'draft') return
+    const cost = this.skills.reroll(blood, this.level, this.hud.hp, getState().gold)
+    if (!cost) return
+    if (cost.gold)
+      update((s) => {
+        s.gold -= cost.gold
+      })
+    this.hud.hp -= cost.hp
     this.onHud({ ...this.hud })
   }
   private spawn() {
+    this.combat.startWave()
     const boss = this.level % 10 === 0 && this.hud.wave === 3
     const count = boss ? 1 : 3 + this.hud.wave
     for (let i = 0; i < count; i++) {
@@ -255,8 +269,10 @@ export class Room {
   private hit(e: Target, damage: number, crit: boolean) {
     if (e.hp <= 0) return
     const gore = getState().settings.gore
+    damage = this.combat.amplify(e, damage)
     const dealt = this.cheats().kill ? e.hp : Math.min(damage, e.hp)
     e.hp -= dealt
+    this.combat.drain(dealt, crit)
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + Math.floor((dealt * this.hero.leech) / 100))
     e.flash = 0.07
     this.text(e, crit ? damage + '!' : String(damage), crit ? '#ffdc37' : 'white')
@@ -272,12 +288,13 @@ export class Room {
     if (coin) {
       coin.x = e.x
       coin.y = e.y
-      coin.ttl = 0.35
-      coin.amount = 10 + this.state.talents[7]
+      coin.ttl = dist(this.player, e) <= this.combat.v.magnet ? 0 : 0.35
+      coin.amount = Math.round((10 + this.state.talents[7]) * this.combat.lootMultiplier)
     }
     this.powers.death(e)
+    this.combat.death(e)
   }
-  private hurt() {
+  private hurt(attacker?: Target) {
     if (this.cheats().god) return
     if (this.dashTime > 0) {
       this.powers.dodge(true)
@@ -288,7 +305,11 @@ export class Room {
       this.invulnerable = 0.6
       return
     }
-    const raw = 10 + Math.floor(this.level / 10) - this.state.talents[10]
+    if (this.combat.block()) {
+      this.invulnerable = 0.35
+      return
+    }
+    const raw = 10 + Math.floor(this.level / 10) - this.state.talents[10] - this.combat.v.skin
     const amount = Math.max(1, Math.round(raw * (1 - this.powers.armor / 100)))
     this.flash = 0.13
     this.hud.hp = Math.max(0, this.hud.hp - amount)
@@ -296,7 +317,9 @@ export class Room {
     this.invulnerable = 0.72
     this.shake = 0.16
     tone(84, 0.22)
+    if (this.hud.hp) this.combat.retaliate(attacker)
     if (!this.hud.hp) {
+      if (this.combat.revive()) return
       if (!this.revived && this.state.talents[11]) {
         this.revived = true
         this.hud.hp = Math.ceil(this.hud.max * 0.3)
@@ -356,6 +379,10 @@ export class Room {
       dt * (this.dashTime > 0 ? 820 : Math.min(1, movement) * this.hero.speed * 2.35 * this.powers.pace)
     p.x = bound(p.x + travel * this.dx, 27, this.w - 27)
     p.y = bound(p.y + travel * this.dy, 60, this.h - 32)
+    const right = input.right
+    this.aiming = settings.twin && (input.mouse || !!(right.dx || right.dy))
+    const firing = this.dashTime <= 0 && (settings.twin ? this.aiming : !movement)
+    this.combat.advance(dt, !!movement, firing)
     let nearest: Foe | undefined
     let distance = Infinity
     const { EnemyProjectiles: bad, PlayerProjectiles: good, Pickups: coins } = this.pools
@@ -368,65 +395,64 @@ export class Room {
         nearest = e
       }
       e.flash -= dt
+      if (this.combat.freeze > 0 || e.stun > 0) continue
       e.shot -= dt
-      if (d > e.r + 16 * this.powers.size) {
+      if (d > e.r + 16 * this.combat.size) {
         const speed =
           (32 + this.hud.wave * 5 + Math.min(40, this.level * 0.2)) *
           dt *
+          (e.root > 0 ? 0 : 1) *
+          (e.slow > 0 ? 1 - e.slowFactor / 100 : 1) *
           (this.powers.slowed(e) ? 0.45 : 1)
         e.x += Math.cos(a) * speed
         e.y += Math.sin(a) * speed
       } else {
-        this.hurt()
+        this.hurt(e)
         if (this.mode !== 'fight' || this.dying) return
       }
-      if (e.shot <= 0) {
+      if (e.hp > 0 && e.shot <= 0) {
         const b = bad.take()
         if (b) {
           b.x = e.x
           b.y = e.y
           b.vx = Math.cos(a) * 135
           b.vy = Math.sin(a) * 135
+          b.owner = e.slot
           b.ttl = 6
         }
         e.shot = e.id >= 32 ? 0.6 : 3.1
       }
     }
-    const right = input.right
-    this.aiming = settings.twin && (input.mouse || !!(right.dx || right.dy))
     if (this.aiming)
       this.angle = input.mouse
         ? Math.atan2(input.my / this.scale - p.y, input.mx / this.scale - p.x)
         : Math.atan2(right.dy, right.dx)
     else if (nearest) this.angle = Math.atan2(nearest.y - p.y, nearest.x - p.x)
-    if (
-      nearest &&
-      this.cooldown <= 0 &&
-      this.dashTime <= 0 &&
-      (settings.twin ? this.aiming : !movement)
-    ) {
-      this.powers.fire(this.angle, this.volley, nearest)
-      this.cooldown = 0.48 / (this.hero.rate * this.powers.pace)
+    if (nearest && nearest.hp > 0 && this.cooldown <= 0 && firing) {
+      this.combat.fire(this.angle, nearest)
+      this.cooldown = this.combat.cooldown
       tone(580)
     }
     for (const pool of [good, bad]) {
       for (let i = pool.count - 1; i >= 0; i--) {
         const b = pool.entries[i]
-        b.x += b.vx * dt
-        b.y += b.vy * dt
-        b.ttl -= dt
+        const delta = pool === bad ? dt * this.combat.projectileSpeed : dt
+        if (pool === good) this.combat.beforeMove(b)
+        b.x += b.vx * delta
+        b.y += b.vy * delta
+        b.ttl -= delta
         if (pool === bad) {
-          if (dist(b, p) < 21 * this.powers.size) {
+          if (this.combat.intercept(b)) b.ttl = 0
+          else if (delta > 0 && dist(b, p) < 21 * this.combat.size) {
             b.ttl = 0
-            this.hurt()
-            if (this.mode !== 'fight' || this.dying) return
+            this.hurt(this.foes.find((e) => e.slot === b.owner))
+            if (this.dying) return
           }
         } else {
+          this.combat.wall(b)
           for (const e of this.foes) {
-            if (e.hp > 0 && dist(e, b) < e.r + 7) {
-              this.powers.impact(b, e)
-              if (b.ttl <= 0) break
-            }
+            if (b.ttl <= 0) break
+            if (e.hp > 0 && dist(e, b) < e.r + b.radius) this.combat.impact(b, e)
           }
         }
         if (b.ttl <= 0 || b.x < 0 || b.x > this.w || b.y < 0 || b.y > this.h) pool.release(i)
@@ -448,11 +474,12 @@ export class Room {
     }
     this.tickParticles(dt)
     if (!this.foes.length && !coins.count) {
+      this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.combat.v.firstAid)
       if (this.hud.wave === 3) this.finish(true)
       else {
         this.hud.wave++
         bad.count = good.count = 0
-        this.screen('draft')
+        this.draft()
       }
     }
   }
@@ -492,6 +519,7 @@ export class Room {
     c.fillRect(0, 0, this.w, this.h)
     if (s.gore) this.decals.draw(c)
     else this.decals.clear()
+    paintFields(c, this.combat, this.time)
     paintGround(c, this.powers, this.time)
     const pools = this.pools
     for (let i = 0; i < pools.Pickups.count; i++) {
@@ -502,6 +530,7 @@ export class Room {
       if (e.flash > 0) c.globalAlpha = 0.55
       sprite(c, e.image, e.x, e.y, e.r * 2.7, this.time + e.id, p.x < e.x)
       c.globalAlpha = 1
+      paintAilments(c, e, this.time)
       paintStatus(c, e, this.hero.power, this.time)
       c.fillStyle = '#260c1c'
       c.fillRect(e.x - e.r, e.y - e.r * 1.6, e.r * 2, 6)
@@ -538,13 +567,15 @@ export class Room {
       this.flash,
       this.dying,
     )
+    paintSkills(c, this.combat, this.time, this.sprites[0], s.gore)
     paintPowers(c, this.powers, this.time, s.gore)
     for (const pool of [pools.PlayerProjectiles, pools.EnemyProjectiles]) {
       const friendly = pool === pools.PlayerProjectiles
       for (let i = 0; i < pool.count; i++) {
         const b = pool.entries[i]
         if (friendly) {
-          paintShot(c, b, this.hero.power, this.hero.color, this.time)
+          if (b.source) paintSkillShot(c, b, this.time)
+          else paintShot(c, b, this.hero.power, this.hero.color, this.time)
           continue
         }
         c.fillStyle = '#e3094b'

@@ -1,3 +1,7 @@
+import type { OrbitKey } from './SkillCombat'
+import type { Ability } from './SkillSystem'
+export type Source = Ability | ''
+export type Shape = 'ring' | 'beam' | 'field' | 'fall'
 export class ObjectPool<T> {
   readonly entries: T[]
   count = 0
@@ -26,6 +30,12 @@ function projectile() {
     kind: 'normal' as Shot,
     visited: new Set<number>(),
     pierce: 0,
+    source: '' as Source,
+    ricochets: 0,
+    walls: 0,
+    radius: 7,
+    returning: false,
+    owner: -1,
   }
 }
 export type Projectile = ReturnType<typeof projectile>
@@ -51,7 +61,24 @@ export function createPools() {
     Particles: new ObjectPool(1500, () => ({ ...body(), color: '', size: 0 })),
     FloatingTexts: new ObjectPool(200, () => ({ ...body(), text: '', color: '' })),
     Pickups: new ObjectPool(300, () => ({ ...body(), amount: 0 })),
+    Satellites: new ObjectPool(96, () => ({
+      ...body(),
+      source: 'axes' as OrbitKey,
+      angle: 0,
+      timer: 0,
+    })),
+    SkillEffects: new ObjectPool(384, () => ({
+      ...body(),
+      source: '' as Source,
+      shape: 'ring' as Shape,
+      radius: 0,
+      duration: 0,
+      pulse: 0,
+      strength: 0,
+    })),
     Effects: new ObjectPool(128, () => ({ ...body(), kind: 'fire' as Flash, radius: 0, duration: 0 })),
   }
 }
 export type Pools = ReturnType<typeof createPools>
+export type Satellite = Pools['Satellites']['entries'][number]
+export type SkillEffect = Pools['SkillEffects']['entries'][number]

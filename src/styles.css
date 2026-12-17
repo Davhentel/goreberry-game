@@ -613,8 +613,7 @@ input[type='search'] {
 }
 .grid-list,
 .spawn,
-.levels,
-.choices {
+.levels {
   display: grid;
   gap: 0.7em;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr));
@@ -661,11 +660,7 @@ input[type='search'] {
   filter: grayscale(1);
   opacity: 0.58;
 }
-.choices {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.levels button,
-.choices button {
+.levels button {
   flex-direction: column;
   position: relative;
 }
@@ -710,24 +705,6 @@ input[type='search'] {
 }
 .dialog > * {
   flex-shrink: 0;
-}
-.dialog.draft {
-  width: min(94vw, 900px);
-}
-.choices {
-  width: 100%;
-}
-.choices button {
-  padding: 1.5em 0.6em;
-  border-color: #bc8a5a;
-  gap: 1em;
-}
-.choices img {
-  height: min(14dvh, 110px);
-  object-fit: contain;
-}
-.choices span {
-  font-family: Nunito;
 }
 .hud {
   display: flex;
@@ -913,12 +890,6 @@ input[type='search'] {
   .dialog button {
     padding: 0.38em 0.6em;
   }
-  .choices button {
-    gap: 0.45em;
-  }
-  .choices img {
-    height: 15dvh;
-  }
   .dash {
     width: 4em;
   }
@@ -1053,22 +1024,8 @@ input[type='search'] {
     font-size: 0.95em;
     flex-wrap: wrap;
   }
-  .choices {
-    grid-template-columns: 1fr;
-  }
   .levels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .choices button {
-    display: grid;
-    grid-template-columns: 22% auto;
-    gap: 0.45em;
-    justify-content: normal;
-    padding: 0.6em;
-  }
-  .choices img {
-    grid-row: span 2;
-    height: 8dvh;
   }
   .hud {
     font-size: 0.92em;

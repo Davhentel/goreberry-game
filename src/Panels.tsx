@@ -10,7 +10,6 @@ import {
   ranks,
   rarity,
   enemies,
-  skills,
   talents,
   worlds,
   worldIndex,
@@ -26,8 +25,9 @@ import {
   type Cheats,
   type Settings,
 } from './store/gameStore'
-import { ItemIcon } from './graphics/IconRegistry'
-import { effect, upgrades } from './engine/skills'
+import { ItemIcon, SkillIcon } from './graphics/IconRegistry'
+import { cards, type SkillSystem } from './engine/SkillSystem'
+import { tierNames, tierColors } from './data/skills100'
 
 export const tabs = ['JÁTÉK', 'KARAKTER', 'TÁSKA', 'TALENT', 'KOVÁCS', 'BOLT', 'BONC-NAPLÓ', 'ADMIN']
 export function Icon({ id }: { id: number }) {
@@ -423,12 +423,14 @@ export function Admin({
   cheats,
   setCheats,
   jump,
+  skills,
   grant,
 }: {
   cheats: Cheats
   setCheats: (c: Cheats) => void
   jump: (i: number, boss?: boolean) => void
-  grant: (id: number) => void
+  skills: SkillSystem
+  grant: (id: number) => boolean
 }) {
   const s = useGame()
   const [level, setLevel] = useState(String(s.level))
@@ -437,7 +439,7 @@ export function Admin({
   const [message, notify] = useState('')
   const [reset, confirmReset] = useState(0)
   const valid = Number.isInteger(+level) && +level > 0 && +level <= 500
-  const names = type === 0 ? items : skills
+  const names = type === 0 ? items : cards.map((c) => c.name)
   const buttons: [keyof Pick<typeof s, 'gold' | 'shards' | 'gems'>, number, number][] = [
     ['gold', 10000, 0],
     ['gold', 1000000, 0],
@@ -575,7 +577,12 @@ export function Admin({
           />
         </label>
       </div>
-      {type !== 0 && <p>A próbaszobában a név alatt látható harci bónuszt kapod meg.</p>}
+      {type !== 0 && (
+        <p>
+          Képesség-generátor · {type === 1 ? '100 képesség' : '15 titkos evolúció'} · A kiválasztott
+          hatás a futam végéig tart.
+        </p>
+      )}
       <div className="spawn">
         {names.map((name, id) => {
           if (
@@ -584,19 +591,33 @@ export function Admin({
             !name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu'))
           )
             return null
+          const c = type === 0 ? undefined : cards[id]
+          const level = c ? skills.level(c.id) : 0
+          const full = c && level === c.max
           return (
             <button
               key={id}
+              disabled={full}
               onClick={() => {
-                if (!type) update((g) => addItem(g, id))
-                else grant(id)
-                notify('Hozzáadva · ' + name)
+                if (!c) update((g) => addItem(g, id))
+                else if (!grant(c.id)) return
+                notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
               }}
             >
-              {type === 0 ? <ItemIcon id={id} /> : <Icon id={upgrades[effect(id)].icon} />}
+              {c ? <SkillIcon id={c.icon} /> : <ItemIcon id={id} />}
               <span>
                 {name}
-                {type !== 0 && <small>{upgrades[effect(id)].description}</small>}
+                {c && (
+                  <>
+                    <small style={{ color: tierColors[c.tier] }}>
+                      {tierNames[c.tier]} · {level}/{c.max} {full ? '· Maximum' : ''}
+                    </small>
+                    <small>{c.describe(Math.min(level + 1, c.max))}</small>
+                    {'parents' in c && (
+                      <small>{c.parents.map((n) => cards[n - 1].name).join(' + ')}</small>
+                    )}
+                  </>
+                )}
               </span>
               <Plus size={17} />
             </button>

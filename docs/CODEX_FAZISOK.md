@@ -89,6 +89,15 @@ Olvasd el az `AGENTS.md` és a `SPEC.md` 8. és 11. fejezetét.
    - 351–500. szint: **POKOLI HÚSDARÁLÓ** (vérvörös apokalipszis szűrő, dupla Mini-Boss az 5. szobában, 3 fázisú Főbossok).
 4. Tedd be a harci szobákba az interaktív **Dinamit-Vérhordókat**, **Savtartályokat** és ráléphető **Húsdaráló Kapcsolókat**, plusz a **Vér-Kombó Számlálót** (*Fröccsen! → Húsdaráló! → Bűnügyi Helyszín! → POLGÁRPUKKASZTÓ MÉSZÁRLÁS!*), a sérülés nélküli Boss-harc után nyíló **Bűnös Kereskedő („Ördög Alkuja”)** portált, a **Végtelen Mészárszék (Endless Arena)** és a **Napi Kínzó-Kihívások (Mutátorok)** módokat.
 
+FONTOS MÉLYSÉG- ÉS TÉRHATÁS-KÖVETELMÉNY (NE SIMA KÉPHÁTTÉRKÉNT RAKD BE A PÁLYÁKAT!):
+A pályák ne lapos, statikus képek legyenek, amikre rákerülnek a figurák, hanem hozzanak térhatású, mélységérzetes (2.5D-szerű) akciójáték-hangulatot (mint az Archero 2):
+
+1. A `palyak_1_10.jpg` és `palyak_11_20.jpg` képeket szín-, minta- és hangulat-referenciaként használd (és kártya-előnézetként a pályaválasztóban), de a játéktér padlóját, magasított falait, oszlopait és díszleteit rétegezve rajzold ki a Canvas motorban.
+2. Minden karakter, ellenfél, boss, hordó és csapda alatt legyen lágy, ovális talajárnyék, és a rajzolás történjen Y-sorrendben (mélység szerint), hogy az előrébb/hátrébb lévő elemek természetesen takarják egymást.
+3. Adj hozzá finom magasság/mélység érzetet (`z` tengely / árnyékméret változás ugrásnál, lövedék-magasságnál és fentről érkező csapásoknál, valamint enyhe dinamikus kamera-elmozdulás / fények / árnyékok).
+4. Minden pálya-csapda és interaktív elem (húsdaráló lefolyó, legó, defibrillátor, savgejzír, lézer, hordó, kapcsoló) külön animált entitásként működjön, ne csak rajzolt mintaként a képen.
+
+
 Futtasd az `npx tsc --noEmit` és `npm run build` parancsokat, 0 hibával!
 ```
 

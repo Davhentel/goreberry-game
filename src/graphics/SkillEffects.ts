@@ -1,3 +1,4 @@
+import { articulated } from './Rig'
 import type { Target } from '../engine/HeroPowers'
 import type { SkillCombat } from '../engine/SkillCombat'
 import type { Projectile, SkillEffect, Source } from '../engine/ObjectPool'
@@ -356,7 +357,9 @@ export function paintSkills(c: Pen, m: SkillCombat, t: number, hero: HTMLImageEl
       case 'mirror':
       case 'clones':
         c.globalAlpha = 0.66
-        if (hero.naturalWidth) c.drawImage(hero, -22, -35, 44, 55)
+        c.translate(-6 * s.anim.kick * Math.cos(s.anim.aim), 20 - 3 * Math.abs(s.anim.stride))
+        c.scale(s.anim.facing, 1 - s.anim.wind * 0.16)
+        if (hero.naturalWidth) articulated(c, hero, 44, 55, s.anim, 0.51, 0.81)
         else skull(c, '#c964fc')
         break
       case 'axes':
@@ -369,6 +372,7 @@ export function paintSkills(c: Pen, m: SkillCombat, t: number, hero: HTMLImageEl
         break
       case 'drones':
       case 'wing':
+        c.scale(1 + 0.21 * s.anim.wind, 1 + s.anim.kick * 0.27)
         for (const d of [-1, 1]) {
           c.save()
           c.rotate(d * Math.sin(16 * t))
@@ -380,7 +384,10 @@ export function paintSkills(c: Pen, m: SkillCombat, t: number, hero: HTMLImageEl
         break
       case 'undead':
       case 'sect':
-        c.translate(0, Math.sin(t * 12 + i) * 6)
+        c.translate(
+          s.anim.kick * 8 * Math.cos(s.anim.aim),
+          -7 * Math.abs(s.anim.stride) + s.anim.wind * 5,
+        )
         skull(c, s.source === 'sect' ? '#89ff43' : '#c976ff')
         c.translate(0, 17)
         bone(c)

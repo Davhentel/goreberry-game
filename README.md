@@ -68,6 +68,14 @@ Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyém
 
 A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll.
 
+### Harci animációk
+
+Figyeld a fegyvert és a talajon megjelenő jelzést. A lövész ágyúja felfúvódik, az ugró leguggol, a lézerszem felizzik. Az ugró a felkészüléskor rögzíti a célpontot, így még a földet érés előtt kiléphetsz a körből. Ha a levegőben elkábítod, a becsapódás is késik.
+
+A kétfázisú ellenfelek fél életerőnél, a háromfázisúak 66 és 33 százaléknál váltanak alakot. Az átalakulás rövid idejére védettek. Az új aurával egyező színű lövedékek körben indulnak el, az átalakulás végén.
+
+Mind a kilenc hősnek saját haláljelenete van. A **Beállítások** alatt kikapcsolhatod a képernyőrázást. A legalacsonyabb brutalitási szinten az ellenfelekből színes konfetti repül ki.
+
 ## Képességek és evolúciók
 
 A 100 képességből választásonként három különböző kártyát kapsz, amíg van elegendő fejleszthető képesség. A **Kezdő Lökés** talent a futam első hulláma előtt is ad egy választást. A **Futam képességei** lista szünetben és az eredményjelzőn mutatja az aktív hatásokat.

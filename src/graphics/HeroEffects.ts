@@ -1,5 +1,5 @@
 import type { Power } from '../data/characters'
-import type { HeroPowers, Point, Target } from '../engine/HeroPowers'
+import type { HeroPowers, Target } from '../engine/HeroPowers'
 import type { Projectile } from '../engine/ObjectPool'
 
 type Pen = CanvasRenderingContext2D
@@ -246,8 +246,10 @@ export function paintPowers(c: Pen, powers: HeroPowers, t: number, gore: number)
     c.save()
     c.translate(b.x, b.y)
     oval(c, 0, 9, 12, 5, '#21112399', 0)
-    c.translate(0, -Math.abs(Math.sin(t * 7 + i)) * 10)
-    c.rotate(Math.sin(t * 8 + i) * 0.15)
+    const m = b.anim
+    c.translate(8 * m.kick * Math.cos(m.aim), -Math.abs(m.stride) * 10 - 7 * m.kick)
+    c.rotate(m.stride * 0.25)
+    c.scale(1 + 0.25 * m.wind, 1 - 0.36 * m.wind + 0.2 * m.kick)
     bun(c)
     c.restore()
   }
@@ -349,82 +351,4 @@ export function paintPowers(c: Pen, powers: HeroPowers, t: number, gore: number)
     }
     c.restore()
   }
-}
-
-// A different final gag for each character. Drawn for a finite duration even at 10× speed.
-export function paintDefeat(c: Pen, p: Point, power: Power, u: number, gore: number) {
-  c.save()
-  c.translate(p.x, p.y)
-  const lift = Math.sin(u * Math.PI)
-  for (let i = 0; i < 8; i++) {
-    c.save()
-    const a = (i * tau) / 8
-    c.globalAlpha = Math.min(1, 4 - 4 * u)
-    switch (power) {
-      case 'napalm':
-        c.translate((i - 3.5) * 22 * u, 130 * u * u - (115 + 25 * (i % 3)) * lift)
-        c.rotate(i + 9 * u)
-        muffin(c)
-        break
-      case 'palm':
-        c.rotate(a + 5 * u)
-        c.translate(lift * 94, 0)
-        chi(c)
-        break
-      case 'totem':
-        c.translate(Math.cos(a) * u * 112, -lift * (60 + 11 * i) + u * 65)
-        c.rotate(a + u * 6)
-        if (!i) skull(c, '#94ec64')
-        else bone(c)
-        break
-      case 'rage':
-        c.rotate(a)
-        c.translate(130 * Math.abs(1 - 2 * u), 0)
-        c.rotate(9 * u)
-        axe(c)
-        break
-      case 'dodge':
-        c.translate(Math.cos(a) * 115 * u, Math.sin(a) * 58 * u - 70 * u)
-        c.rotate(0.3 * Math.sin(i + u * 10))
-        c.fillStyle = '#ff8ae0'
-        c.font = '24px "Lilita One",sans-serif'
-        c.lineWidth = 4
-        c.strokeStyle = ink
-        c.strokeText('Ha!', 0, 0)
-        c.fillText('Ha!', 0, 0)
-        break
-      case 'split':
-        c.rotate(a)
-        c.translate(25 + 130 * Math.max(0, 1 - u * 3), 0)
-        bone(c)
-        shape(c, '#ffcc7b', -12, 7, -24, 0, -12, -7)
-        break
-      case 'rabbits':
-        c.translate(Math.cos(a) * 95 * u, -90 * Math.abs(Math.sin(u * 6 + i)) + 22)
-        c.rotate(Math.sin(i + u * 6) * 0.5)
-        bun(c)
-        break
-      case 'beast':
-        c.translate(Math.cos(a) * 90 * lift, -110 * u + 38 * Math.sin(a) * lift)
-        c.rotate(-u * 4)
-        moon(c)
-        break
-      case 'plague':
-        c.rotate(a)
-        c.translate(145 * u, 0)
-        if (i % 2 === 0) centipede(c, u)
-        else oval(c, 0, 0, 9, 9, '#9bfb54')
-    }
-    c.restore()
-  }
-  if (gore === 2) {
-    for (const d of [-1, 1]) {
-      c.save()
-      c.translate(d * 66 * u, 38 * u - 88 * lift)
-      c.rotate(12 * u)
-      pupil(c)
-      c.restore()
-    }
-  }
-  c.restore()
 }

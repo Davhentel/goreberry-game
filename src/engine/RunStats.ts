@@ -15,6 +15,7 @@ export class RunStats {
   total = 0
   sources = new Map<string, number>()
   private frame = 0
+  private elapsed = 0
   private damage = 0
   private hits = new Float64Array(60)
   get label() {
@@ -40,10 +41,13 @@ export class RunStats {
     this.damage += amount
     this.maxDps = Math.max(this.maxDps, this.damage)
   }
-  // The simulation advances in 1/60 s steps, even at accelerated game speed.
+  // Keep the 60 samples aligned with simulation time during a transformation.
   tick(dt: number) {
     this.seconds += dt
     if ((this.remaining -= dt) <= 1e-8) this.combo = 0
+    this.elapsed += dt
+    if (this.elapsed + 1e-8 < 1 / 60) return
+    this.elapsed -= 1 / 60
     this.frame = (this.frame + 1) % 60
     this.damage -= this.hits[this.frame]
     this.hits[this.frame] = 0

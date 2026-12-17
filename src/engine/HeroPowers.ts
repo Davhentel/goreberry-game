@@ -1,3 +1,4 @@
+import { AnimationSystem } from '../graphics/AnimationSystem.ts'
 import type { stats } from '../store/gameStore'
 import type { Flash, Pools, Projectile, Shot, Source } from './ObjectPool'
 
@@ -30,7 +31,6 @@ export type Target = Point &
     r: number
     slot: number
     id: number
-    flash: number
   }
 type Arena = {
   hero: ReturnType<typeof stats>
@@ -51,13 +51,17 @@ export class HeroPowers {
   shots = 0
   palms = 0
   cast = 0
-  recoil = 0
   evaded = false
   rage = 0
   beast = 0
   whirlwind = 0
   readonly totem = { x: 0, y: 0, ttl: 0, radius: 142 }
-  readonly bunnies = Array.from({ length: 3 }, () => ({ x: 0, y: 0, cooldown: 0 }))
+  readonly bunnies = Array.from({ length: 3 }, () => ({
+    x: 0,
+    y: 0,
+    cooldown: 0,
+    anim: new AnimationSystem(),
+  }))
   bunnyCount = 0
   private timer = 0
   private pulse = 0
@@ -190,7 +194,6 @@ export class HeroPowers {
   }
   fire(angle: number, volley: number, target?: Target) {
     this.shots++
-    this.recoil = 0.2
     const power = this.arena.hero.power,
       p = this.arena.player
     let kind: Shot = 'normal'
@@ -325,6 +328,11 @@ export class HeroPowers {
         target = this.closest(bunny),
         to = target ?? this.arena.player
       const d = dist(to, bunny)
+      const x = bunny.x,
+        y = bunny.y
+      bunny.anim.advance(dt)
+      if (target && bunny.cooldown > 0 && bunny.cooldown <= 0.12 && !bunny.anim.active)
+        bunny.anim.begin('leap', bunny.cooldown, 0.22, Math.atan2(to.y - y, to.x - x))
       bunny.cooldown = countdown(bunny.cooldown, dt)
       if (d > (target ? target.r + 12 : 40)) {
         const k = Math.min(1, (dt * 275) / d)
@@ -332,14 +340,15 @@ export class HeroPowers {
         bunny.y += (to.y - bunny.y) * k
       } else if (target && bunny.cooldown <= 0) {
         bunny.cooldown = 0.7
+        bunny.anim.special()
         this.flash('bite', target, 32, 0.24)
         this.strike(target, 0.52)
       }
+      bunny.anim.travel(bunny.x - x, bunny.y - y, dt, 16)
     }
   }
   advance(dt: number, hp: number, max: number) {
     this.cast = countdown(this.cast, dt)
-    this.recoil = countdown(this.recoil, dt)
     this.totem.ttl = countdown(this.totem.ttl, dt)
     this.whirlwind = countdown(this.whirlwind, dt)
     this.beast = countdown(this.beast, dt)

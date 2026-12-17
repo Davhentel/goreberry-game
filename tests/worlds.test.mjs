@@ -22,7 +22,7 @@ test('Az 500 szint eléri a teljes ellenséglistát, a régi naplóban a főboss
     assert.equal(room.mini, level % 10 === 5)
     assert.equal(room.elite, level % 10 === 9)
     assert.equal(room.boss, level % 10 === 0)
-    assert.equal(room.phases, room.boss ? (level === 200 || level > 350 ? 3 : 2) : 1)
+    assert.equal(room.phases, room.mini ? 2 : room.boss ? (level === 200 || level > 350 ? 3 : 2) : 1)
     assert.equal(room.bosses, room.mini && level > 350 ? 2 : 1)
     for (let wave = 1; wave <= room.waves; wave++) {
       const ids = waveIds(room, wave)
@@ -90,7 +90,7 @@ test('Magas akadályok, láncrobbanás, hat másodperces savtócsa és kapcsoló
     assert.equal(plate.cooldown, 5)
   }
 })
-test('A 40 egyedi támadássor végigfut, a fázishatáron új lövedékkör indul', () => {
+test('A 40 egyedi támadássor végigfut, az átalakulás után új lövedékkör indul', () => {
   const pools = createPools(),
     arena = new Arena(),
     ai = new EnemyAI(arena, pools.EnemyProjectiles)
@@ -109,12 +109,16 @@ test('A 40 egyedi támadássor végigfut, a fázishatáron új lövedékkör ind
     }
     assert.ok(e.turn >= (room.boss ? room.biome.bossPattern : room.biome.miniPattern).length)
     assert.equal(phaseAt(e, room), 1)
-    if (room.boss) {
+    if (room.boss || room.mini) {
       const n = pools.EnemyProjectiles.count
       e.hp = Math.floor(e.max * 0.48)
       ai.advance(e, p, room, 1 / 60, 21, 1, noop, noop)
       assert.equal(e.phase, 2)
+      assert.equal(e.anim.state, 'phase_shift')
+      assert.equal(pools.EnemyProjectiles.count, n)
+      for (let f = 0; f < 22; f++) ai.advance(e, p, room, 1 / 60, 21 + f / 60, 1, noop, noop)
       assert.ok(pools.EnemyProjectiles.count > n)
+      assert.equal(e.anim.state, 'attack')
       e.hp = 1
       assert.equal(phaseAt(e, room), room.phases)
     }

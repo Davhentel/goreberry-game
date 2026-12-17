@@ -1,3 +1,13 @@
+import {
+  AnimationSystem,
+  shadowFactor,
+  defeatDuration,
+  scatter,
+  advanceFragments,
+} from '../graphics/AnimationSystem'
+import { paintDefeat, detonationTimes } from '../graphics/Defeat'
+import { halo, drawFragments } from '../graphics/ActorEffects'
+import { enemies } from '../data/enemies'
 import { asset, items } from '../catalog'
 import { addItem, getState, stats, update, type Cheats } from '../store/gameStore'
 import { picture, paintHero, loadHero, foeImage } from '../graphics/SpriteRenderer'
@@ -11,7 +21,7 @@ import {
 } from '../graphics/ArenaRenderer'
 import { encounter, waveIds, type RunMode, type Encounter, daily } from '../data/biomes20'
 import { Arena, type Prop, type Hazard } from './Arena'
-import { createFoe, EnemyAI, type Foe } from './Enemies'
+import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
 import { RunStats } from './RunStats'
 import { TouchControls } from './TouchControls'
 import { createPools } from './ObjectPool'
@@ -23,7 +33,7 @@ import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../grap
 import { tone } from './Audio'
 
 import { HeroPowers, dist, type Target, type Point } from './HeroPowers'
-import { paintDefeat, paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
+import { paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
 
 export type Run = { mode: RunMode; level: number; trial: ReturnType<typeof daily> }
 type Layer = Foe | Prop | Hazard | 'hero'
@@ -97,7 +107,9 @@ export class Room {
   private angle = 0
   private aiming = false
   private shake = 0
-  private flash = 0
+  private motion = new AnimationSystem()
+  private fading: Foe[] = []
+  private slow = 0
   private dying = 0
   private powers = new HeroPowers({
     hero: this.hero,
@@ -106,6 +118,7 @@ export class Room {
     pools: this.pools,
     damage: (enemy, amount, crit, source) => this.hit(enemy, amount, crit, source || undefined),
     announce: (title) => {
+      this.motion.special()
       this.text(this.player, title, this.hero.color)
       this.burst(this.player, this.hero.color, 12)
       if (this.powers.beast) this.shake = 0.23
@@ -169,7 +182,12 @@ export class Room {
     this.loop = new GameLoop(
       (dt) => this.step(dt),
       () => this.draw(),
-      () => (this.mode === 'fight' ? (this.dying || this.hud.banner > 0 ? 1 : this.cheats().speed) : 0),
+      () =>
+        this.mode === 'fight'
+          ? this.slow > 0 || this.dying || this.hud.banner > 0
+            ? 1
+            : this.cheats().speed
+          : 0,
     )
     this.resize()
     window.addEventListener('resize', this.resize)
@@ -206,6 +224,7 @@ export class Room {
         move(e.origin)
         move(e.goal)
       }
+      this.fading.forEach(move)
       this.arena.resize(width, height)
       for (const pool of Object.values(this.pools))
         for (let i = 0; i < pool.count; i++) move(pool.entries[i])
@@ -236,6 +255,8 @@ export class Room {
     if (this.mode !== 'fight' || this.dying || this.hud.dash > 0) return
     this.dashTime = 0.15
     this.invulnerable = 0.32
+    this.motion.cancel()
+    this.motion.special()
     this.combat.dash(this.dx, this.dy)
     this.hud.dash = 2 * (1 - this.combat.v.dash / 100)
     tone(340)
@@ -340,17 +361,27 @@ export class Room {
       this.text(e, 'Pajzs −' + blocked, '#94ecff')
       if (!damage) return
     }
-    const dealt = this.cheats().kill ? e.hp : Math.min(damage, e.hp)
+    const instant = this.cheats().kill
+    const cap = phaseFloor(foe, this.room)
+    const dealt = instant ? e.hp : Math.min(damage, e.hp - cap)
+    if (dealt <= 0) return
     this.stats.hit(dealt, source, gore)
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
     this.combat.drain(dealt, crit)
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + Math.floor((dealt * this.hero.leech) / 100))
-    e.flash = 0.07
-    this.text(e, crit ? damage + '!' : String(damage), crit ? '#ffdc37' : 'white')
+    foe.anim.hit(Math.atan2(e.y - this.player.y, e.x - this.player.x))
+    this.text(e, crit ? dealt + '!' : String(dealt), crit ? '#ffdc37' : 'white')
     this.burst(e, gore ? '#cf1639' : '#ffaeed', 6 + gore * 5)
-    if (crit) this.shake = 0.08
+    if (crit) {
+      this.shake = 0.08
+      if (this.cheats().speed === 1) this.loop.hitStop()
+    }
     if (e.hp > 0) return
+    const large = enemies[e.id].rank !== 'normal'
+    foe.anim.die(large ? 1.06 : 0.45)
+    foe.z = Math.max(0, foe.z)
+    this.fading.push(foe)
     tone(120)
     this.decals.splat(e.x, e.y, gore)
     this.hud.kills++
@@ -400,7 +431,11 @@ export class Room {
       this.combat.v.skin
     const amount = Math.max(1, Math.round(raw * (1 - this.powers.armor / 100)))
     this.unhurt = false
-    this.flash = 0.13
+    this.motion.hit(
+      attacker
+        ? Math.atan2(this.player.y - attacker.y, this.player.x - attacker.x)
+        : this.angle + Math.PI,
+    )
     this.hud.hp = Math.max(0, this.hud.hp - amount)
     this.text(this.player, '−' + amount, '#ff496c')
     this.invulnerable = 0.72
@@ -413,12 +448,13 @@ export class Room {
         this.revived = true
         this.hud.hp = Math.ceil(this.hud.max * 0.3)
       } else {
+        this.motion.die(defeatDuration)
         this.dying = 0.001
         this.aiming = false
         this.controls.reset()
         this.canvas.inert = true
         this.decals.splat(this.player.x, this.player.y, getState().settings.gore)
-        this.burst(this.player, this.hero.color, 58)
+        this.burst(this.player, this.hero.color, 14)
         tone(155, 0.75)
       }
     }
@@ -508,24 +544,97 @@ export class Room {
   }
   private contact = (e?: Foe) => this.hurt(e)
   private detonate = (e: Foe) => this.hit(e, e.hp + e.shield, false, 'Önrobbanás')
-  private step(dt: number) {
-    if (this.mode !== 'fight') return
-    if (this.dying) {
-      this.dying += dt / 1.45
-      this.flash -= dt
-      this.shake -= dt
-      this.tickParticles(dt)
-      if (this.dying >= 1) {
-        this.dying = 1
-        this.finish(false)
-      }
+  private crumble(e: Foe, large: boolean, gore: number) {
+    const pool = this.pools.Fragments
+    if (!gore) {
+      scatter(pool, e, 'confetti', large ? 48 : 9, '')
       return
     }
+    const size = large ? 1.5 : 1
+    scatter(pool, e, 'bone', large ? 12 : 3, '', size, e.z + 15)
+    scatter(pool, e, 'limb', large ? 9 : 2, '#aa3855', size, e.z + 15)
+    if (gore === 2) scatter(pool, e, 'eye', large ? 4 : 1, '', size, e.z + 15)
+    if (large) this.decals.splat(e.x, e.y + e.r, gore)
+  }
+  private departures(dt: number, gore: number) {
+    for (let i = this.fading.length - 1; i >= 0; i--) {
+      const e = this.fading[i],
+        m = e.anim,
+        previous = m.death
+      m.advance(dt)
+      e.z = Math.max(0, e.z - dt * 340)
+      const large = enemies[e.id].rank !== 'normal'
+      if (large) {
+        for (let j = 0; j < detonationTimes.length; j++) {
+          const marker = detonationTimes[j]
+          if (previous < marker && m.death >= marker) {
+            this.shake = 0.13
+            tone(206 - j * 36, 0.14)
+            const center = {
+              x: e.x + Math.sin(j * 4) * e.r * 0.82,
+              y: e.y - e.z + e.r * (0.6 - j * 0.4),
+            }
+            this.burst(center, '#ffb832', 24)
+            scatter(this.pools.Fragments, center, 'spark', 10, '#ffe792')
+            if (j === detonationTimes.length - 1) this.slow = 0.67
+          }
+        }
+      }
+      const split = large ? 0.62 : 0.14
+      if (previous < split && m.death >= split) this.crumble(e, large, gore)
+      if (m.death >= 1) this.fading.splice(i, 1)
+    }
+  }
+  private defeat(dt: number, gore: number) {
+    const previous = this.dying
+    this.motion.advance(dt)
+    this.dying = this.motion.death
+    if (previous < 0.17 && this.dying >= 0.17) {
+      const pool = this.pools.Fragments,
+        p = this.player
+      this.shake = 0.18
+      switch (this.hero.power) {
+        case 'dodge':
+          scatter(pool, p, 'confetti', 80, '')
+          break
+        case 'totem':
+        case 'split':
+          scatter(pool, p, gore ? 'bone' : 'confetti', 18, '')
+          break
+        case 'palm':
+          scatter(pool, p, gore ? 'tooth' : 'spark', 12, '#ffd34c')
+          break
+        case 'rage':
+          this.burst(p, gore ? '#bf0d33' : '#ffb947', 36)
+          break
+        case 'plague':
+          scatter(pool, p, 'bubble', 27, '')
+          break
+        default:
+          scatter(pool, p, 'spark', 20, this.hero.color)
+      }
+    }
+    this.shake -= dt
+    this.tickParticles(dt)
+    if (this.dying >= 1) this.finish(false)
+  }
+  private step(dt: number) {
+    if (this.mode !== 'fight') return
     const p = this.player,
       input = this.controls,
       settings = getState().settings
     if (this.hud.banner > 0) {
       this.hud.banner = Math.max(0, this.hud.banner - dt)
+      return
+    }
+    // Keep sampling poses at 60 Hz while the encounter clock runs in slow motion.
+    if (this.slow > 0 && !this.dying) {
+      this.slow -= dt
+      dt *= 0.45
+    }
+    this.departures(dt, settings.gore)
+    if (this.dying) {
+      this.defeat(dt, settings.gore)
       return
     }
     this.stats.tick(dt)
@@ -535,9 +644,13 @@ export class Room {
     this.hud.dash = Math.max(0, this.hud.dash - dt)
     this.dashTime -= dt
     this.cooldown -= dt
-    this.flash -= dt
+    this.motion.advance(dt)
     this.powers.advance(dt, this.hud.hp, this.hud.max)
-    let pace = this.arena.advance(dt, this.room, p, this.trial === 1, this.contact, this.hazardHit)
+    for (const e of this.foes) e.anim.held = this.combat.freeze > 0 || e.stun > 0
+    const cleared = (this.room.boss || this.room.mini) && this.foes.length === 0
+    let pace = cleared
+      ? 1
+      : this.arena.advance(dt, this.room, p, this.trial === 1, this.contact, this.hazardHit)
     if (this.dying) return
     if (this.foes.some((e) => e.affix === 1 && dist(e, p) < 119)) pace *= 0.55
     const movement = Math.hypot(input.x, input.y)
@@ -550,9 +663,13 @@ export class Room {
       (this.dashTime > 0
         ? 820
         : Math.min(1, movement) * this.hero.speed * 2.35 * this.powers.pace * pace)
+    const oldX = p.x,
+      oldY = p.y
     p.x = bound(p.x + travel * this.dx, 27, this.w - 27)
     p.y = bound(p.y + travel * this.dy, 60, this.h - 32)
     this.arena.resolve(p, 16 * this.combat.size)
+    this.motion.travel(p.x - oldX, p.y - oldY, dt, 18)
+    if (this.motion.step) scatter(this.pools.Fragments, p, 'dust', 3, '')
     this.camera.x += (((this.w * 0.5 - p.x) * 32) / this.w - this.camera.x) * dt * 5
     this.camera.y += (((this.h * 0.5 - p.y) * 26) / this.h - this.camera.y) * dt * 5
     const right = input.right
@@ -564,15 +681,24 @@ export class Room {
     const { EnemyProjectiles: bad, PlayerProjectiles: good, Pickups: coins } = this.pools
     for (const e of this.foes) {
       if (e.hp <= 0) continue
-      e.flash -= dt
+      const previousPhase = e.phase
       e.acid -= dt
-      if (this.combat.freeze <= 0 && e.stun <= 0) {
-        const speed =
-          (this.trial === 0 ? 1.35 : 1) *
-          (this.powers.slowed(e) ? 0.45 : 1) *
-          (1 + Math.min(0.6, (this.isDaily ? this.room.room : this.level) * 0.002))
-        this.ai.advance(e, p, this.room, dt, this.time, speed, this.contact, this.detonate)
-        if (this.dying) return
+      const speed =
+        (this.trial === 0 ? 1.35 : 1) *
+        (this.powers.slowed(e) ? 0.45 : 1) *
+        (1 + Math.min(0.6, (this.isDaily ? this.room.room : this.level) * 0.002))
+      this.ai.advance(e, p, this.room, dt, this.time, speed, this.contact, this.detonate)
+      if (this.dying) return
+      if (this.room.mini) this.hud.phase = Math.max(this.hud.phase, e.phase)
+      if (e.phase !== previousPhase) {
+        this.slow = 0.54
+        this.shake = 0.15
+        scatter(this.pools.Fragments, e, 'spark', 14, halo[e.phase])
+        tone(256 * e.phase, 0.32)
+      }
+      if (e.anim.gesture === 'shift' && e.anim.released) {
+        this.shake = 0.18
+        this.burst(e, halo[e.phase], 35)
       }
       const d = dist(e, p)
       if (e.hp > 0 && e.z >= -12 && d < distance) {
@@ -592,11 +718,24 @@ export class Room {
           )
         : Math.atan2(right.dy, right.dx)
     else if (nearest) this.angle = Math.atan2(nearest.y - p.y, nearest.x - p.x)
-    if (nearest && nearest.hp > 0 && this.cooldown <= 0 && firing) {
-      this.combat.fire(this.angle, nearest)
-      this.cooldown = this.combat.cooldown / this.stats.haste
-      tone(580)
-    }
+    const motion = this.motion
+    if (nearest && nearest.hp > 0 && firing) {
+      const cycle = this.combat.cooldown / this.stats.haste
+      const prep = Math.min(0.115, cycle * 0.31)
+      if (!motion.preparing && this.cooldown <= prep && !motion.released) {
+        motion.begin('shoot', prep, Math.min(0.24, cycle - prep), this.angle)
+      }
+      if (motion.preparing || motion.released) {
+        motion.aim = this.angle
+        motion.facing = Math.cos(this.angle) < 0 ? -1 : 1
+      }
+      if (motion.released) {
+        this.combat.fire(this.angle, nearest)
+        this.cooldown = cycle
+        tone(580)
+      }
+    } else if (motion.preparing) motion.cancel()
+    if (cleared) bad.count = 0
     for (const pool of [good, bad]) {
       for (let i = pool.count - 1; i >= 0; i--) {
         const b = pool.entries[i]
@@ -649,9 +788,10 @@ export class Room {
       }
     }
     this.tickParticles(dt)
-    if (!this.foes.length && !coins.count) this.advanceWave()
+    if (!this.foes.length && !coins.count && !this.fading.length) this.advanceWave()
   }
   private tickParticles(dt: number) {
+    advanceFragments(this.pools.Fragments, dt, getState().settings.gore, this.decals.settle)
     for (const pool of [this.pools.Particles, this.pools.FloatingTexts]) {
       for (let i = pool.count - 1; i >= 0; i--) {
         const q = pool.entries[i]
@@ -707,7 +847,16 @@ export class Room {
         if (o.kind === 'switch') paintProp(c, o, this.room, this.time)
         else layers.push(o)
       }
-    shadow(c, p.x, p.y + 26, 31 * this.powers.size)
+    shadow(c, p.x, p.y + 26, 26 * this.powers.size)
+    if (this.motion.walk > 0.1 && !this.dying)
+      for (const d of [-1, 1]) {
+        const weight = 0.5 + 0.5 * d * this.motion.stride
+        shadow(c, p.x + d * 10 + this.motion.stride * d * 4, p.y + 27, 7 + weight * 8)
+      }
+    for (const e of this.fading) {
+      shadow(c, e.x, e.y + e.r, e.r * (1 - e.anim.death))
+      layers.push(e)
+    }
     layers.push('hero')
     for (const e of this.foes) {
       if (e.affix === 1) {
@@ -719,7 +868,7 @@ export class Room {
         c.lineWidth = 2
         c.stroke()
       }
-      shadow(c, e.x, e.y + e.r, e.r * (1.22 - Math.max(0, e.z) / 260))
+      shadow(c, e.x, e.y + e.r, e.r * shadowFactor(e.z))
       layers.push(e)
     }
     for (let i = 0; i < pools.Pickups.count; i++) {
@@ -763,25 +912,15 @@ export class Room {
           c.globalAlpha = 1
         } else if ('age' in layer) paintHazard(c, layer, this.time)
         else {
-          paintFoe(c, layer, this.time, p.x < layer.x)
+          paintFoe(c, layer, s.gore)
+          if (layer.hp <= 0) continue
           paintAilments(c, layer, this.time)
           paintStatus(c, layer, this.hero.power, this.time)
         }
         continue
       }
-      const moving = !!(this.controls.x || this.controls.y)
-      paintHero(
-        c,
-        this.sprites,
-        this.powers,
-        this.time,
-        moving,
-        this.dx,
-        this.dy,
-        this.angle,
-        this.flash,
-        this.dying,
-      )
+      if (this.dying) paintDefeat(c, p, this.sprites[0], this.hero.power, this.dying, s.gore)
+      else paintHero(c, this.sprites, this.powers, this.motion, this.dx, this.dy)
     }
     paintSkills(c, this.combat, this.time, this.sprites[0], s.gore)
     paintPowers(c, this.powers, this.time, s.gore)
@@ -797,7 +936,7 @@ export class Room {
           c.restore()
           continue
         }
-        c.fillStyle = '#e3094b'
+        c.fillStyle = b.phase > 1 ? halo[b.phase] : '#e3094b'
         c.strokeStyle = '#ffb1e6'
         c.beginPath()
         c.arc(b.x, b.y, 8, 0, tau)
@@ -812,6 +951,7 @@ export class Room {
       c.fillStyle = q.color
       c.fillRect(q.x, q.y, q.size, q.size)
     }
+    drawFragments(c, pools.Fragments, s.gore)
     c.textAlign = 'center'
     c.font = '23px "Lilita One",sans-serif'
     c.strokeStyle = '#200d21'
@@ -821,7 +961,7 @@ export class Room {
       c.strokeText(q.text, q.x, q.y)
       c.fillText(q.text, q.x, q.y)
     }
-    if (this.dying) paintDefeat(c, p, this.hero.power, this.dying, s.gore)
+
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     this.controls.draw(c)
   }

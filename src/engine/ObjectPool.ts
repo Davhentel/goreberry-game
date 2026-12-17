@@ -1,3 +1,4 @@
+import { AnimationSystem } from '../graphics/AnimationSystem.ts'
 import type { OrbitKey } from './SkillCombat'
 import type { Ability } from './SkillSystem'
 export type Source = Ability | ''
@@ -27,6 +28,7 @@ function projectile() {
     ...body(),
     z: 0,
     vz: 0,
+    phase: 1,
     damage: 0,
     crit: false,
     kind: 'normal' as Shot,
@@ -56,15 +58,29 @@ export type Flash =
   | 'acid'
   | 'summon'
   | 'axe'
+export type FragmentKind = 'dust' | 'bone' | 'limb' | 'eye' | 'confetti' | 'spark' | 'tooth' | 'bubble'
 export function createPools() {
   return {
     PlayerProjectiles: new ObjectPool(600, projectile),
     EnemyProjectiles: new ObjectPool(600, projectile),
+    Fragments: new ObjectPool(512, () => ({
+      ...body(),
+      kind: 'dust' as FragmentKind,
+      color: '',
+      size: 0,
+      z: 0,
+      vz: 0,
+      spin: 0,
+      angle: 0,
+      duration: 0,
+      landed: false,
+    })),
     Particles: new ObjectPool(1500, () => ({ ...body(), color: '', size: 0 })),
     FloatingTexts: new ObjectPool(200, () => ({ ...body(), text: '', color: '' })),
     Pickups: new ObjectPool(300, () => ({ ...body(), amount: 0 })),
     Satellites: new ObjectPool(96, () => ({
       ...body(),
+      anim: new AnimationSystem(),
       source: 'axes' as OrbitKey,
       angle: 0,
       timer: 0,

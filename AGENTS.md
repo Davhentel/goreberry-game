@@ -28,3 +28,4 @@
    * Az Admin fül alján lévő **NAGY PIROS `☢️ MINDEN TÖRLÉSE (FULL RESET)`** gomb dupla megerősítés után minden mentett adatot végleg töröljön és tisztán indítsa újra a játékot.
 7. **KÖTELEZŐ ELLENŐRZÉS PR ELŐTT:**
    * Minden módosítás végén futtasd a `npx tsc --noEmit` és `npm run build` parancsokat, és csak 0 TypeScript- és build-hibával zárd le a feladatot.
+8. **TELEFONON FEKTETETT (`LANDSCAPE`) NÉZET:** Minden képernyőnek, menünek, kártyaválasztónak (`SkillDraftModal`), táskának és a harci HUD-nak hibátlanul és kényelmesen kell működnie telefonon fektetett állásban (`100dvh` magasság, kompakt fektetett kártyák/rácsok, kétkezes bal/jobb érintővezérlés, `touch-none`).

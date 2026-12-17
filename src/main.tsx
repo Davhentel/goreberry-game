@@ -1,0 +1,321 @@
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ChevronRight,
+  Settings,
+  Play,
+  Pause,
+  RotateCcw,
+  MoveRight,
+  Skull,
+  Heart,
+  Map,
+  Smartphone,
+  X,
+  House,
+} from 'lucide-react'
+import { asset, heroImage, heroes, worldIndex, worlds } from './catalog'
+import { Room, type Hud, type Screen } from './engine/Room'
+import { enableAudio, tone } from './engine/Audio'
+import { update, useGame, type Cheats } from './store/gameStore'
+import { Admin, Icon, Levels, Money, Panel, Preferences, Section, tabs } from './Panels'
+import { SkillDraftModal } from './SkillDraftModal'
+import './styles.css'
+
+function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
+  const s = useGame()
+  return (
+    <div className="camp">
+      <img className="logo" src={asset('ui/title.png')} alt="VÉRBOGYÓ: Vidám Kis Mészárlás" />
+      <div className="sparks" aria-hidden>
+        {Array.from({ length: 28 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: 10 + ((i * 37) % 80) + '%',
+              bottom: ((i * 13) % 65) + '%',
+              animationDelay: -i * 0.48 + 's',
+            }}
+          />
+        ))}
+      </div>
+      <button className="hero" aria-label={'Karakter · ' + heroes[s.hero].name} onClick={() => open(1)}>
+        <img alt={heroes[s.hero].name} src={heroImage(s.hero)} />
+      </button>
+      <div className="start">
+        <button onClick={play} className="launch">
+          <Play fill="currentColor" />
+          <span>
+            MÉSZÁRLÁS
+            <br />
+            INDÍTÁSA
+          </span>
+        </button>
+        <button className="stage" onClick={() => open(9)}>
+          <Map />
+          {s.level}. SZINT <b>·</b> {worlds[worldIndex(s.level)][0]} <ChevronRight />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function App() {
+  const s = useGame()
+  const [page, open] = useState(0)
+  const [tip, showTip] = useState(true)
+  const [run, start] = useState(0)
+  const [screen, setScreen] = useState<Screen>('fight')
+  const [hud, showHud] = useState<Hud>()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const engine = useRef<Room | null>(null)
+  const cheats = useRef<Cheats>({ god: false, kill: false, speed: 1 })
+  const [options, setOptions] = useState(cheats.current)
+  const grants = useRef<number[]>([])
+  const bossOnly = useRef(false)
+  function play(level: number, boss = false) {
+    bossOnly.current = boss
+    enableAudio()
+    update((g) => {
+      g.level = level
+      g.unlocked = Math.max(level, g.unlocked)
+    })
+    open(0)
+    setScreen('fight')
+    showHud(undefined)
+    start((i) => i + 1)
+  }
+  function camp() {
+    open(0)
+    start(0)
+    setScreen('fight')
+  }
+  useEffect(() => {
+    if (!run || !canvas.current) return
+    const room = new Room(
+      canvas.current,
+      () => cheats.current,
+      showHud,
+      setScreen,
+      grants.current,
+      bossOnly.current,
+    )
+    grants.current = []
+    engine.current = room
+    return () => {
+      room.destroy()
+      engine.current = null
+    }
+  }, [run])
+  useEffect(() => {
+    function close(e: KeyboardEvent) {
+      if (e.key === 'Escape' && page && !document.querySelector('[role=alertdialog]')) open(0)
+    }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [page])
+  const h = heroes[s.hero]
+  return (
+    <main
+      className="game h-dvh w-screen overflow-hidden select-none touch-none"
+      onPointerDown={(e) => {
+        if ((e.target as Element).closest('button')) {
+          enableAudio()
+          tone(420, 0.055)
+        }
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {!run ? (
+        <>
+          <div className="backdrop" style={{ backgroundImage: 'url(' + asset('ui/camp.jpg') + ')' }} />
+          {page === 0 && <Camp open={open} play={() => play(s.level)} />}
+          <div className="top">
+            <button className="profile" onClick={() => open(1)}>
+              <div className="portrait">
+                <img alt="" src={s.hero === 0 ? asset('ui/berry.png') : heroImage(s.hero)} />
+              </div>
+              <span>
+                <small>{s.unlocked}. SZINT</small>
+                {h.name}
+              </span>
+            </button>
+            <div className="currencies">
+              {[s.gold, s.gems, s.shards].map((n, i) => (
+                <button key={i} onClick={() => open(5)}>
+                  <Money amount={n} currency={i} />
+                </button>
+              ))}
+            </div>
+            <button aria-label="Beállítások" className="square settings" onClick={() => open(8)}>
+              <Settings strokeWidth={3} />
+            </button>
+          </div>
+          <nav aria-label="A Kínzó-Tábor">
+            {tabs.map((label, i) => (
+              <button
+                key={i}
+                className={page === i || (i === 0 && page === 9) ? 'active' : ''}
+                onClick={() => open(i)}
+              >
+                <Icon id={i} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      ) : (
+        <>
+          <canvas
+            className="absolute inset-0 w-full h-full touch-none select-none"
+            ref={canvas}
+            aria-label="Harci próbaszoba"
+          />
+          {screen === 'fight' && hud && (
+            <>
+              {hud.hp < hud.max / 4 && <div className="vignette" />}
+              <div className="hud">
+                <div className="health">
+                  <Heart fill="#ef2448" size={18} />
+                  <span>
+                    {hud.hp} / {hud.max} ÉP
+                  </span>
+                  <i style={{ width: (100 * hud.hp) / hud.max + '%' }} />
+                </div>
+                <span>
+                  {s.level}. szint · {hud.wave}/3. hullám
+                </span>
+                <span className="counter">
+                  <Skull size={17} />
+                  {hud.kills} <Money amount={hud.gold} currency={0} />
+                </span>
+                {s.settings.fps && <small>{hud.fps} FPS</small>}
+                <button
+                  className="square"
+                  aria-label="Szünet / Admin"
+                  onClick={() => engine.current?.pause()}
+                >
+                  <Pause fill="currentColor" />
+                </button>
+              </div>
+              <button
+                className="dash"
+                disabled={hud.dash > 0}
+                onPointerDown={(e) => {
+                  e.preventDefault()
+                  engine.current?.dash()
+                }}
+                onClick={(e) => {
+                  if (!e.detail) engine.current?.dash()
+                }}
+              >
+                <MoveRight />
+                {hud.dash > 0 ? hud.dash.toFixed(1).replace('.', ',') + ' mp' : 'Kitérés'}
+              </button>
+            </>
+          )}
+          {screen !== 'fight' && page === 0 && (
+            <div className="veil">
+              {screen === 'draft' ? (
+                <SkillDraftModal
+                  choose={(id) => engine.current?.grant(id)}
+                  sacrifice={() => engine.current?.sacrifice()}
+                  hp={hud?.hp ?? 0}
+                />
+              ) : (
+                <div role="dialog" className="dialog">
+                  <h2>
+                    {screen === 'pause' ? 'Szünet' : screen === 'won' ? 'Győzelem!' : 'Elvéreztél!'}
+                  </h2>
+                  <p>
+                    {s.level}. szint · {worlds[worldIndex(s.level)][0]}
+                  </p>
+                  {screen === 'pause' ? (
+                    <>
+                      <p>
+                        {s.settings.twin ? 'Célzás egérrel vagy a jobb karral.' : 'Állj meg a lövéshez!'}
+                      </p>
+                      <div className="row">
+                        <button className="gold" onClick={() => engine.current?.resume()}>
+                          <Play />
+                          Folytatás
+                        </button>
+                        <button onClick={() => open(7)}>ADMIN</button>
+                        <button onClick={() => open(8)}>Beállítások</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="row">
+                        <Skull />
+                        {hud?.kills} legyőzve <Money amount={hud?.gold ?? 0} currency={0} />
+                        {screen === 'won' && (
+                          <>
+                            <Money amount={1} currency={1} />
+                            <Money amount={2 + s.talents[8]} currency={2} />
+                          </>
+                        )}
+                      </div>
+                      <div className="row">
+                        {screen === 'won' && s.level < 500 && (
+                          <button className="gold" onClick={() => play(s.level + 1)}>
+                            Következő szint
+                          </button>
+                        )}
+                        <button onClick={() => play(s.level)}>
+                          <RotateCcw />
+                          Újra
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <button onClick={camp}>
+                    <House />A Kínzó-Tábor
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {page !== 0 && (
+        <div className={'shade ' + (run ? 'in-fight' : '')}>
+          <Panel
+            title={page === 8 ? 'BEÁLLÍTÁSOK' : page === 9 ? 'PÁLYAVÁLASZTÓ' : tabs[page]}
+            close={() => open(0)}
+            icon={page < 8 ? page : undefined}
+          >
+            {page === 8 ? (
+              <Preferences inFight={!!run} />
+            ) : page === 9 ? (
+              <Levels play={play} />
+            ) : page === 7 ? (
+              <Admin
+                jump={play}
+                cheats={options}
+                setCheats={(c) => {
+                  cheats.current = c
+                  setOptions(c)
+                }}
+                grant={(id) => {
+                  if (engine.current) engine.current.grant(id)
+                  else grants.current.push(id)
+                }}
+              />
+            ) : (
+              <Section index={page} />
+            )}
+          </Panel>
+        </div>
+      )}
+      {tip && !run && !page && (
+        <button className="rotate" onClick={() => showTip(false)}>
+          <Smartphone />
+          Fordítsd el a telefont fektetett állásba a legjobb harci élményért!
+          <X />
+        </button>
+      )}
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

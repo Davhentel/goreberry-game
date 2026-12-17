@@ -1,0 +1,255 @@
+.dialog.draft {
+  width: min(96vw, 1000px);
+  padding: clamp(10px, 2.4vmin, 26px);
+  background: radial-gradient(ellipse at top, #57314c, #25172e 80%);
+  gap: 1em;
+}
+.draft h2,
+.steps,
+.rarity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+}
+.draft h2 svg:last-child {
+  transform: scaleX(-1);
+}
+.draft .choices {
+  display: grid;
+  gap: 0.7em;
+  width: 100%;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  max-width: calc(var(--columns) * 20em);
+}
+.draft .choices button {
+  background:
+    radial-gradient(
+      ellipse at 50% 32%,
+      color-mix(in srgb, var(--spark) 32%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(#342033, #1b1326);
+  border: 2px solid var(--spark);
+  box-shadow:
+    inset 0 0 0 3px #241225,
+    inset 0 0 0 4px color-mix(in srgb, var(--spark) 35%, transparent),
+    0 4px 0 #120a18;
+  padding: 0.8em 0.85em 1.15em;
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.62em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.draft .choices button.evolution {
+  background: radial-gradient(ellipse at top, #a73bea, #401855 63%, #2b1033);
+  box-shadow:
+    0 0 18px #ee9b40a6,
+    inset 0 0 0 3px #5e2163,
+    inset 0 0 0 5px #e4924b;
+}
+.draft .choices button:hover,
+.draft .choices button:focus-visible {
+  box-shadow:
+    inset 0 0 28px color-mix(in srgb, var(--spark) 30%, transparent),
+    0 0 13px var(--spark);
+  transform: translateY(-3px);
+}
+.draft .choices h3 {
+  font-size: 1.28em;
+  color: #ffefcd;
+}
+.draft .choices span {
+  font: 800 0.95em/1.26 Nunito;
+  color: #f5e1de;
+}
+.rarity {
+  text-transform: uppercase;
+  font: 1em var(--headline);
+  letter-spacing: 0.07em;
+  color: var(--spark);
+}
+.rarity:before,
+.rarity:after {
+  content: '';
+  width: 0.45em;
+  height: 0.45em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.skill-art {
+  display: grid;
+  place-items: center;
+  height: min(17dvh, 145px);
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+}
+.skill-art:before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  z-index: -1;
+  border-radius: 17%;
+  border: 1px solid var(--spark);
+  transform: rotate(45deg);
+  background: radial-gradient(circle, var(--spark), #28172d 77%);
+  opacity: 0.6;
+}
+.skill-icon {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  width: 3.3em;
+  aspect-ratio: 1;
+  outline: 2px solid #cf996c;
+  box-shadow: 0 4px 8px #18091f;
+}
+.skill-icon img.item-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  transform: translate(-50%, -50%) scale(1.29);
+  object-fit: cover;
+}
+.skill-icon.weapon-art img {
+  transform: translate(-50%, -50%) scale(1.72);
+}
+.draft .skill-icon {
+  width: 85%;
+  outline: 3px solid var(--spark);
+}
+.draft .skill-art:before {
+  inset: 10%;
+  opacity: 0.9;
+}
+.steps {
+  font-size: 0.92em;
+  color: var(--gold);
+  gap: 0.22em;
+}
+.steps b {
+  margin-right: 0.48em;
+  font-weight: 400;
+}
+.steps svg {
+  width: 1em;
+  height: 1em;
+}
+.draft .row {
+  padding: 0.35em;
+  gap: 0.55em;
+}
+.draft .row button:first-child {
+  color: #ffe8a3;
+  background: linear-gradient(#864d37, #59303b);
+  border-color: #ce9157;
+}
+.draft .row button:last-child {
+  color: #ffe0e4;
+  background: linear-gradient(#ab334c, #601332);
+  border-color: #f45c7f;
+}
+.active-skills {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.active-skills summary {
+  cursor: pointer;
+  color: var(--gold);
+  font: 1.12em var(--headline);
+  padding: 0.5em;
+}
+.active-skills > div {
+  display: flex;
+  padding: 0.5em;
+  gap: 0.7em;
+  border-bottom: 1px solid #944665;
+  text-align: left;
+}
+.active-skills p {
+  text-align: left;
+  font-size: 0.88em;
+}
+.active-skills strong {
+  color: var(--spark);
+}
+.active-skills .skill-icon {
+  align-self: center;
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  .dialog.draft {
+    gap: 0.44em;
+    padding: 0.54em;
+    font-size: clamp(11px, 3.55dvh, 15px);
+  }
+  .draft h2 {
+    font-size: 1.48em;
+  }
+  .draft .choices {
+    gap: 0.54em;
+  }
+  .draft .choices button {
+    padding: 0.5em 0.55em 0.74em;
+    font-size: 1em;
+    gap: 0.29em;
+  }
+  .draft .choices h3 {
+    font-size: 1.14em;
+  }
+  .draft .skill-art {
+    height: 13dvh;
+  }
+  .draft .row {
+    padding: 0;
+    background: none;
+    border: none;
+  }
+  .draft .row button {
+    font-size: 1em;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .dialog.draft {
+    gap: 0.55em;
+    font-size: clamp(12px, 3.4vw, 16px);
+  }
+  .draft h2 {
+    font-size: 1.4em;
+  }
+  .draft .choices {
+    grid-template-columns: 1fr;
+    max-width: none;
+    gap: 0.5em;
+  }
+  .draft .choices button {
+    display: grid;
+    grid-template-columns: 22% 1fr;
+    justify-items: start;
+    text-align: left;
+    gap: 0.36em;
+    font-size: 1em;
+    padding: 0.75em;
+  }
+  .draft .choices h3 {
+    font-size: 1.17em;
+  }
+  .draft .skill-art {
+    grid-column: 1;
+    grid-row: 1/5;
+    height: auto;
+    width: 98%;
+  }
+
+  .draft .row button {
+    font-size: 1em;
+    flex-grow: 1;
+  }
+}

@@ -4,10 +4,34 @@ import type { Flash, Pools, Projectile, Shot } from './ObjectPool'
 export type Point = { x: number; y: number }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export function ailments() {
-  return { stacks: 0, remaining: 0, tick: 0, knockX: 0, knockY: 0 }
+  return {
+    burn: 0,
+    poison: 0,
+    bleeding: 0,
+    slow: 0,
+    slowFactor: 0,
+    stun: 0,
+    root: 0,
+    fragile: 0,
+    curse: 0,
+    curseTick: 0,
+    damageTick: 0.5,
+    stacks: 0,
+    remaining: 0,
+    tick: 0,
+    knockX: 0,
+    knockY: 0,
+  }
 }
 export type Target = Point &
-  ReturnType<typeof ailments> & { hp: number; r: number; slot: number; id: number; flash: number }
+  ReturnType<typeof ailments> & {
+    hp: number
+    max: number
+    r: number
+    slot: number
+    id: number
+    flash: number
+  }
 type Arena = {
   hero: ReturnType<typeof stats>
   player: Point
@@ -137,7 +161,7 @@ export class HeroPowers {
     this.evaded = true
     return true
   }
-  private launch(p: Point, angle: number, kind: Shot, critical = false) {
+  launch(p: Point, angle: number, kind: Shot, critical = false) {
     const b = this.arena.pools.PlayerProjectiles.take()
     if (!b) return
     const speed = kind === 'centipede' ? 720 : 580
@@ -148,6 +172,11 @@ export class HeroPowers {
     b.ttl = 2.7
     b.crit = critical
     b.kind = kind
+    b.source = ''
+    b.walls = b.ricochets = 0
+    b.owner = -1
+    b.radius = 7
+    b.returning = false
     if (b.visited.size) b.visited.clear()
     b.pierce = kind === 'bone' ? 1 : 0
     b.damage = Math.round(
@@ -155,6 +184,7 @@ export class HeroPowers {
         this.pace *
         (kind === 'bleed' ? 3 : critical ? this.arena.hero.critDamage / 100 : 1),
     )
+    return b
   }
   fire(angle: number, volley: number, target?: Target) {
     this.shots++
@@ -184,10 +214,8 @@ export class HeroPowers {
   impact(b: Projectile, e: Target) {
     // A piercing projectile can overlap one enemy for several frames.
     if (b.ttl <= 0 || e.hp <= 0) return
-    if (b.kind === 'bone' || b.kind === 'centipede') {
-      if (b.visited.has(e.slot)) return
-      b.visited.add(e.slot)
-    }
+    if (b.visited.has(e.slot)) return
+    b.visited.add(e.slot)
     if (b.kind === 'centipede') {
       this.arena.damage(e, b.damage, false)
       return

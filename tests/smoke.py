@@ -137,12 +137,20 @@ def run(p):
     before = state()["gold"]
     click(".draft .row button")
     assert state()["gold"] == before - 100
-    click(".choices button")
-    p.wait_for_selector(".choices", timeout=9000)
-    click(".draft .row button:last-child")
-    click(".choices button")
+    # Earnings skills picked after wave 1 affect five enemies, then six more in wave 3.
+    bonus = 0
+    expected = before - 100 + 4 * 10
+    for enemies in [5, 6]:
+        if enemies == 6:
+            p.wait_for_selector(".choices", timeout=9000)
+            click(".draft .row button:last-child")
+        assert p.locator(".draft .row button").count() == 0
+        name = p.locator(".choices h3").first.text_content()
+        bonus += {"Aranyfog-Éhség": 1, "Mohó Ördög Alkuja": 3}.get(name, 0)
+        expected += enemies * (10 + bonus)
+        click(".choices button")
     p.get_by_text("Győzelem!").wait_for(timeout=9000)
-    assert sum(state()["journal"]) == 15 and state()["gold"] == before - 100 + 150
+    assert sum(state()["journal"]) == 15 and state()["gold"] == expected
     tap("A Kínzó-Tábor")
     tab(7)
     tap("10×")
@@ -212,6 +220,53 @@ def run(p):
     tap("Bónuszokkal")
     assert attack.inner_text() == "27"
     print("character views, purchases and bonuses ok")
+    p.evaluate("""localStorage.setItem("verbogyo", JSON.stringify({
+        version:1, gold:5000, settings:{sound:0,music:0}, talents:[0,0,0,0,0,0,0,0,0,1]
+    }))""")
+    p.reload()
+    tab(7)
+    p.get_by_role("switch", name="Isten mód").tap()
+    tap("Képességek")
+    assert p.locator(".spawn button").count() == 100
+
+    def max_skill(name, count):
+        p.locator("input[type=search]").fill(name)
+        assert p.locator(".spawn button").count() == 1
+        for _ in range(count):
+            click(".spawn button")
+        assert p.locator(".spawn button").is_disabled()
+
+    max_skill("Dupla Cső", 5)
+    max_skill("Láncvillám-Vihar", 3)
+    tap("Evolúciók")
+    assert p.locator(".spawn button").count() == 15
+    max_skill("KREMATÓRIUM-NAPRENDSZER", 1)
+    tap("Ugrás")
+    p.wait_for_selector(".draft .evolution")
+    for w, h in [(320, 568), (568, 320), (1366, 768), (812, 375)]:
+        size(w, h)
+        assert p.locator(".draft").evaluate("e => e.scrollWidth <= e.clientWidth+1")
+    click(".draft .row button:last-child")
+    assert p.locator(".draft .row button").count() == 0
+    assert p.locator(".evolution h3").inner_text() == "TESLA-GOLYÓSZÓRÓ"
+    click(".evolution")
+    assert "76 / 90" in p.inner_text(".health")
+    for _ in range(2):
+        click(".choices button")
+    tap("Következő szint")
+    click(".hud button")
+    click(".active-skills summary")
+    assert "TESLA-GOLYÓSZÓRÓ" in p.inner_text(".active-skills")
+    assert "KREMATÓRIUM-NAPRENDSZER" in p.inner_text(".active-skills")
+    tap("A Kínzó-Tábor")
+    click(".launch")
+    p.wait_for_selector(".draft")
+    assert p.locator(".evolution").count() == 0
+    click(".choices button")
+    click(".hud button")
+    click(".active-skills summary")
+    assert p.locator(".active-skills strong").count() == 1
+    print("evolution, blood cost, skill carry and new run ok")
     assert not errors, errors[:5]
 
 

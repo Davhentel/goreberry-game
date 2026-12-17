@@ -17,7 +17,7 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - **Archero Automata** módban mozogj a WASD billentyűkkel, a nyilakkal vagy a képernyő bal oldalán húzva az ujjad. A karakter megálláskor a legközelebbi célpontra lő.
 - **Kétkaros** módban egérrel vagy a jobb hüvelykujjaddal célozhatsz mozgás közben is. A kitéréshez használd a szóközt vagy a jobb alsó gombot.
 - Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Admin és a Beállítások panelt.
-- A próbaszoba hat bónuszt kínál. Az Adminban a kereshető képességekhez és evolúciókhoz rendelt próbahatás a név alatt olvasható. A táborban hozzáadott bónusz a következő futamban érvényes. A későbbi fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
+- Az első két hullám után képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
 A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A teljes törlés két megerősítés után az adott webhely **teljes localStorage-tartalmát** törli. Azonos GitHub Pages-tartományon lévő más projektek mentéseit is érintheti.
 
@@ -41,6 +41,25 @@ Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyém
 
 A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll.
 
+## Képességek és evolúciók
+
+A 100 képességből választásonként három különböző kártyát kapsz, amíg van elegendő fejleszthető képesség. A **Kezdő Lökés** talent a futam első hulláma előtt is ad egy választást. A **Futam képességei** lista szünetben és az eredményjelzőn mutatja az aktív hatásokat.
+
+| Ritkaság | Alapesély | Mázlista Hullával | Legmagasabb szint |
+| --- | ---: | ---: | ---: |
+| Gyakori | 44% | 39% | 5 |
+| Ritka | 30% | 32% | 5 |
+| Epikus | 16% | 17% | 3 |
+| Legendás | 8% | 9% | 3 |
+| Ultimátum | 2% | 3% | 2 |
+
+A sorsoló először a ritkaságot választja ki, majd azon belül egyenlő eséllyel húz a még fejleszthető képességek közül. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla korábbi győzelmi jutalma is megmarad.
+
+- A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza.
+- Ha egy [titkos páros](src/data/evolutions15.ts) mindkét tagja elérte a legmagasabb szintet, a következő választásnál lila-arany **EVOLÚCIÓ** kártya jelenik meg. A két alap hatása megmarad. Egy evolúciót egyszer vehetsz fel.
+- Választásonként egy újrasorsolásra van lehetőség. Az ár a szoba sorszámának százszorosa Aranyfogban, vagy az aktuális ÉP 15%-a egészre felfelé kerekítve. Legalább 1 ÉP-nek maradnia kell. Az újrasorsolás megtartja az evolúciókat.
+- Az **Admin** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
+
 ## Grafikai állományok
 
 A 24 eredeti JPEG a [grafikai atlaszban](docs/art-bible/README.md) található. Újraszeletelés Python 3.12-vel, virtuális környezetben:
@@ -54,7 +73,7 @@ A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorr
 
 ## Ellenőrzés és közzététel
 
-Az `npm test` mind a kilenc hős képességét ellenőrzi a harci motor másodpercenkénti 60 lépésével.
+Az `npm test` a kilenc hőst, a sorsolási esélyeket, a szinthatárokat, a 15 evolúciós párt, a fizetést és a harci hatásokat ellenőrzi.
 
 ```sh
 npm test

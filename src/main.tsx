@@ -21,9 +21,11 @@ import { Room, type Hud, type Screen } from './engine/Room'
 import { enableAudio, tone } from './engine/Audio'
 import { update, useGame, type Cheats } from './store/gameStore'
 import { Admin, Icon, Levels, Money, Panel, Preferences, Section, tabs } from './Panels'
-import { SkillDraftModal } from './SkillDraftModal'
+import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
+import { SkillSystem } from './engine/SkillSystem'
 import './styles.css'
 import './characters.css'
+import './components/draft.css'
 
 function Camp({ open, play }: { open: (i: number) => void; play: () => void }) {
   const s = useGame()
@@ -82,9 +84,16 @@ function App() {
   const engine = useRef<Room | null>(null)
   const cheats = useRef<Cheats>({ god: false, kill: false, speed: 1 })
   const [options, setOptions] = useState(cheats.current)
-  const grants = useRef<number[]>([])
+  const [queued] = useState(() => ({
+    skills: new SkillSystem(),
+    carry: undefined as Room['carry'] | undefined,
+  }))
   const bossOnly = useRef(false)
-  function play(level: number, boss = false) {
+  function play(level: number, boss = false, continuing = false) {
+    if (continuing && engine.current) {
+      queued.skills = engine.current.skills
+      queued.carry = engine.current.carry
+    }
     bossOnly.current = boss
     enableAudio()
     update((g) => {
@@ -108,10 +117,12 @@ function App() {
       () => cheats.current,
       showHud,
       setScreen,
-      grants.current,
+      queued.skills,
       bossOnly.current,
+      queued.carry,
     )
-    grants.current = []
+    queued.skills = new SkillSystem()
+    queued.carry = undefined
     engine.current = room
     return () => {
       room.destroy()
@@ -232,11 +243,7 @@ function App() {
           {screen !== 'fight' && page === 0 && (
             <div className="veil">
               {screen === 'draft' ? (
-                <SkillDraftModal
-                  choose={(id) => engine.current?.grant(id)}
-                  sacrifice={() => engine.current?.sacrifice()}
-                  hp={hud?.hp ?? 0}
-                />
+                engine.current && <SkillDraftModal room={engine.current} hp={hud?.hp ?? 0} />
               ) : (
                 <div role="dialog" className="dialog">
                   <h2>
@@ -274,7 +281,7 @@ function App() {
                       </div>
                       <div className="row">
                         {screen === 'won' && s.level < 500 && (
-                          <button className="gold" onClick={() => play(s.level + 1)}>
+                          <button className="gold" onClick={() => play(s.level + 1, false, true)}>
                             Következő szint
                           </button>
                         )}
@@ -285,6 +292,7 @@ function App() {
                       </div>
                     </>
                   )}
+                  {engine.current && <ActiveSkills skills={engine.current.skills} />}
                   <button onClick={camp}>
                     <House />A Kínzó-Tábor
                   </button>
@@ -313,10 +321,8 @@ function App() {
                   cheats.current = c
                   setOptions(c)
                 }}
-                grant={(id) => {
-                  if (engine.current) engine.current.grant(id)
-                  else grants.current.push(id)
-                }}
+                skills={engine.current?.skills ?? queued.skills}
+                grant={(id) => (engine.current ? engine.current.grant(id) : queued.skills.grant(id))}
               />
             ) : (
               <Section index={page} />

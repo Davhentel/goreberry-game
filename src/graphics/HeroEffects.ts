@@ -5,7 +5,7 @@ import type { Projectile } from '../engine/ObjectPool'
 type Pen = CanvasRenderingContext2D
 const tau = Math.PI * 2
 const ink = '#28112b'
-function oval(c: Pen, x: number, y: number, w: number, h: number, fill: string, border = 2) {
+export function oval(c: Pen, x: number, y: number, w: number, h: number, fill: string, border = 2) {
   c.beginPath()
   c.ellipse(x, y, w, h, 0, 0, tau)
   c.fillStyle = fill
@@ -16,7 +16,7 @@ function oval(c: Pen, x: number, y: number, w: number, h: number, fill: string, 
     c.stroke()
   }
 }
-function shape(c: Pen, fill: string, ...points: number[]) {
+export function shape(c: Pen, fill: string, ...points: number[]) {
   c.beginPath()
   for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1])
   c.closePath()
@@ -27,21 +27,21 @@ function shape(c: Pen, fill: string, ...points: number[]) {
   c.lineJoin = 'round'
   c.stroke()
 }
-function ring(c: Pen, r: number, color: string, width = 2, fraction = 1) {
+export function ring(c: Pen, r: number, color: string, width = 2, fraction = 1) {
   c.beginPath()
   c.arc(0, 0, r, 0, tau * fraction)
   c.lineWidth = width
   c.strokeStyle = color
   c.stroke()
 }
-function skull(c: Pen, eyes = '#471936') {
+export function skull(c: Pen, eyes = '#471936') {
   oval(c, 0, 0, 12, 10, '#fff2c8')
   for (const d of [-1, 1]) {
     oval(c, d * 5, 0, 3.8, 4, eyes, 1)
     oval(c, d * 2, 9, 2, 3, '#fff2c8', 1)
   }
 }
-function bun(c: Pen) {
+export function bun(c: Pen) {
   for (const d of [-1, 1]) {
     c.save()
     c.rotate(d * 0.32)
@@ -51,20 +51,20 @@ function bun(c: Pen) {
   }
   skull(c, '#ad58ff')
 }
-function bone(c: Pen) {
+export function bone(c: Pen) {
   shape(c, '#fff5cf', -11, -3, 11, -3, 11, 3, -11, 3)
   for (const x of [-11, 11]) {
     oval(c, x, -3, 4, 4, '#fff5cf', 1)
     oval(c, x, 3, 4, 4, '#fff5cf', 1)
   }
 }
-function muffin(c: Pen) {
+export function muffin(c: Pen) {
   shape(c, '#e5912c', -12, -2, 12, -2, 8, 12, -8, 12)
   for (let i = -1; i <= 1; i++) oval(c, 7 * i, -5, 6, 6, '#ffb8cd', 1)
   oval(c, 0, -10, 8, 6, '#ffcee0')
   oval(c, 1, -17, 4, 4, '#ff2146', 1)
 }
-function axe(c: Pen) {
+export function axe(c: Pen) {
   shape(c, '#b16c40', -3, -20, 3, -20, 3, 19, -3, 19)
   shape(c, '#d7e8f4', -16, -20, -7, -13, 7, -13, 16, -20, 18, -1, 8, -6, -8, -6, -18, -1)
   oval(c, 0, -10, 3, 3, '#ffcf68')
@@ -90,12 +90,12 @@ function chi(c: Pen) {
   oval(c, -6, 0, 2, 2, '#fff2ae', 0)
   oval(c, 6, 0, 2, 2, ink, 0)
 }
-function dagger(c: Pen) {
+export function dagger(c: Pen) {
   shape(c, '#dfa453', -14, -2, -1, -2, -1, 2, -14, 2)
   shape(c, '#f2dbff', -3, -6, 16, 0, -3, 6)
   oval(c, -4, 0, 2, 8, '#ff7bde', 1)
 }
-function star(c: Pen, color: string) {
+export function star(c: Pen, color: string) {
   shape(c, color, 0, -14, 4, -4, 12, 0, 4, 4, 0, 14, -4, 4, -12, 0, -4, -4)
 }
 function centipede(c: Pen, t: number) {
@@ -113,7 +113,7 @@ function centipede(c: Pen, t: number) {
   }
   skull(c, '#53ed74')
 }
-function pupil(c: Pen) {
+export function pupil(c: Pen) {
   oval(c, 0, 0, 9, 9, '#fff2dc')
   oval(c, 2, 0, 5, 5, '#57d5a5', 1)
   oval(c, 3, 0, 3, 3, ink, 0)
@@ -122,6 +122,7 @@ function pupil(c: Pen) {
 export function paintShot(c: Pen, b: Projectile, power: Power, color: string, t: number) {
   c.save()
   c.translate(b.x, b.y)
+  c.scale(b.radius / 7, b.radius / 7)
   c.rotate(Math.atan2(b.vy, b.vx))
   c.fillStyle = color + 'ad'
   c.beginPath()

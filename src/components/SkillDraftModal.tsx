@@ -1,0 +1,100 @@
+import type { CSSProperties } from 'react'
+import { Droplet, RefreshCw, Sparkles, Star } from 'lucide-react'
+import { tierColors, tierNames } from '../data/skills100'
+import { bloodPrice, cards, goldPrice, type Card, type SkillSystem } from '../engine/SkillSystem'
+import type { Room } from '../engine/Room'
+import { SkillIcon } from '../graphics/IconRegistry'
+import { Money } from '../Panels'
+import { useGame } from '../store/gameStore'
+
+function artStyle(c: Card) {
+  return { '--spark': tierColors[c.tier] } as CSSProperties
+}
+
+export function ActiveSkills({ skills }: { skills: SkillSystem }) {
+  const active = cards.filter((c) => skills.level(c.id))
+  if (!active.length) return null
+  return (
+    <details className="active-skills">
+      <summary>Futam képességei · {active.length}</summary>
+      {active.map((c) => (
+        <div key={c.id} style={artStyle(c)}>
+          <SkillIcon id={c.icon} />
+          <div>
+            <strong>
+              {c.name} · {skills.level(c.id)}/{c.max}
+            </strong>
+            <p>{c.describe(skills.level(c.id))}</p>
+          </div>
+        </div>
+      ))}
+    </details>
+  )
+}
+
+export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
+  const { level, gold } = useGame()
+  const skills = room.skills
+  const cost = goldPrice(level)
+  const blood = bloodPrice(hp)
+  return (
+    <div className="dialog draft" role="dialog" aria-label="Képességválasztás">
+      <h2>
+        <Sparkles />
+        Válassz képességet!
+        <Sparkles />
+      </h2>
+      <div className="choices" style={{ '--columns': skills.choices.length } as CSSProperties}>
+        {skills.choices.map((c) => {
+          const owned = skills.level(c.id)
+          const next = owned + 1
+          const evolution = 'parents' in c
+          return (
+            <button
+              key={c.id}
+              className={evolution ? 'evolution' : ''}
+              style={artStyle(c)}
+              onClick={() => room.grant(c.id)}
+            >
+              <b className="rarity">{evolution ? 'EVOLÚCIÓ' : tierNames[c.tier]}</b>
+              <div className="skill-art">
+                <SkillIcon id={c.icon} />
+              </div>
+              <h3>{c.name}</h3>
+              <div className="steps">
+                {evolution ? (
+                  <>✦ Titkos páros ✦</>
+                ) : (
+                  <>
+                    <b>
+                      {owned > 0 ? owned + ' → ' : ''}
+                      {next}. szint
+                    </b>
+                    {Array.from({ length: c.max }, (_, i) => (
+                      <Star key={i} size={14} fill={i < next ? 'currentColor' : 'none'} />
+                    ))}
+                  </>
+                )}
+              </div>
+              <span>{c.describe(next)}</span>
+            </button>
+          )
+        })}
+      </div>
+      {skills.canReroll ? (
+        <div className="row">
+          <button disabled={gold < cost} onClick={() => room.reroll(false)}>
+            <RefreshCw size={17} />
+            ÚJRASORSOLÁS <Money currency={0} amount={cost} />
+          </button>
+          <button disabled={hp <= blood} onClick={() => room.reroll(true)}>
+            <Droplet size={18} />
+            Vér-újrasorsolás · −15% ÉP (−{blood})
+          </button>
+        </div>
+      ) : (
+        <p>{skills.rerolled ? 'Az újrasorsolást felhasználtad.' : 'Nincs másik sorsolható kártya.'}</p>
+      )}
+    </div>
+  )
+}

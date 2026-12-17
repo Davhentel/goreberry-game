@@ -20,3 +20,12 @@ export function ItemIcon({ id }: { id: number }) {
     id < 104 ? 'weapons/' + (weapons.indexOf(id + 1) + 1) : 'armors/' + (armors.indexOf(id - 103) + 1)
   return <img loading="lazy" className="item-icon" src={asset(path + '.png')} alt={items[id]} />
 }
+
+// Hide the printed item name and rarity when reusing the central drawing on a skill card.
+export function SkillIcon({ id }: { id: number }) {
+  return (
+    <span aria-hidden className={'skill-icon ' + (id < 104 ? 'weapon-art' : 'armor-art')}>
+      <ItemIcon id={id} />
+    </span>
+  )
+}

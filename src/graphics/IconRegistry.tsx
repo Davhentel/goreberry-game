@@ -1,4 +1,4 @@
-import { asset, items } from '../catalog'
+import { asset, itemData, items } from '../catalog'
 
 // Item IDs follow SPEC.md. Artwork on the sheets is grouped by visual theme.
 const weapons = [
@@ -18,7 +18,36 @@ const armors = [
 export function ItemIcon({ id }: { id: number }) {
   const path =
     id < 104 ? 'weapons/' + (weapons.indexOf(id + 1) + 1) : 'armors/' + (armors.indexOf(id - 103) + 1)
-  return <img loading="lazy" className="item-icon" src={asset(path + '.png')} alt={items[id]} />
+  const item = itemData[id]
+  if (!item) return null
+  const colors = ['#b0b8c4', '#2b8cff', '#a83cff', '#ff9900', '#ff1e42']
+  const shapes = [
+    '<path d="M20 50l29-30 9 2-1 10-28 26-9 12-9-9z"/>',
+    '<path d="M17 56V37a19 19 0 0 1 38 0v19H43V46H17z"/>',
+    '<path d="M14 24l16-9 6 9 6-9 16 9-5 15-6-4v24H25V35l-6 4z"/>',
+    '<path d="M22 18h28l5 39-14 3-5-25-5 25-14-3z"/>',
+    '<path d="M18 21h25l2 20 15 9v9H14z"/>',
+  ]
+  const fallback =
+    'data:image/svg+xml;charset=UTF-8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="#281825"/><g stroke="#160b18" stroke-width="3" fill="' +
+        colors[item.rarity] +
+        '">' +
+        shapes[item.slot] +
+        '</g></svg>',
+    )
+  return (
+    <img
+      loading="lazy"
+      className="item-icon"
+      src={asset(path + '.png')}
+      alt={items[id]}
+      onError={(e) => {
+        if (!e.currentTarget.src.startsWith('data:')) e.currentTarget.src = fallback
+      }}
+    />
+  )
 }
 
 // Hide the printed item name and rarity when reusing the central drawing on a skill card.

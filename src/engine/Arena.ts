@@ -268,7 +268,7 @@ export class Arena {
     room: Encounter,
     p: Point,
     rapid: boolean,
-    hurt: () => void,
+    hurt: (kind: Danger) => void,
     friendly: (a: Hazard) => void,
   ) {
     let pace = 1
@@ -338,7 +338,7 @@ export class Arena {
         p.y += Math.sin(a.angle) * 240 * dt
       }
       if (k === 'hands' || k === 'bricks' || k === 'spores') pace = 0.53
-      hurt()
+      hurt(k)
     }
     return pace
   }

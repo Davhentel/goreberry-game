@@ -31,6 +31,7 @@ function projectile() {
     phase: 1,
     damage: 0,
     crit: false,
+    setBomb: false,
     kind: 'normal' as Shot,
     visited: new Set<number>(),
     pierce: 0,
@@ -77,7 +78,7 @@ export function createPools() {
     })),
     Particles: new ObjectPool(1500, () => ({ ...body(), color: '', size: 0 })),
     FloatingTexts: new ObjectPool(200, () => ({ ...body(), text: '', color: '' })),
-    Pickups: new ObjectPool(300, () => ({ ...body(), amount: 0 })),
+    Pickups: new ObjectPool(300, () => ({ ...body(), amount: 0, sausage: false })),
     Satellites: new ObjectPool(96, () => ({
       ...body(),
       anim: new AnimationSystem(),

@@ -432,3 +432,16 @@
     animation: none;
   }
 }
+
+.phase5-character-glow img {
+  filter: drop-shadow(0 0 0.55rem #ffc76f) drop-shadow(0 0 1.2rem #f05ab7);
+}
+.phase5-hero-sets {
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.9em;
+}
+.phase5-hero-sets h3,
+.phase5-hero-sets strong {
+  color: #ffce7e;
+}

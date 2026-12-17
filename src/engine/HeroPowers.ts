@@ -1,3 +1,4 @@
+import { dotState, type DamageKind } from './Phase5Combat.ts'
 import { AnimationSystem } from '../graphics/AnimationSystem.ts'
 import type { stats } from '../store/gameStore'
 import type { Flash, Pools, Projectile, Shot, Source } from './ObjectPool'
@@ -6,6 +7,7 @@ export type Point = { x: number; y: number }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export function ailments() {
   return {
+    ...dotState(),
     burn: 0,
     poison: 0,
     bleeding: 0,
@@ -37,7 +39,15 @@ type Arena = {
   player: Point
   foes: readonly Target[]
   pools: Pools
-  damage: (target: Target, amount: number, critical: boolean, source?: Source) => void
+  damage: (
+    target: Target,
+    amount: number,
+    critical: boolean,
+    source?: Source,
+    kind?: DamageKind,
+    direct?: boolean,
+  ) => void
+  extraPierce?: () => number
   announce: (title: string) => void
   wall: (p: Point) => void
 }
@@ -141,11 +151,18 @@ export class HeroPowers {
     }
     return chosen
   }
-  private strike(e: Target, multiplier: number) {
-    this.arena.damage(e, Math.max(1, Math.round(this.arena.hero.attack * multiplier)), false)
+  private strike(e: Target, multiplier: number, kind?: DamageKind) {
+    this.arena.damage(
+      e,
+      Math.max(1, Math.round(this.arena.hero.attack * multiplier)),
+      false,
+      undefined,
+      kind,
+    )
   }
-  private area(p: Point, r: number, multiplier: number) {
-    for (const e of this.arena.foes) if (e.hp > 0 && dist(e, p) <= r + e.r) this.strike(e, multiplier)
+  private area(p: Point, r: number, multiplier: number, kind?: DamageKind) {
+    for (const e of this.arena.foes)
+      if (e.hp > 0 && dist(e, p) <= r + e.r) this.strike(e, multiplier, kind)
   }
   private mark(e: Target, count = 1) {
     if (!e.stacks) e.tick = 0.5
@@ -179,6 +196,7 @@ export class HeroPowers {
     b.crit = critical
     b.kind = kind
     b.source = ''
+    b.setBomb = false
     b.walls = b.ricochets = 0
     b.owner = -1
     b.radius = 7
@@ -222,7 +240,7 @@ export class HeroPowers {
     if (b.visited.has(e.slot)) return
     b.visited.add(e.slot)
     if (b.kind === 'centipede') {
-      this.arena.damage(e, b.damage, false)
+      this.arena.damage(e, b.damage, false, undefined, 'poison')
       return
     }
     if (b.pierce > 0) b.pierce--
@@ -233,7 +251,7 @@ export class HeroPowers {
       for (const other of this.arena.foes) {
         if (other.hp <= 0 || dist(other, e) > 135 + other.r) continue
         this.mark(other)
-        this.arena.damage(other, b.damage, b.crit)
+        this.arena.damage(other, b.damage, b.crit, undefined, 'burn', true)
       }
       return
     }
@@ -255,7 +273,7 @@ export class HeroPowers {
         }
       } else this.flash('chi', e, 34, 0.2)
     }
-    if (e.hp > 0) this.arena.damage(e, b.damage, b.crit)
+    if (e.hp > 0) this.arena.damage(e, b.damage, b.crit, undefined, undefined, true)
   }
   // Called once after a lethal hit. Mark all neighbors before applying any
   // splash damage so a chain kill propagates the inherited infection.
@@ -269,7 +287,7 @@ export class HeroPowers {
         bunny.cooldown = 0.25
         this.activate('Csontváznyúl!')
       }
-      this.area(e, 128, 0.85)
+      this.area(e, 128, 0.85, 'summon')
     } else if (this.arena.hero.power === 'plague' && e.stacks) {
       this.flash('acid', e, 152, 0.6)
       this.activate()
@@ -278,7 +296,7 @@ export class HeroPowers {
       for (const other of this.arena.foes) {
         if (other.hp > 0 && dist(e, other) <= 152 + other.r) this.mark(other, e.stacks)
       }
-      this.area(e, 152, 0.65 * e.stacks)
+      this.area(e, 152, 0.65 * e.stacks, 'poison')
     }
   }
   private knock(e: Target, dt: number) {
@@ -318,7 +336,7 @@ export class HeroPowers {
       }
       if (e.tick <= epsilon) {
         e.tick += 0.5
-        this.strike(e, 0.25 * e.stacks)
+        this.strike(e, 0.25 * e.stacks, this.arena.hero.power === 'plague' ? 'poison' : undefined)
       }
     }
   }
@@ -342,7 +360,7 @@ export class HeroPowers {
         bunny.cooldown = 0.7
         bunny.anim.special()
         this.flash('bite', target, 32, 0.24)
-        this.strike(target, 0.52)
+        this.strike(target, 0.52, 'summon')
       }
       bunny.anim.travel(bunny.x - x, bunny.y - y, dt, 16)
     }

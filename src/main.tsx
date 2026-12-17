@@ -52,7 +52,11 @@ function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode)
         ))}
       </div>
       <button
-        className="hero"
+        className={
+          s.equipped.some((item) => item >= 0 && s.upgrades[item] > 10)
+            ? 'hero phase5-character-glow'
+            : 'hero'
+        }
         style={{ color: heroes[s.hero].color }}
         aria-label={'Karakter · ' + heroes[s.hero].name}
         onClick={() => open(1)}
@@ -292,7 +296,7 @@ function App() {
                         {screen === 'won' && (
                           <>
                             <Money amount={game?.isDaily ? 2 : 1} currency={1} />
-                            <Money amount={2 + s.talents[8]} currency={2} />
+                            <Money amount={game?.victoryShards ?? 0} currency={2} />
                           </>
                         )}
                       </div>

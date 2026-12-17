@@ -1,13 +1,11 @@
-import { enemyAsset, enemies, behaviors } from './data/enemies'
 import { Characters } from './Characters'
 import { useState, type ReactNode } from 'react'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
-import { asset, heroes, items, slots, slot, ranks, rarity, talents, worlds, worldIndex } from './catalog'
+import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
 import {
   addItem,
   getState,
   parseSave,
-  stats,
   update,
   useGame,
   write,
@@ -17,8 +15,22 @@ import {
 import { ItemIcon, SkillIcon } from './graphics/IconRegistry'
 import { cards, type SkillSystem } from './engine/SkillSystem'
 import { tierNames, tierColors } from './data/skills100'
+import { InventoryPanel } from './components/InventoryPanel'
+import { EnchantForge } from './components/EnchantForge'
+import { ShopPanel } from './components/ShopPanel'
+import { TalentTree } from './components/TalentTree'
+import { BestiaryPanel } from './components/BestiaryPanel'
 
-export const tabs = ['JÁTÉK', 'KARAKTER', 'TÁSKA', 'TALENT', 'KOVÁCS', 'BOLT', 'BONC-NAPLÓ', 'ADMIN']
+export const tabs = [
+  'JÁTÉK',
+  'KARAKTER',
+  'TÁSKA',
+  'TALENT',
+  'KÍNZÓ-KOVÁCS',
+  'BOLT',
+  'BONC-NAPLÓ',
+  'ADMIN',
+]
 export function Icon({ id }: { id: number }) {
   return <img alt="" className="icon" src={asset('ui/tab-' + id + '.png')} />
 }
@@ -61,199 +73,20 @@ export function Money({ currency, amount }: { currency: number; amount: number }
   )
 }
 
-function Inventory({ forge }: { forge: boolean }) {
-  const s = useGame()
-  const [filter, set] = useState(-1)
-  const h = stats(s)
-  return (
-    <>
-      <div className="row">
-        <strong>
-          {h.hp} ÉP · {h.attack} TÁM · {h.speed}% mozgás
-        </strong>
-        <select aria-label="Tárgytípus" value={filter} onChange={(e) => set(+e.target.value)}>
-          <option value="-1">Minden tárgy</option>
-          {slots.map((name, i) => (
-            <option value={i} key={i}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="grid-list">
-        {s.bag
-          .filter((id) => filter === -1 || slot(id) === filter)
-          .map((id) => {
-            const index = slot(id),
-              active = s.equipped[index] === id,
-              cost = (s.upgrades[id] + 1) * 20
-            return (
-              <article className={'card rank' + rarity(id)} key={id}>
-                <small>
-                  {ranks[rarity(id)]} · {slots[index]}
-                </small>
-                <ItemIcon id={id} />
-                <h3>
-                  {items[id]} +{s.upgrades[id]}
-                </h3>
-                {forge ? (
-                  <button
-                    className="gold"
-                    disabled={s.gold < cost || s.upgrades[id] >= 20}
-                    onClick={() =>
-                      update((g) => {
-                        g.gold -= cost
-                        g.upgrades[id]++
-                      })
-                    }
-                  >
-                    {s.upgrades[id] === 20 ? (
-                      'Maximum'
-                    ) : (
-                      <>
-                        Erősítés <Money currency={0} amount={cost} />
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    className={active ? 'selected' : ''}
-                    onClick={() => update((g) => (g.equipped[index] = active ? -1 : id))}
-                  >
-                    {active ? 'Levétel' : 'FELSZERELÉS'}
-                  </button>
-                )}
-              </article>
-            )
-          })}
-      </div>
-    </>
-  )
-}
-function Talents() {
-  const s = useGame()
-  return (
-    <div className="grid-list">
-      {talents.map(([title, text], i) => (
-        <article className="card" key={title}>
-          <h3>{title}</h3>
-          <p>{text}</p>
-          <button
-            className="gold"
-            disabled={!!s.talents[i] || s.gold < 200}
-            onClick={() =>
-              update((g) => {
-                g.gold -= 200
-                g.talents[i] = 1
-              })
-            }
-          >
-            {s.talents[i] ? (
-              'Megtanulva'
-            ) : (
-              <>
-                Tanulás <Money currency={0} amount={200} />
-              </>
-            )}
-          </button>
-        </article>
-      ))}
-    </div>
-  )
-}
-function Shop() {
-  const s = useGame()
-  const day = Math.floor(Date.now() / 86400000)
-  const offers = Array.from({ length: 6 }, (_, i) => (day * 7 + i * 37) % items.length)
-  return (
-    <>
-      <div className="row">
-        <h3>Napi ajánlatok</h3>
-        <span>A meglévő tárgyak egy szintet erősödnek.</span>
-      </div>
-      <div className="grid-list">
-        {offers.map((id) => {
-          const cost = (rarity(id) + 1) * 50
-          return (
-            <article className="card" key={id}>
-              <ItemIcon id={id} />
-              <h3>{items[id]}</h3>
-              <button
-                className="gold"
-                disabled={s.gold < cost || s.upgrades[id] >= 20}
-                onClick={() =>
-                  update((g) => {
-                    g.gold -= cost
-                    addItem(g, id)
-                  })
-                }
-              >
-                Vétel <Money currency={0} amount={cost} />
-              </button>
-            </article>
-          )
-        })}
-      </div>
-      <div className="row">
-        <button
-          disabled={s.gems < 5}
-          onClick={() =>
-            update((g) => {
-              g.gems -= 5
-              g.gold += 500
-            })
-          }
-        >
-          5 Vérgyémánt → 500 Aranyfog
-        </button>
-        <button
-          disabled={s.shards < 10}
-          onClick={() =>
-            update((g) => {
-              g.shards -= 10
-              g.gems++
-            })
-          }
-        >
-          10 Lélekszilánk → 1 Vérgyémánt
-        </button>
-      </div>
-    </>
-  )
-}
-function Journal() {
-  const s = useGame()
-  return (
-    <div className="grid-list">
-      {enemies.map(({ name, ai, rank }, i) => (
-        <article key={i} className="card">
-          <img
-            loading="lazy"
-            alt=""
-            className={s.journal[i] ? '' : 'unseen'}
-            src={asset(enemyAsset(i))}
-          />
-          <h3>{name}</h3>
-          <small>{rank === 'normal' ? behaviors[ai] : rank === 'mini' ? 'Miniboss' : 'Főboss'}</small>
-          <p>Legyőzve {s.journal[i]} alkalommal</p>
-        </article>
-      ))}
-    </div>
-  )
-}
 export function Section({ index }: { index: number }) {
   switch (index) {
     case 1:
       return <Characters />
     case 2:
+      return <InventoryPanel />
     case 4:
-      return <Inventory forge={index === 4} />
+      return <EnchantForge />
     case 3:
-      return <Talents />
+      return <TalentTree />
     case 5:
-      return <Shop />
+      return <ShopPanel />
     case 6:
-      return <Journal />
+      return <BestiaryPanel />
   }
 }
 
@@ -384,6 +217,14 @@ export function Admin({
   const [search, query] = useState('')
   const [message, notify] = useState('')
   const [reset, confirmReset] = useState(0)
+  const [categoryFilter, setCategoryFilter] = useState(-1)
+  const [selectedItem, setSelectedItem] = useState(-1)
+  const itemMatches = itemData.filter(
+    (i) =>
+      (categoryFilter < 0 || (categoryFilter === 0 ? i.slot === 0 : i.slot > 0)) &&
+      i.name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu')),
+  )
+  const grantItem = itemMatches.find((i) => i.id === selectedItem) ?? itemMatches[0]
   const valid = Number.isInteger(+level) && +level > 0 && +level <= 500
   const names = type === 0 ? items : cards.map((c) => c.name)
   const buttons: [keyof Pick<typeof s, 'gold' | 'shards' | 'gems'>, number, number][] = [
@@ -442,12 +283,22 @@ export function Admin({
         <button
           onClick={() => {
             update((g) => {
-              for (let i = 90; i < 100; i++) addItem(g, i)
+              for (const i of itemData) if (i.slot === 0 && i.rarity === 4) addItem(g, i.id)
             })
-            notify('10 Ultimátum fegyver hozzáadva.')
+            notify('11 Ultimátum fegyver hozzáadva.')
           }}
         >
-          +10 Ultimátum fegyver
+          Mind a 11 Ultimátum Fegyver Hozzáadása
+        </button>
+        <button
+          onClick={() => {
+            update((g) => {
+              for (const i of itemData) if (i.slot > 0 && i.rarity === 4) addItem(g, i.id)
+            })
+            notify('Mind a 20 Ultimátum felszerelés hozzáadva.')
+          }}
+        >
+          Teljes Ultimátum Szett Hozzáadása
         </button>
       </div>
       <div className="row">
@@ -529,47 +380,83 @@ export function Admin({
           hatás a futam végéig tart.
         </p>
       )}
-      <div className="spawn">
-        {names.map((name, id) => {
-          if (
-            (type === 1 && id >= 100) ||
-            (type === 2 && id < 100) ||
-            !name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu'))
-          )
-            return null
-          const c = type === 0 ? undefined : cards[id]
-          const level = c ? skills.level(c.id) : 0
-          const full = c && level === c.max
-          return (
-            <button
-              key={id}
-              disabled={full}
-              onClick={() => {
-                if (!c) update((g) => addItem(g, id))
-                else if (!grant(c.id)) return
-                notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
-              }}
-            >
-              {c ? <SkillIcon id={c.icon} /> : <ItemIcon id={id} />}
-              <span>
-                {name}
-                {c && (
-                  <>
-                    <small style={{ color: tierColors[c.tier] }}>
-                      {tierNames[c.tier]} · {level}/{c.max} {full ? '· Maximum' : ''}
-                    </small>
-                    <small>{c.describe(Math.min(level + 1, c.max))}</small>
-                    {'parents' in c && (
-                      <small>{c.parents.map((n) => cards[n - 1].name).join(' + ')}</small>
-                    )}
-                  </>
-                )}
-              </span>
-              <Plus size={17} />
-            </button>
-          )
-        })}
-      </div>
+      {type === 0 ? (
+        <div className="row">
+          <select
+            aria-label="Tárgykategória"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(+e.target.value)}
+          >
+            <option value={-1}>Minden tárgy</option>
+            <option value={0}>104 fegyver</option>
+            <option value={1}>100 felszerelés</option>
+          </select>
+          <select
+            aria-label="Behívható tárgy"
+            value={grantItem?.id ?? -1}
+            onChange={(e) => setSelectedItem(+e.target.value)}
+          >
+            {!grantItem && <option value={-1}>Nincs találat</option>}
+            {itemMatches.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name} · {ranks[i.rarity]}
+              </option>
+            ))}
+          </select>
+          <button
+            disabled={!grantItem}
+            onClick={() => {
+              if (!grantItem) return
+              update((g) => addItem(g, grantItem.id))
+              notify('Hozzáadva · ' + grantItem.name)
+            }}
+          >
+            Hozzáadás a Táskához
+          </button>
+        </div>
+      ) : (
+        <div className="spawn">
+          {names.map((name, id) => {
+            if (
+              (type === 1 && id >= 100) ||
+              (type === 2 && id < 100) ||
+              !name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu'))
+            )
+              return null
+            const c = type === 0 ? undefined : cards[id]
+            const level = c ? skills.level(c.id) : 0
+            const full = c && level === c.max
+            return (
+              <button
+                key={id}
+                disabled={full}
+                onClick={() => {
+                  if (!c) update((g) => addItem(g, id))
+                  else if (!grant(c.id)) return
+                  notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
+                }}
+              >
+                {c ? <SkillIcon id={c.icon} /> : <ItemIcon id={id} />}
+                <span>
+                  {name}
+                  {c && (
+                    <>
+                      <small style={{ color: tierColors[c.tier] }}>
+                        {tierNames[c.tier]} · {level}/{c.max} {full ? '· Maximum' : ''}
+                      </small>
+                      <small>{c.describe(Math.min(level + 1, c.max))}</small>
+                      {'parents' in c && (
+                        <small>{c.parents.map((n) => cards[n - 1].name).join(' + ')}</small>
+                      )}
+                    </>
+                  )}
+                </span>
+                <Plus size={17} />
+              </button>
+            )
+          })}
+        </div>
+      )}
       <p role="status">{message}</p>
       <button className="danger" onClick={() => confirmReset(1)}>
         ☢️ MINDEN TÖRLÉSE (TELJES RESET)

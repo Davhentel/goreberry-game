@@ -254,7 +254,7 @@ export class SkillCombat {
     b.vx *= factor(v.range)
     b.vy *= factor(v.range)
     b.radius *= factor(v.caliber)
-    b.pierce += v.pierce
+    b.pierce += v.pierce + (this.arena.extraPierce?.() ?? 0)
     b.walls = v.pinball ? Infinity : v.wall
     b.ricochets = v.pinball ? Infinity : v.bounce
     if (forward && v.sniper) b.pierce = Infinity

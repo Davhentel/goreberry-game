@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { heroes, unlockPrice, views, viewLabels } from './data/characters'
 import { asset, heroImage } from './catalog'
+import { sets6 } from './data/sets6'
 import { chooseHero, stats, useGame } from './store/gameStore'
 import { fallbackImage } from './graphics/SpriteRenderer'
 
@@ -59,7 +60,9 @@ export function Characters() {
   const h = heroes[id],
     owned = s.characters.includes(id),
     equipped = s.hero === id
-  const values = boosted ? stats(s, id) : h
+  const equippedStats = stats(s, id)
+  const values = boosted ? equippedStats : h
+  const glows = s.equipped.some((item) => item >= 0 && s.upgrades[item] > 10)
   const Passive = symbols[h.power]
   const lines = [
     [Heart, 'ÉP', values.hp, '#ff7789'],
@@ -68,9 +71,24 @@ export function Characters() {
     [Zap, 'Kritikus sebzés', values.critDamage + '%', '#e9a1f2'],
     [Wind, 'Támadási sebesség', values.rate.toLocaleString('hu-HU') + '×', '#8cdeff'],
     [Footprints, 'Mozgási sebesség', values.speed + '%', '#8de7cd'],
-    [Shield, 'Páncél', values.armor + '%', '#b5bbff'],
-    [ShieldHalf, 'Kitérés', values.evasion + '%', '#ade687'],
-    [Droplet, 'Életelszívás', values.leech + '%', '#ff818e'],
+    [
+      Shield,
+      'Páncél',
+      values.armor.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      '#b5bbff',
+    ],
+    [
+      ShieldHalf,
+      'Kitérés',
+      values.evasion.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      '#ade687',
+    ],
+    [
+      Droplet,
+      'Életelszívás',
+      values.leech.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      '#ff818e',
+    ],
   ] as const
   return (
     <div className="roster" style={theme(id)}>
@@ -106,7 +124,7 @@ export function Characters() {
           <h3>{h.name}</h3>
           <span>{h.role}</span>
         </div>
-        <div className="carousel">
+        <div className={glows ? 'carousel phase5-character-glow' : 'carousel'}>
           <i aria-hidden />
           <button aria-label="Balra forgatás" onClick={() => turn((view + 3) % 4)}>
             <ChevronLeft />
@@ -189,6 +207,28 @@ export function Characters() {
             </div>
           ))}
         </dl>
+        <section className="phase5-hero-sets" aria-label="Felszerelés-szettbónuszok">
+          <h3>Szettbónuszok</h3>
+          {equippedStats.gear.sets.every((count) => count === 0) && <p>Nincs viselt szettdarab.</p>}
+          {sets6.map((set, i) => {
+            const count = equippedStats.gear.sets[i]
+            return (
+              count > 0 && (
+                <div key={set.name}>
+                  <strong>
+                    {set.name} · {count}/4
+                  </strong>
+                  <p>
+                    {count >= 2 ? 'Aktív' : 'Inaktív'} · 2/4: {set.two}
+                  </p>
+                  <p>
+                    {count === 4 ? 'Aktív' : 'Inaktív'} · 4/4: {set.four}
+                  </p>
+                </div>
+              )
+            )
+          })}
+        </section>
       </div>
     </div>
   )

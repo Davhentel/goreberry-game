@@ -8,7 +8,7 @@ import {
 import { paintDefeat, detonationTimes } from '../graphics/Defeat'
 import { halo, drawFragments } from '../graphics/ActorEffects'
 import { enemies } from '../data/enemies'
-import { asset, items } from '../catalog'
+import { asset, items, rarity } from '../catalog'
 import { addItem, getState, stats, update, type Cheats } from '../store/gameStore'
 import { picture, paintHero, loadHero, foeImage } from '../graphics/SpriteRenderer'
 import {
@@ -20,15 +20,16 @@ import {
   shadow,
 } from '../graphics/ArenaRenderer'
 import { encounter, waveIds, type RunMode, type Encounter, daily } from '../data/biomes20'
-import { Arena, type Prop, type Hazard } from './Arena'
+import { Arena, type Prop, type Hazard, type Danger } from './Arena'
 import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
 import { RunStats } from './RunStats'
 import { TouchControls } from './TouchControls'
-import { createPools } from './ObjectPool'
+import { createPools, ObjectPool, type Projectile } from './ObjectPool'
 import { DecalCanvas } from './DecalCanvas'
 import { GameLoop } from './GameLoop'
 import { SkillSystem, cards } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
+import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
 import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
 import { tone } from './Audio'
 
@@ -56,6 +57,9 @@ export type Hud = {
 export type Screen = 'fight' | 'pause' | 'draft' | 'won' | 'lost'
 const bound = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 const tau = Math.PI * 2
+const lootPools = Array.from({ length: 5 }, (_, tier) =>
+  items.map((_, id) => id).filter((id) => rarity(id) === tier),
+)
 export class Room {
   private ctx: CanvasRenderingContext2D
   private controls: TouchControls
@@ -79,6 +83,7 @@ export class Room {
   offer?: ReturnType<SkillSystem['offer']>
   traded = ''
   drops: string[] = []
+  victoryShards = 0
   get endless() {
     return this.run.mode === 'endless'
   }
@@ -116,7 +121,9 @@ export class Room {
     player: this.player,
     foes: this.foes,
     pools: this.pools,
-    damage: (enemy, amount, crit, source) => this.hit(enemy, amount, crit, source || undefined),
+    damage: (enemy, amount, crit, source, kind, direct) =>
+      this.hit(enemy, amount, crit, source || undefined, kind, direct),
+    extraPierce: () => this.gear.penetration(),
     announce: (title) => {
       this.motion.special()
       this.text(this.player, title, this.hero.color)
@@ -131,6 +138,12 @@ export class Room {
   })
   readonly skills: SkillSystem
   private combat: SkillCombat
+  private gear: Phase5Combat
+  private lifeFraction = 0
+  private shardFraction = 0
+  private barrels = new ObjectPool(24, () => ({ x: 0, y: 0, wait: 0 }))
+  private teddy = { x: 0, y: 0, duration: 0 }
+  private plushSprite = picture(asset('enemies/5.png'))
   private revived = false
   private note = 0
   private mode: Screen = 'fight'
@@ -157,7 +170,7 @@ export class Room {
     private onScreen: (s: Screen) => void,
     skills: SkillSystem,
     readonly run: Run,
-    carry?: { hp: number; revived: boolean; stats: RunStats },
+    carry?: { hp: number; revived: boolean; stats: RunStats; shardFraction?: number },
   ) {
     this.level = run.level
     this.room = encounter(this.level, run.mode)
@@ -167,9 +180,42 @@ export class Room {
     if (this.room.boss) this.hud.banner = 1.2
     this.skills = skills
     this.combat = new SkillCombat(skills, this.powers, this.hud)
+    this.gear = new Phase5Combat(this.hero.gear, {
+      foes: this.foes,
+      player: this.player,
+      attack: () => this.hero.attack,
+      damage: (e, amount, crit, source, kind) => this.hit(e, amount, crit, source, kind),
+      heal: (amount) => this.healFromDamage(amount),
+      drawEffect: (p, label, color) => {
+        this.text(p, label, color)
+        this.burst(p, color, 16)
+        if (label === 'Démoni Plüssmaci') {
+          this.teddy.x = p.x
+          this.teddy.y = p.y
+          this.teddy.duration = 0.6
+        }
+      },
+      sausage: (p) => this.sausage(p),
+      bomb: (angle) => {
+        const b = this.powers.launch(this.player, angle, 'normal', true)
+        if (!b) return
+        b.setBomb = true
+        b.radius = 13
+        b.ttl = 0.5
+      },
+      barrel: (p) => {
+        const b = this.barrels.take()
+        if (!b) return
+        b.x = p.x
+        b.y = p.y
+        b.wait = 0.32
+        this.text(b, 'Robbanó hordó', '#ffd07d')
+      },
+    })
     if (carry) {
       this.hud.hp = Math.min(this.hud.max, carry.hp)
       this.revived = carry.revived
+      this.shardFraction = carry.shardFraction ?? 0
     }
     this.canvas.inert = false
     this.ctx = canvas.getContext('2d')!
@@ -262,11 +308,15 @@ export class Room {
     tone(340)
   }
   get carry() {
-    return { hp: this.hud.hp, revived: this.revived, stats: this.stats }
+    return {
+      hp: this.hud.hp,
+      revived: this.revived,
+      stats: this.stats,
+      shardFraction: this.shardFraction,
+    }
   }
   private draft() {
-    if (this.skills.begin(!!this.state.talents[8], this.miniReward ? 1 : 0, this.room.nightmare))
-      this.screen('draft')
+    if (this.skills.begin(false, this.miniReward ? 1 : 0, this.room.nightmare)) this.screen('draft')
     else if (this.miniReward) this.finish(true)
     else if (!this.foes.length) this.spawn()
   }
@@ -349,10 +399,46 @@ export class Room {
     q.y = p.y - 22
     q.vy = -65
   }
-  private hit(e: Target, damage: number, crit: boolean, source?: string) {
+  private healFromDamage(amount: number) {
+    if (this.hud.hp <= 0) return
+    this.lifeFraction += amount
+    const whole = Math.floor(this.lifeFraction)
+    this.lifeFraction -= whole
+    this.hud.hp = Math.min(this.hud.max, this.hud.hp + whole)
+  }
+  private sausage(p: Point) {
+    const q = this.pools.Pickups.take()
+    if (!q) return false
+    q.x = p.x
+    q.y = p.y
+    q.ttl = 0.2
+    q.amount = Math.max(1, Math.ceil(this.hud.max * 0.08))
+    q.sausage = true
+    return true
+  }
+  private areaDamage(p: Point, radius: number, damage: number, source: string, crit = false) {
+    this.burst(p, crit ? '#ff92ee' : '#ffae4c', 32)
+    for (const e of this.foes)
+      if (e.hp > 0 && dist(p, e) <= radius + e.r) this.hit(e, damage, crit, source, 'blast')
+  }
+  private explodeBomb(b: Projectile) {
+    b.ttl = 0
+    b.setBomb = false
+    this.areaDamage(b, 82, b.damage, 'Kritikus lufi-bomba', true)
+  }
+  private hit(
+    e: Target,
+    damage: number,
+    crit: boolean,
+    source?: string,
+    kind?: DamageKind,
+    direct = false,
+  ) {
     if (e.hp <= 0) return
     const gore = getState().settings.gore
     const foe = e as Foe
+    const rank = enemies[e.id].rank
+    if (source !== 'Önrobbanás') damage *= this.gear.multiplier(e, rank !== 'normal', source, kind)
     damage = this.combat.amplify(e, foe.acid > 0 ? damage * 1.5 : damage)
     if (foe.shield > 0 && !this.cheats().kill) {
       const blocked = Math.min(foe.shield, damage)
@@ -369,7 +455,7 @@ export class Room {
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
     this.combat.drain(dealt, crit)
-    this.hud.hp = Math.min(this.hud.max, this.hud.hp + Math.floor((dealt * this.hero.leech) / 100))
+    this.healFromDamage((dealt * this.hero.leech) / 100)
     foe.anim.hit(Math.atan2(e.y - this.player.y, e.x - this.player.x))
     this.text(e, crit ? dealt + '!' : String(dealt), crit ? '#ffdc37' : 'white')
     this.burst(e, gore ? '#cf1639' : '#ffaeed', 6 + gore * 5)
@@ -377,8 +463,11 @@ export class Room {
       this.shake = 0.08
       if (this.cheats().speed === 1) this.loop.hitStop()
     }
-    if (e.hp > 0) return
-    const large = enemies[e.id].rank !== 'normal'
+    if (e.hp > 0) {
+      this.gear.onHit(e, dealt, crit, direct)
+      return
+    }
+    const large = rank !== 'normal'
     foe.anim.die(large ? 1.06 : 0.45)
     foe.z = Math.max(0, foe.z)
     this.fading.push(foe)
@@ -387,14 +476,15 @@ export class Room {
     this.hud.kills++
     this.stats.kill()
     if (foe.affix === 0) this.arena.add('explosion', e, 96, 0.86, 0.27)
-    this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.state.talents[6] * 2)
     update((s) => {
       s.journal[e.id]++
-      if (Math.random() < this.room.ultimate) {
-        const id = 90 + Math.floor(Math.random() * 10)
+      const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
+      const candidates = lootPools[tier]
+      if (candidates?.length) {
+        const id = candidates[Math.floor(Math.random() * candidates.length)]
         addItem(s, id)
         this.drops.push(items[id])
-        this.text(e, 'Ultimátum!', '#ffd776')
+        if (tier === 4) this.text(e, 'Ultimátum!', '#ffd776')
       }
     })
     const coin = this.pools.Pickups.take()
@@ -402,25 +492,36 @@ export class Room {
       coin.x = e.x
       coin.y = e.y
       coin.ttl = dist(this.player, e) <= this.combat.v.magnet ? 0 : 0.35
+      coin.sausage = false
       coin.amount = Math.round(
-        (10 + this.state.talents[7]) * this.combat.lootMultiplier * this.stats.gold,
+        10 * (1 + this.state.talents[7] * 0.1) * this.combat.lootMultiplier * this.stats.gold,
       )
     }
+    this.gear.onHit(e, dealt, crit, direct)
+    this.gear.onKill(e)
     this.powers.death(e)
     this.combat.death(e)
   }
   private hurt(attacker?: Target) {
     if (this.dying || this.cheats().god) return
+    const evadeAngle = attacker
+      ? Math.atan2(attacker.y - this.player.y, attacker.x - this.player.x)
+      : this.angle
     if (this.dashTime > 0) {
       this.powers.dodge(true)
+      this.gear.dodge(evadeAngle)
       return
     }
     if (this.invulnerable > 0) return
-    if (this.powers.dodge(false)) {
+    if (
+      this.powers.dodge(false) ||
+      (this.hero.power !== 'dodge' && this.hero.evasion > 0 && Math.random() * 100 < this.hero.evasion)
+    ) {
+      this.gear.dodge(evadeAngle)
       this.invulnerable = 0.6
       return
     }
-    if (this.combat.block()) {
+    if (this.combat.block() || this.gear.guard()) {
       this.invulnerable = 0.35
       return
     }
@@ -447,6 +548,8 @@ export class Room {
       if (!this.revived && this.state.talents[11]) {
         this.revived = true
         this.hud.hp = Math.ceil(this.hud.max * 0.3)
+        this.invulnerable = 2
+        this.text(this.player, 'Második Esély', '#ffd776')
       } else {
         this.motion.die(defeatDuration)
         this.dying = 0.001
@@ -477,6 +580,7 @@ export class Room {
     })
   }
   private finish(won: boolean) {
+    if (won) this.healRoom()
     if (won && this.hud.max > 1) {
       if (this.room.elite) this.offer = this.skills.offer(2, 3)
       else if (this.unhurt && (this.room.boss || this.room.mini)) this.offer = this.skills.offer(3, 4)
@@ -486,12 +590,19 @@ export class Room {
     update((s) => {
       s.gold += this.hud.gold
       if (won) {
-        s.shards += 2 + s.talents[8]
+        this.shardFraction += 2 * this.gear.shardMultiplier
+        const shards = Math.floor(this.shardFraction + 1e-8)
+        this.shardFraction -= shards
+        this.victoryShards = shards
+        s.shards += shards
         s.gems += this.isDaily ? 2 : 1
         if (!this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
       }
     })
     this.screen(won ? 'won' : 'lost')
+  }
+  private healRoom() {
+    this.healFromDamage(this.state.talents[6] * 2)
   }
   private advanceWave() {
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.combat.v.firstAid)
@@ -507,6 +618,8 @@ export class Room {
     }
     if (this.endless) {
       this.record(this.hud.wave)
+      this.healRoom()
+      this.gear.newRoom()
       this.room = encounter(++this.level, 'endless')
       if (this.room.world !== this.hud.world) {
         this.hud.world = this.room.world
@@ -527,7 +640,7 @@ export class Room {
     for (const e of this.foes)
       if (dist(p, e) <= 139 + e.r) {
         e.stun = 1.5
-        this.hit(e, Math.round(this.hero.attack * 3.5), false, 'Dinamit-Vérhordó')
+        this.hit(e, Math.round(this.hero.attack * 3.5), false, 'Dinamit-Vérhordó', 'blast')
       }
   }
   private hazardHit = (a: Hazard) => {
@@ -539,10 +652,14 @@ export class Room {
           this.hero.attack * (a.kind === 'puddle' ? 0.3 : 2),
           false,
           a.kind === 'puddle' ? 'Savtartály' : 'Húsdaráló Kapcsoló',
+          'hazard',
         )
       }
   }
   private contact = (e?: Foe) => this.hurt(e)
+  private trapContact = (kind: Danger) => {
+    if (!this.gear.fireproof(kind)) this.hurt()
+  }
   private detonate = (e: Foe) => this.hit(e, e.hp + e.shield, false, 'Önrobbanás')
   private crumble(e: Foe, large: boolean, gore: number) {
     const pool = this.pools.Fragments
@@ -646,11 +763,19 @@ export class Room {
     this.cooldown -= dt
     this.motion.advance(dt)
     this.powers.advance(dt, this.hud.hp, this.hud.max)
+    this.gear.tick(dt)
+    this.teddy.duration -= dt
+    for (let i = this.barrels.count - 1; i >= 0; i--) {
+      const barrel = this.barrels.entries[i]
+      if ((barrel.wait -= dt) > 0) continue
+      this.areaDamage(barrel, 122, this.hero.attack * 2.3, 'Krematórium Szett')
+      this.barrels.release(i)
+    }
     for (const e of this.foes) e.anim.held = this.combat.freeze > 0 || e.stun > 0
     const cleared = (this.room.boss || this.room.mini) && this.foes.length === 0
     let pace = cleared
       ? 1
-      : this.arena.advance(dt, this.room, p, this.trial === 1, this.contact, this.hazardHit)
+      : this.arena.advance(dt, this.room, p, this.trial === 1, this.trapContact, this.hazardHit)
     if (this.dying) return
     if (this.foes.some((e) => e.affix === 1 && dist(e, p) < 119)) pace *= 0.55
     const movement = Math.hypot(input.x, input.y)
@@ -662,7 +787,7 @@ export class Room {
       dt *
       (this.dashTime > 0
         ? 820
-        : Math.min(1, movement) * this.hero.speed * 2.35 * this.powers.pace * pace)
+        : Math.min(1, movement) * this.hero.speed * 2.35 * this.powers.pace * pace * this.gear.movement)
     const oldX = p.x,
       oldY = p.y
     p.x = bound(p.x + travel * this.dx, 27, this.w - 27)
@@ -680,6 +805,8 @@ export class Room {
     let distance = Infinity
     const { EnemyProjectiles: bad, PlayerProjectiles: good, Pickups: coins } = this.pools
     for (const e of this.foes) {
+      if (e.hp <= 0) continue
+      this.gear.tickEnemy(e, dt)
       if (e.hp <= 0) continue
       const previousPhase = e.phase
       e.acid -= dt
@@ -720,7 +847,7 @@ export class Room {
     else if (nearest) this.angle = Math.atan2(nearest.y - p.y, nearest.x - p.x)
     const motion = this.motion
     if (nearest && nearest.hp > 0 && firing) {
-      const cycle = this.combat.cooldown / this.stats.haste
+      const cycle = this.combat.cooldown / (this.stats.haste * this.gear.fireRate)
       const prep = Math.min(0.115, cycle * 0.31)
       if (!motion.preparing && this.cooldown <= prep && !motion.released) {
         motion.begin('shoot', prep, Math.min(0.24, cycle - prep), this.angle)
@@ -731,6 +858,7 @@ export class Room {
       }
       if (motion.released) {
         this.combat.fire(this.angle, nearest)
+        this.gear.fire(nearest)
         this.cooldown = cycle
         tone(580)
       }
@@ -754,6 +882,10 @@ export class Room {
           if (this.combat.intercept(b)) b.ttl = 0
           else if (delta > 0 && dist(b, p) < 21 * this.combat.size) {
             b.ttl = 0
+            if (this.gear.block(b)) {
+              pool.release(i)
+              continue
+            }
             this.hurt(this.foes.find((e) => e.slot === b.owner))
             if (this.dying) return
           }
@@ -767,10 +899,13 @@ export class Room {
               Math.abs(e.z + 18 - b.z) < e.r + 16 &&
               dist(e, b) < e.r + b.radius
             )
-              this.combat.impact(b, e)
+              b.setBomb ? this.explodeBomb(b) : this.combat.impact(b, e)
           }
         }
-        if (b.ttl <= 0 || b.x < 0 || b.x > this.w || b.y < 0 || b.y > this.h) pool.release(i)
+        if (b.ttl <= 0 || b.x < 0 || b.x > this.w || b.y < 0 || b.y > this.h) {
+          if (pool === good && b.setBomb) this.explodeBomb(b)
+          pool.release(i)
+        }
       }
     }
     for (let i = this.foes.length - 1; i >= 0; i--) if (this.foes[i].hp <= 0) this.foes.splice(i, 1)
@@ -782,13 +917,15 @@ export class Room {
         q.x += (p.x - q.x) * k
         q.y += (p.y - q.y) * k
         if (dist(q, p) < 20 || q.ttl < -1) {
-          this.hud.gold += q.amount
+          if (q.sausage) this.gear.collectSausage(q.amount)
+          else this.hud.gold += q.amount
           coins.release(i)
         }
       }
     }
     this.tickParticles(dt)
-    if (!this.foes.length && !coins.count && !this.fading.length) this.advanceWave()
+    if (!this.foes.length && !coins.count && !this.fading.length && !this.barrels.count)
+      this.advanceWave()
   }
   private tickParticles(dt: number) {
     advanceFragments(this.pools.Fragments, dt, getState().settings.gore, this.decals.settle)
@@ -874,13 +1011,47 @@ export class Room {
     for (let i = 0; i < pools.Pickups.count; i++) {
       const q = pools.Pickups.entries[i]
       shadow(c, q.x, q.y + 17, 10)
-      if (this.tooth.naturalWidth) c.drawImage(this.tooth, q.x - 11, q.y - 11, 22, 22)
+      if (q.sausage) {
+        c.strokeStyle = '#661b30'
+        c.lineWidth = 12
+        c.beginPath()
+        c.arc(q.x, q.y - 3, 10, 0, Math.PI)
+        c.stroke()
+        c.strokeStyle = '#ee696e'
+        c.lineWidth = 8
+        c.stroke()
+      } else if (this.tooth.naturalWidth) c.drawImage(this.tooth, q.x - 11, q.y - 11, 22, 22)
     }
     for (const pool of [pools.PlayerProjectiles, pools.EnemyProjectiles])
       for (let i = 0; i < pool.count; i++) {
         const b = pool.entries[i]
         shadow(c, b.x, b.y + 18, b.radius)
       }
+    for (let i = 0; i < this.barrels.count; i++) {
+      const b = this.barrels.entries[i]
+      c.fillStyle = '#8b2332'
+      c.fillRect(b.x - 13, b.y - 24, 26, 29)
+      c.strokeStyle = '#ffb552'
+      c.lineWidth = 3
+      c.strokeRect(b.x - 13, b.y - 20, 26, 16)
+    }
+    if (!this.dying && (this.hero.gear.glow || this.gear.shields > 0)) {
+      c.save()
+      c.strokeStyle = this.hero.gear.glow ? '#ff995d' : '#f1e5c4'
+      c.lineWidth = 2
+      c.globalAlpha = 0.5 + 0.2 * Math.sin(this.time * 6)
+      c.beginPath()
+      c.ellipse(p.x, p.y + 16, 43, 16, 0, 0, tau)
+      c.stroke()
+      for (let i = 0; i < this.gear.shields; i++) {
+        const angle = this.time * 1.8 + (i * tau) / 3
+        c.fillStyle = '#fff6db'
+        c.beginPath()
+        c.arc(p.x + Math.cos(angle) * 41, p.y + Math.sin(angle) * 16, 5, 0, tau)
+        c.fill()
+      }
+      c.restore()
+    }
     if (this.aiming) {
       c.strokeStyle = '#ffed84'
       c.lineWidth = 3
@@ -922,6 +1093,26 @@ export class Room {
       if (this.dying) paintDefeat(c, p, this.sprites[0], this.hero.power, this.dying, s.gore)
       else paintHero(c, this.sprites, this.powers, this.motion, this.dx, this.dy)
     }
+    if (this.teddy.duration > 0) {
+      const t = 1 - this.teddy.duration / 0.6
+      const lift = 65 * Math.sin(t * Math.PI)
+      const size = 66 + 25 * Math.sin(t * Math.PI)
+      const { x, y } = this.teddy
+      shadow(c, x, y + 8, 24)
+      if (this.plushSprite.naturalWidth) {
+        c.drawImage(this.plushSprite, x - size / 2, y - size - lift, size, size)
+      } else {
+        c.fillStyle = '#b76089'
+        c.strokeStyle = '#3a132a'
+        c.lineWidth = 3
+        c.beginPath()
+        c.arc(x, y - lift - 22, 21, 0, tau)
+        c.arc(x - 15, y - lift - 37, 10, 0, tau)
+        c.arc(x + 15, y - lift - 37, 10, 0, tau)
+        c.fill()
+        c.stroke()
+      }
+    }
     paintSkills(c, this.combat, this.time, this.sprites[0], s.gore)
     paintPowers(c, this.powers, this.time, s.gore)
     for (const pool of [pools.PlayerProjectiles, pools.EnemyProjectiles]) {
@@ -931,7 +1122,15 @@ export class Room {
         c.save()
         c.translate(0, 18 - b.z)
         if (friendly) {
-          if (b.source) paintSkillShot(c, b, this.time)
+          if (b.setBomb) {
+            c.fillStyle = '#ff78bc'
+            c.strokeStyle = '#421332'
+            c.lineWidth = 2.5
+            c.beginPath()
+            c.ellipse(b.x, b.y, 11, 13, 0, 0, tau)
+            c.fill()
+            c.stroke()
+          } else if (b.source) paintSkillShot(c, b, this.time)
           else paintShot(c, b, this.hero.power, this.hero.color, this.time)
           c.restore()
           continue

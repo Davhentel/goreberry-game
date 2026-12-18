@@ -100,7 +100,7 @@ test('Az 500 szint minden világa, pályája és naplóbejegyzése érvényes', 
   for (let level = 1; level <= 500; level++) {
     const room = encounter(level)
     worldCounts.set(room.world, (worldCounts.get(room.world) ?? 0) + 1)
-    assert.equal(room.world, Math.floor((level - 1) / 10) % 20)
+    assert.equal(room.world, level === 500 ? 19 : Math.floor((level - 1) / 10) % 20)
     assert.equal(room.biome, biomes[room.world])
     assert.ok(Number.isInteger(room.layout) && room.layout >= 0 && room.layout < 10)
     for (let wave = 1; wave <= room.waves; wave++) {

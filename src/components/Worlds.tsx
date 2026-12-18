@@ -11,7 +11,8 @@ import {
 import { useState } from 'react'
 import { asset, ranks } from '../catalog'
 import { daily, biomes, trials, difficulty, encounter, type RunMode } from '../data/biomes20'
-import { useGame } from '../store/gameStore'
+import { stats, useGame } from '../store/gameStore'
+import { roomVictoryReward } from '../engine/VictoryReward'
 import type { Room, Hud } from '../engine/Room'
 
 export function Modes({ start }: { start: (mode: RunMode) => void }) {
@@ -48,6 +49,8 @@ export function Levels({ play }: { play: (level: number) => void }) {
   const id = chapter % 20,
     area = biomes[id],
     base = chapter * 10,
+    lastRoom = encounter(base + 10),
+    reward = roomVictoryReward('campaign', stats(s).gear.sets[5]),
     first = chapter < 20 ? 0 : chapter < 35 ? 20 : 35
   return (
     <div className="stack worlds">
@@ -63,10 +66,11 @@ export function Levels({ play }: { play: (level: number) => void }) {
           </p>
           <p>5. {area.mini} · 9. Vér-Oltár</p>
           <strong>
-            10. {area.boss} • {encounter(base + 10).phases} fázis
+            10. {lastRoom.title} • {lastRoom.phases} fázis
           </strong>
+          {lastRoom.world !== id && <p>Finálé helyszíne: {lastRoom.biome.name}</p>}
         </div>
-        <img src={asset('bosses/' + (id + 1) + '.png')} alt={area.boss} />
+        <img src={asset('bosses/' + (lastRoom.world + 1) + '.png')} alt={lastRoom.title} />
       </div>
       <div className="chapter">
         <button aria-label="Előző fejezet" disabled={!chapter} onClick={() => set(chapter - 1)}>
@@ -122,8 +126,8 @@ export function Levels({ play }: { play: (level: number) => void }) {
         })}
       </div>
       <p>
-        Győzelemért 1 Vérgyémánt és {2 + s.talents[8]} Lélekszilánk. A kisfőellenfél után +35% ÉP és legalább
-        Ritka képesség jár.
+        Az új futam első győzelméért {reward.gems} Vérgyémánt és {reward.shards} Lélekszilánk. A
+        kisfőellenfél után +35% ÉP és legalább Ritka képesség jár.
       </p>
       <div className="atlas">
         {Array.from({ length: first === 0 ? 20 : 15 }, (_, index) => {
@@ -193,7 +197,7 @@ export function BattleInfo({ game, hud }: { game: Room; hud: Hud }) {
   )
 }
 export function RoomInfo({ game }: { game: Room }) {
-  const { room, isDaily, endless, run, level } = game
+  const { room, isDaily, endless, run, level, expectedVictoryReward: reward } = game
   return (
     <>
       <p>
@@ -208,6 +212,11 @@ export function RoomInfo({ game }: { game: Room }) {
         {room.title} • {room.biome.trap}
       </p>
       {isDaily && <p>{trials[run.trial.mutator]} • Dupla Vérgyémánt</p>}
+      {!endless && (
+        <p>
+          Győzelemért {reward.gems} Vérgyémánt és {reward.shards} Lélekszilánk.
+        </p>
+      )}
     </>
   )
 }

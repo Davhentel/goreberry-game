@@ -1,3 +1,4 @@
+import { shardMultiplier } from './VictoryReward.ts'
 import { dist, type Point, type Target } from './HeroPowers.ts'
 import type { Danger } from './Arena.ts'
 
@@ -192,7 +193,7 @@ export class Phase5Combat {
     return 1 + this.gear('rapid') / 100
   }
   get shardMultiplier() {
-    return this.pieces(5, 2) ? 1.2 : 1
+    return shardMultiplier(this.loadout.sets[5])
   }
   fire(target: Point) {
     if (this.pieces(3, 4) && ++this.shotCount % 8 === 0) this.host.barrel(target)

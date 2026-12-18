@@ -35,7 +35,7 @@ export function ActiveSkills({ skills }: { skills: SkillSystem }) {
 export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
   const { gold } = useGame()
   const skills = room.skills
-  const cost = goldPrice(room.level)
+  const cost = goldPrice(room.draftRoom)
   const blood = bloodPrice(hp)
   return (
     <div className="dialog draft" role="dialog" aria-label="Képességválasztás">

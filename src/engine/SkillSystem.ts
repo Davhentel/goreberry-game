@@ -4,9 +4,21 @@ import { evolutions15 } from '../data/evolutions15.ts'
 export const cards = [...skills100, ...evolutions15]
 export type Card = (typeof cards)[number]
 export type Ability = Card['key']
-export const chances = (lucky: boolean) => (lucky ? [39, 32, 17, 9, 3] : [44, 30, 16, 8, 2])
+// The first rank has the largest effect; later ranks add smaller increments.
+export function chances(lucky: number | boolean = 0, nightmare = false) {
+  const level = Math.max(0, Math.min(5, Number.isFinite(Number(lucky)) ? Math.floor(Number(lucky)) : 0))
+  const bonus = level > 0 ? 1 + (level - 1) / 4 : 0
+  const weights = [44 - 5 * bonus, 30 + 2 * bonus, 16 + bonus, 8 + bonus, 2 + bonus]
+  if (nightmare) {
+    weights[0] -= weights[4]
+    weights[4] *= 2
+  }
+  return weights
+}
 export const bloodPrice = (hp: number) => Math.ceil((hp * 15) / 100)
-export const goldPrice = (room: number) => 100 * room
+// Room supplies its encounter number, or the completed wave in the endless arena.
+export const goldPrice = (room: number) =>
+  100 * (Number.isFinite(room) ? Math.min(500, Math.max(1, Math.floor(room))) : 1)
 
 // One instance per run, including consecutive rooms. The save never owns it.
 export class SkillSystem {
@@ -70,13 +82,9 @@ export class SkillSystem {
     const available = skills100.filter((c) => c.tier >= min && c.tier <= max && !this.maxed(c.id))
     return available[Math.floor(this.random() * available.length)]
   }
-  begin(lucky: boolean, minimum = 0, nightmare = false) {
+  begin(lucky: number | boolean, minimum = 0, nightmare = false) {
     this.minimum = minimum
-    this.weights = chances(lucky)
-    if (nightmare) {
-      this.weights[0] -= this.weights[4]
-      this.weights[4] *= 2
-    }
+    this.weights = chances(lucky, nightmare)
     this.rerolled = false
     this.choices = this.draw([])
     return this.choices.length > 0

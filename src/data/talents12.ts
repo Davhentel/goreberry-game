@@ -19,7 +19,8 @@ export const talents12: { name: string; description: string; max: number; cost: 
   { name: 'Aranyásó Fogorvos', description: 'Szintenként +10% Aranyfog-zsákmány.', max: 5, cost: 300 },
   {
     name: 'Mázlista Hulla',
-    description: 'Növeli a ritka vagy jobb zsákmány esélyét.',
+    description:
+      'Jobb zsákmány. A ritka vagy jobb képességek alapesélye az első szinten +5, utána szintenként +1,25 százalékponttal nő.',
     max: 5,
     cost: 350,
   },

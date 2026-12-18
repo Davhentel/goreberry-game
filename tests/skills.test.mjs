@@ -389,3 +389,16 @@ test('Együtt működik a 115 hatás, az előre lefoglalt tárolók a határon t
   assert.equal(shot.source, '')
   assert.equal(shot.visited.size, 0)
 })
+
+test('Jóváírt önrobbanáskor a lánchatás működik, de abból közvetlenül nem gyógyul a hős', () => {
+  const { m, pools, hud, foes } = fight(22, 50, 58, 100)
+  foes[0].hp = 0
+  const previous = foes[1].hp
+  hud.hp = 30
+  m.death(foes[0], false)
+  assert.equal(hud.hp, 30)
+  assert.ok(foes[1].hp < previous)
+  assert.ok(pools.PlayerProjectiles.count > 0)
+  m.death(foes[0])
+  assert.ok(hud.hp > 30)
+})

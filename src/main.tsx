@@ -274,10 +274,10 @@ function App() {
                   <Skull size={17} />
                   {hud.kills} <Money amount={hud.gold} currency={0} />
                 </span>
-                {s.settings.fps && <small>{hud.fps} FPS</small>}
+                {s.settings.fps && <small>{hud.fps} képkocka/mp</small>}
                 <button
                   className="square"
-                  aria-label="Szünet / Admin"
+                  aria-label="Szünet / Kezelőpult"
                   onClick={() => engine.current?.pause()}
                 >
                   <Pause fill="currentColor" />
@@ -319,7 +319,7 @@ function App() {
                     <button className="gold" onClick={() => engine.current?.resume()}>
                       <Play /> Folytatás
                     </button>
-                    <button onClick={() => open(7)}>ADMIN</button>
+                    <button onClick={() => open(7)}>KEZELŐPULT</button>
                     <button onClick={() => open(8)}>Beállítások</button>
                     {game?.endless && (
                       <button onClick={() => game.endEndless()}>Mészárszék lezárása</button>
@@ -344,7 +344,6 @@ function App() {
                           ? 'Győzelem!'
                           : 'Elvéreztél!'
                     }
-                    bosses={game.stats.bosses}
                     gold={game.stats.rewardGold}
                     gems={game.stats.gems}
                     shards={game.stats.shards}

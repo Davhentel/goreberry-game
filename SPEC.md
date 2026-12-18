@@ -26,13 +26,15 @@ A főmenü (`docs/art-bible/fomenu.png` alapján) egy animált **Kínzó-Tábor*
 6. **BOLT (Shop):** Gyakori / Epikus / Ultimátum Vér-Ládák látványos nyitási animációval és Pity rendszerrel, napi 6 rotálódó tárgy, valutaváltó.
 7. **BONC-NAPLÓ (Bestiárium):** Összes ellenség, Mini-Boss és Főboss portréja, morbid leírása, ölés-mérföldkövek (10/100/500 ölés, Bossoknál 1/5/15 → Vérgyémánt + permanens +2%/+5% faj-specifikus sebzés).
 8. **BEÁLLÍTÁSOK:** Zene és SFX hangerő, **Vér-szint kapcsoló** (`Cuki` / `Brutális` / `Polgárpukkasztó Max`), Képernyőrázás BE/KI, Sebzésszámok BE/KI, Irányítás mód (`Archero Auto-Tűz` / `Twin-Stick Egércélzás`), FPS kijelző, Mentés Export/Import JSON.
-9. **ADMIN FÜL (Főmenüből és Pause menüből is elérhető):**
+9. **KEZELŐPULT (a főmenüből és a szünetmenüből is elérhető):**
    * Valuta hozzáadása: `+10k / +1M Aranyfog`, `+1k / +100k Vérgyémánt`, `+1k Lélekszilánk`.
    * **Összes karakter és összes pálya (1–500) feloldása.**
    * **Tárgy-Generátor:** Kereshető lista mind a **100 fegyverhez** és **100 felszereléshez** + „Mind a 10 Ultimátum Fegyver Hozzáadása” gyorsgomb.
    * **Pályaugró:** Ugrás bármelyik szintre (1–500) vagy azonnali Boss-szobába.
    * **Harc-Cheatek:** Halhatatlanság (God Mode), Együtéses Ölés (One-Hit Kill), 10x Sebesség, kereshető **Skill & Evolúció Spawner** (mind a 100 skill + 15 evolúció).
-   * **NAGY PIROS TELJES RESET GOMB:** Pulzáló, veszélycsíkos piros gomb a panel alján: `☢️ MINDEN TÖRLÉSE (FULL RESET)`. Dupla megerősítés után teljes `localStorage` törlés és tiszta újraindítás.
+   * **NAGY PIROS TÖRLŐGOMB:** Pulzáló, veszélycsíkos piros gomb a panel alján: `☢️ MINDEN TÖRLÉSE`. Dupla megerősítés után kizárólag a játék saját `verbogyo` mentési kulcsát törli, majd tisztán újraindul; az eredettár többi adata változatlan.
+
+**Boncolási jelentés:** külön számláló a legyőzött kisfőellenfeleknek és a főellenfeleknek. A vérliter-becslés minden eseménynél az aktuális Brutalitással számol (Cuki: 0,25×, Brutális: 1×, Polgárpukkasztó Max: 2,2×).
 
 ---
 
@@ -83,7 +85,7 @@ Referencia lapok: `docs/art-bible/fegyverek_1.png` … `fegyverek_7.png`.
 * **Gyakori (1–20):** 1. Rozsdás Hentesbárd, 2. Szöges Baseballütő, 3. Fog-Csúzli, 4. Gyufa-Pálca, 5. Törött Sörösüveg, 6. Csorba Kenyérkés, 7. Óvodás Olló, 8. Bádog Lapát, 9. Kerti Gereblye, 10. Fakéreg Íj, 11. Vízágyú (Hígítóval), 12. Repedt Sodrófa, 13. Horgászbot Horoggal, 14. Élezett Vonalzó, 15. Krumplinyomó Pöröly, 16. Drótkefe-Buzogány, 17. Gumilabda-Vető, 18. Csont-Fúvócső, 19. Füstölgő Vasaló, 20. Rozsdás Csavarhúzó.
 * **Ritka (21–45):** 21. Cukorka-Csíkos Tőr, 22. Véres Serpenyő, 23. Plüss-Bélésű Sörétes, 24. TNT Dinamit-Csokor, 25. Varázsceruza, 26. Vágóhídi Húskampó, 27. Jégcsap-Számszeríj, 28. Savas Habverő, 29. Sokkoló Zseblámpa, 30. Szöges Deszka, 31. Gumicsirke-Pöröly, 32. Mézeskalács Dobócsillag, 33. Lángoló Pizza-Lapát, 34. Fogorvosi Kézi Fúró, 35. Szögesdrót Korbi, 36. Patkány-Katapult, 37. Csont-Bumeráng, 38. Tűzijáték-Vető, 39. Zsugorfej-Parittya, 40. Tűznyelő Cső, 41. Üvegszilánk-Vető, 42. Mérges Gomba-Bot, 43. Bohóc Hangágyú, 44. Vérző Rózsa-Tőr, 45. Elektro Légycsapó.
 * **Epikus (46–70):** 46. Körfűrész-Pár, 47. Csont-Pöröly, 48. Bordakosár Számszeríj, 49. Koponya-Bot, 50. Szegecsbelövő Géppuska, 51. Vér-Láncos Sarló, 52. Fagyis-Ágyú, 53. Krematórium Lángszóró, 54. Defibrillátor-Kesztyű, 55. Porcelánbaba-Vető, 56. Hentes-Kaszapenge, 57. Savas Tűzoltókészülék, 58. Karmesteri Csontpálca, 59. Cukormázas Sörétes, 60. Villámhárító Lándzsa, 61. Óriás Sebészszike, 62. Lufi-Bomba Készlet, 63. Mágneses Ágyú, 64. Kaktusz-Buzogány, 65. Gőz-Kalapács, 66. Vámpír-Bumeráng, 67. Kényszerzubbony-Hálóvető, 68. Neon-Lézerpálca, 69. Kenyérpirító-Ágyú, 70. Gördeszka-Bárd.
-* **Legendás (71–90):** 71. Cukorkacsíkos Láncfűrész, 72. Óriás Kertészolló, 73. Izzó Koponya-Bárd, 74. Pestis-Fecskendő Lándzsa, 75. Cukor-Minigun, 76. Sikoltó Vudu-Bábu, 77. Télapó-Terminátor Ágyú, 78. Mecha-Tehén Tőgylézer, 79. Szent Diabétesz Lándzsája, 80. Guillotine-Körfűrész Vető, 81. Karamell-Hentes Nagyszekerce, 82. Fekete Özvegy Nyílpuska, 83. Káosz-Bohóc Ágyú, 84. Agy-Hullám Pálca, 85. Vérfarkas-Karmok, 86. Szellem-Százlábú Ostor, 87. Kripta-Rakétavető, 88. Röntgen-Mesterlövész Puska, 89. Láva-Bárány Harangja, 90. Angyali Géppisztoly.
+* **Legendás (71–90):** 71. Cukorkacsíkos Láncfűrész, 72. Óriás Kertészolló, 73. Izzó Koponya-Bárd, 74. Pestis-Fecskendő Lándzsa, 75. Cukor-Gépágyú, 76. Sikoltó Vudu-Bábu, 77. Télapó-Terminátor Ágyú, 78. Gép-Tehén Tőgylézer, 79. Szent Diabétesz Lándzsája, 80. Guillotine-Körfűrész Vető, 81. Karamell-Hentes Nagyszekerce, 82. Fekete Özvegy Nyílpuska, 83. Káosz-Bohóc Ágyú, 84. Agy-Hullám Pálca, 85. Vérfarkas-Karmok, 86. Szellem-Százlábú Ostor, 87. Kripta-Rakétavető, 88. Röntgen-Mesterlövész Puska, 89. Láva-Bárány Harangja, 90. Angyali Géppisztoly.
 * **Ultimátum (91–100):** 91. VÉR-KASZA, 92. HÚSDARÁLÓ JOGAR, 93. KÁOSZ-KATANA, 94. NAPALM-MUFFIN ÁGYÚ, 95. SZEMGOLYÓ-LÉZER PUSKA, 96. FEKETE LYUK BOT, 97. SÜTI-SÁTÁN LÁNGSZÓRÓJA, 98. IDŐ-GUILLOTINE PUSKA, 99. PLÜSS KARMESTERBOT, 100. MINDEN-DARÁLÓ Ω. *(+4 bónusz fegyver a 7. lapról: Véres Tégla, Síp-Gránát, Piranha Bot, Vérbogyó Gránátvető).*
 
 ---
@@ -124,7 +126,7 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
    5. Fogtündér Kamra → *Fogtündér Melinda*
    6. Cukormáz Temető → *Csont-Gróf Kálmán*
    7. Bohóc Cirkusz → *Kacagó Kázmér*
-   8. Húsdaráló Farm → *Mecha-Tehén 3000*
+   8. Húsdaráló Farm → *Gép-Tehén 3000*
    9. Sav-Mocsár → *Kacsa-Király Károly*
   10. Mézeskalács Falu → *Banyaszörny Berta*
   11. Baba-Klinika → *Annabella Baba*
@@ -144,23 +146,23 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
 
 * **Sorsolási esélyek:** Gyakori `44%` (Max Lv 5) | Ritka `30%` (Max Lv 5) | Epikus `16%` (Max Lv 3) | Legendás `8%` (Max Lv 3) | Ultimátum `2%` (Max Lv 2).
 * **Újrasorsolás (1x / választás):** Aranyfog (`100 × aktuális szoba`) VAGY **Vér-Újrasorsolás** (`15% aktuális ÉP feláldozása`).
-* **Gyakori (1–30):** 1. Élesebb Penge, 2. Gyorsabb Rángatózás, 3. Kövér Szív, 4. Koffein-Lövés, 5. Szemre Célzás, 6. Brutális Krit, 7. Vastagabb Bőr, 8. Elsősegély-Nyalka, 9. Hosszabb Lövedék, 10. Szikra-Lövedék, 11. Jégkocka-Lövedék, 12. Puki-Méreg, 13. Statikus Csípés, 14. Hátralökő Fülest, 15. Vér-Mágnes, 16. Aranyfog-Éhség, 17. Gyorsabb Kitérés, 18. Nagyobb Kaliber, 19. Összetört Csontok, 20. Első Vér, 21. Tüskés Bőr, 22. Hulla-Nasi, 23. Kisebb Célpont, 24. Üres Tár Düh, 25. Futó-Adrenalin, 26. Pajzs-Törő, 27. Boss-Alázó, 28. Részecske-Fröccs, 29. Szellem-Lépés, 30. Tanulékony Mészáros.
-* **Ritka (31–55):** 31. Dupla Cső, 32. Átlós Szórás, 33. Oldalsó Lövedékek, 34. Hátbalövő, 35. Pattogó Golyók, 36. Fal-Pattogás, 37. Átszúró Nyíl, 38. Keringő Bárdok, 39. Keringő Tűzgömbök, 40. Keringő Jégcsapok, 41. Keringő Áramgömbök, 42. Rázó Lövedék, 43. Vérző Sebek, 44. Öngyilkos Plüss-Pók, 45. Kritikus Robbanás, 46. Szent Védőburok, 47. Fagyos Föld, 48. Lángoló Talpak, 49. Vámpír-Harapás, 50. Szilánk-Halál, 51. Homing-Szemgolyók, 52. Óriás-Gyilkos, 53. Fúró-Körfűrész, 54. Pestis-Tócsa, 55. Dühös Visszacsapás.
-* **Epikus (56–75):** 56. Sorozatlövés, 57. Láncvillám-Vihar, 58. Vér-Szökőkút, 59. Meteor-Muffin, 60. Fekete Lyuk Gránát, 61. Tükörkép-Klón, 62. Láncfűrész-Bumeráng, 63. Fagyasztó Széttörés, 64. Tűz-Nova Gyűrű, 65. Hentes-Kampó, 66. Savas Eső, 67. Pajzs-Pörgettyű, 68. Kivégző-Guillotine, 69. Mérgező Csapda-Vonal, 70. Berserk-Szívverés, 71. Kacagó Átok, 72. Túlterhelt Lézer, 73. Csont-Ketrec, 74. Adrenalin-Golyóidő, 75. Szárnyas Mini-Kísérő.
+* **Gyakori (1–30):** 1. Élesebb Penge, 2. Gyorsabb Rángatózás, 3. Kövér Szív, 4. Koffein-Lövés, 5. Szemre Célzás, 6. Brutális Krit, 7. Vastagabb Bőr, 8. Elsősegély-Nyalka, 9. Hosszabb Lövedék, 10. Szikra-Lövedék, 11. Jégkocka-Lövedék, 12. Puki-Méreg, 13. Statikus Csípés, 14. Hátralökő Fülest, 15. Vér-Mágnes, 16. Aranyfog-Éhség, 17. Gyorsabb Kitérés, 18. Nagyobb Kaliber, 19. Összetört Csontok, 20. Első Vér, 21. Tüskés Bőr, 22. Hulla-Nasi, 23. Kisebb Célpont, 24. Üres Tár Düh, 25. Futó-Adrenalin, 26. Pajzs-Törő, 27. Főellenfél-Alázó, 28. Részecske-Fröccs, 29. Szellem-Lépés, 30. Tanulékony Mészáros.
+* **Ritka (31–55):** 31. Dupla Cső, 32. Átlós Szórás, 33. Oldalsó Lövedékek, 34. Hátbalövő, 35. Pattogó Golyók, 36. Fal-Pattogás, 37. Átszúró Nyíl, 38. Keringő Bárdok, 39. Keringő Tűzgömbök, 40. Keringő Jégcsapok, 41. Keringő Áramgömbök, 42. Rázó Lövedék, 43. Vérző Sebek, 44. Öngyilkos Plüss-Pók, 45. Kritikus Robbanás, 46. Szent Védőburok, 47. Fagyos Föld, 48. Lángoló Talpak, 49. Vámpír-Harapás, 50. Szilánk-Halál, 51. Célkövető Szemgolyók, 52. Óriás-Gyilkos, 53. Fúró-Körfűrész, 54. Pestis-Tócsa, 55. Dühös Visszacsapás.
+* **Epikus (56–75):** 56. Sorozatlövés, 57. Láncvillám-Vihar, 58. Vér-Szökőkút, 59. Meteor-Muffin, 60. Fekete Lyuk Gránát, 61. Tükörkép-Klón, 62. Láncfűrész-Bumeráng, 63. Fagyasztó Széttörés, 64. Tűznóva Gyűrű, 65. Hentes-Kampó, 66. Savas Eső, 67. Pajzs-Pörgettyű, 68. Kivégző-Guillotine, 69. Mérgező Csapda-Vonal, 70. Őrjöngő Szívverés, 71. Kacagó Átok, 72. Túlterhelt Lézer, 73. Csont-Ketrec, 74. Adrenalin-Golyóidő, 75. Szárnyas Mini-Kísérő.
 * **Legendás (76–90):** 76. Golyó-Vihar, 77. Zeusz Kínzószéke, 78. Vér-Mágus Örvény, 79. Káosz-Prizma, 80. Halhatatlan Düh, 81. Krematórium-Aura, 82. Nukleáris Plüss-Bomba, 83. Idő-Fagyasztó Óra, 84. Vámpír-Nagyúr, 85. Dupla Elemi Fúzió, 86. Húsdaráló-Tornádó, 87. Mesterlövész-Átütés, 88. Nekro-Hadsereg, 89. Kísértet-Fegyvertár, 90. Mohó Ördög Alkuja.
-* **Ultimátum (91–100):** 91. APOKALIPSZIS-MINIGUN, 92. VÉRISZONY-ISTEN MÓD, 93. SZIVÁRVÁNYOS HALÁLSUGÁR, 94. A NAGY HÚSDARÁLÓ, 95. VÉGTELEN KLÓN-MÉSZÁRLÁS, 96. ISTENI GUILLOTINE-ESŐ, 97. GLITCH-VALÓSÁGTÖRÉS, 98. SÜTI-SÁTÁN ÁLDÁSA, 99. IDŐ-PARADOXON VISSZAPÖRGETŐ, 100. POLGÁRPUKKASZTÓ FINÁLÉ (GORE-NOVA).
+* **Ultimátum (91–100):** 91. APOKALIPSZIS-GÉPÁGYÚ, 92. VÉRISZONY-ISTEN MÓD, 93. SZIVÁRVÁNYOS HALÁLSUGÁR, 94. A NAGY HÚSDARÁLÓ, 95. VÉGTELEN KLÓN-MÉSZÁRLÁS, 96. ISTENI GUILLOTINE-ESŐ, 97. HIBA-VALÓSÁGTÖRÉS, 98. SÜTI-SÁTÁN ÁLDÁSA, 99. IDŐ-PARADOXON VISSZAPÖRGETŐ, 100. POLGÁRPUKKASZTÓ FINÁLÉ (VÉRNÓVA).
 
 ### A 15 Titkos Skill-Evolúció (Max Lv párok összeolvadása):
 
  1. Dupla Cső + Láncvillám-Vihar → **TESLA-GOLYÓSZÓRÓ**
  2. Keringő Bárdok + Vérző Sebek → **HÚSDARÁLÓ-KORONA**
- 3. Keringő Tűzgömbök + Tűz-Nova Gyűrű → **KREMATÓRIUM-NAPRENDSZER**
+ 3. Keringő Tűzgömbök + Tűznóva Gyűrű → **KREMATÓRIUM-NAPRENDSZER**
  4. Jégkocka-Lövedék + Fagyasztó Széttörés → **ABSZOLÚT HULLAHÁZ**
  5. Pattogó Golyók + Fal-Pattogás → **VÉGTELEN FLIPPER-MÉSZÁRLÁS**
  6. Vámpír-Harapás + Vér-Szökőkút → **DRAKULA-KÚT**
  7. Fekete Lyuk Gránát + Meteor-Muffin → **SZUPERNÓVA-CUKRÁSZDA**
  8. Puki-Méreg + Pestis-Tócsa → **CSERNOBIL-MOCSÁR**
- 9. Homing-Szemgolyók + Túlterhelt Lézer → **HALÁLCSILLAG-TEKINTET**
+ 9. Célkövető Szemgolyók + Túlterhelt Lézer → **HALÁLCSILLAG-TEKINTET**
 10. Öngyilkos Plüss-Pók + Szárnyas Mini-Kísérő → **PLÜSS-DRÓN RAJ**
 11. Kivégző-Guillotine + Mesterlövész-Átütés → **KIRÁLYI VÉRPAD**
 12. Láncfűrész-Bumeráng + Fúró-Körfűrész → **VISSZATÉRŐ DARÁLÓGÉP**

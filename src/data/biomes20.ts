@@ -123,7 +123,7 @@ export const biomes: Biome[] = [
   },
   {
     name: 'Húsdaráló Farm',
-    boss: 'Mecha-Tehén 3000',
+    boss: 'Gép-Tehén 3000',
     mini: 'Karajkapitány',
     trap: 'Kombájn-pengék',
     floor: '#c29152',

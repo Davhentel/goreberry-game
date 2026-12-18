@@ -55,7 +55,7 @@ def run(p):
     size(640, 360)
     click(".settings")
     tap("Kétkaros")
-    p.get_by_role("switch", name="Képkockaszám (FPS)").tap()
+    p.get_by_role("switch", name="Képkockaszám").tap()
     p.get_by_role("slider", name="Képernyőrázás erőssége").fill("32")
     assert state()["settings"]["shakeStrength"] == 32
     p.get_by_role("switch", name="Képernyőrázás").tap()
@@ -68,7 +68,7 @@ def run(p):
     assert p.locator("button.selected").count() >= 2
     assert p.get_by_role("slider", name="Képernyőrázás erőssége").input_value() == "32"
     with p.expect_download() as downloaded:
-        tap("JSON exportálása")
+        tap("Mentés letöltése")
     assert json.load(open(downloaded.value.path())) == state()
     tap("Önműködő lövés")
     p.on("dialog", lambda d: d.accept())
@@ -129,7 +129,7 @@ def run(p):
     click(".dash")
     p.wait_for_selector(".dash:disabled")
     click(".hud button")
-    tap("ADMIN")
+    tap("KEZELŐPULT")
     p.get_by_role("switch", name="Együtéses ölés").tap()
     tap("3×")
     p.locator("input[type=number]").fill("1")

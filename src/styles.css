@@ -211,6 +211,13 @@ nav {
 .currencies .money {
   font-size: clamp(14px, 2.48vmin, 32px);
 }
+.currencies .money,
+.hud .money {
+  /* Nunito has actual equal-width numerals; the headline font does not. */
+  font-family: Nunito, sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .currencies img {
   height: 1.4em;
   width: 1.4em;
@@ -867,13 +874,26 @@ input[type='search'] {
       0 0 0 2px var(--ink),
       0 3px 0 1px #351622;
   }
+  .profile,
   .settings,
+  .panel header .square,
+  .hud button,
+  .dash {
+    min-height: 44px;
+    min-width: 44px;
+  }
   .currencies {
-    height: 82%;
+    min-height: 50px;
+    height: auto;
+  }
+  .currencies button {
+    min-height: 44px;
+    min-width: 44px;
   }
   .logo {
-    top: 13%;
-    height: 17%;
+    --logo-top: max(13dvh, max(var(--edge), env(safe-area-inset-top)) + 53px);
+    top: var(--logo-top);
+    height: min(17dvh, 30dvh - var(--logo-top));
     width: 36%;
   }
   .hero {
@@ -898,10 +918,12 @@ input[type='search'] {
     width: min(calc(100vw - 2 * var(--inset)), 181dvh);
   }
   nav button {
+    min-width: 44px;
+    min-height: 44px;
     font-size: min(1.42vw, 2.7dvh);
   }
   .shade {
-    padding-top: 16dvh;
+    padding-top: max(16dvh, max(var(--edge), env(safe-area-inset-top)) + 53px);
     padding-bottom: calc(max(17dvh, var(--nav) + 2dvh) + env(safe-area-inset-bottom));
   }
   .in-fight {

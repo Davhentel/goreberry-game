@@ -18,7 +18,7 @@ import './runSummary.css'
 
 type RunSummaryStats = Pick<
   RunStats,
-  'seconds' | 'total' | 'sources' | 'blood' | 'best' | 'kills' | 'maxDps'
+  'seconds' | 'total' | 'sources' | 'blood' | 'best' | 'kills' | 'maxDps' | 'minis' | 'bosses'
 >
 export type SummaryCategory = 'weapon' | 'skill' | 'evolution' | 'other'
 
@@ -26,7 +26,6 @@ type RunSummaryProps = {
   stats: RunSummaryStats
   won: boolean
   title?: string
-  bosses?: number
   gold?: number
   gems?: number
   shards?: number
@@ -68,7 +67,6 @@ export function RunSummaryModal({
   stats,
   won,
   title,
-  bosses = 0,
   gold = 0,
   gems = 0,
   shards = 0,
@@ -168,8 +166,13 @@ export function RunSummaryModal({
             />
             <Metric
               icon={<Trophy />}
-              label="Legyőzött főellenfél"
-              value={huInteger.format(sane(bosses))}
+              label="Legyőzött főellenfelek"
+              value={huInteger.format(sane(stats.bosses))}
+            />
+            <Metric
+              icon={<Skull />}
+              label="Legyőzött kisfőellenfelek"
+              value={huInteger.format(sane(stats.minis))}
             />
             <Metric
               icon={<Flame />}

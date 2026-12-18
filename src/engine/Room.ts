@@ -490,7 +490,7 @@ export class Room {
         : !source || source === 'Kritikus lufi-bomba' || source === this.weapon
           ? 'weapon'
           : 'other'
-    this.stats.hit(dealt, name, 0.001, category)
+    this.stats.hit(dealt, name, gore, category)
     foe.hitByPlayer = true
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
@@ -533,7 +533,7 @@ export class Room {
   private awardKill(e: Foe) {
     const rank = enemies[e.id].rank
     this.hud.kills++
-    this.stats.kill(rank !== 'normal')
+    this.stats.kill(rank)
     update((s) => {
       s.journal[e.id]++
       const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
@@ -730,8 +730,8 @@ export class Room {
     const detonation = resolveSelfDetonation(e)
     if (!detonation) return
     // The enemy's arena hazard was armed during wind-up. This loss is not player damage.
-    this.stats.blood += detonation.lostHP * 0.001
     const gore = getState().settings.gore
+    this.stats.recordBlood(detonation.lostHP, gore)
     this.burst(e, gore ? '#cf1639' : '#ffae4c', gore === 2 ? 19 : 8)
     this.retireFoe(e, gore, true)
     if (!detonation.credited) return

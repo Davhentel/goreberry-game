@@ -5,13 +5,13 @@ import { RunStats } from '../src/engine/RunStats.ts'
 
 test('A sebzést csak valós találat adja hozzá, a jelentés megtartja a forrást és a kategóriát', () => {
   const run = new RunStats()
-  run.hit(85, 'Rozsdás Hentesbárd', 0.001, 'weapon')
-  run.hit(15, 'Kivégző-Guillotine', 0.001, 'skill')
-  run.hit(50, 'TESLA-GOLYÓSZÓRÓ', 0.001, 'evolution')
+  run.hit(85, 'Rozsdás Hentesbárd', 1, 'weapon')
+  run.hit(15, 'Kivégző-Guillotine', 1, 'skill')
+  run.hit(50, 'TESLA-GOLYÓSZÓRÓ', 1, 'evolution')
   run.hit(0, 'Nincs találat')
   run.hit(NaN, 'Nincs találat')
   run.kill()
-  run.kill(true)
+  run.kill('boss')
   run.reward(30, 2, 1)
   run.reward(15, 1, 2)
   assert.equal(run.total, 150)

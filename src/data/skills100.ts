@@ -95,7 +95,7 @@ export const skills100 = [
     'Mozgás közben és megállás után 1 másodpercig +#% sebzés.',
   ),
   skill(26, 'breaker', 'Pajzs-Törő', 60, 15, '+#% sebzés a fél életerő fölötti ellenfelek ellen.'),
-  skill(27, 'boss', 'Boss-Alázó', 79, 25, '+#% sebzés főellenfelek ellen.'),
+  skill(27, 'boss', 'Főellenfél-Alázó', 79, 25, '+#% sebzés főellenfelek ellen.'),
   skill(28, 'splash', 'Részecske-Fröccs', 41, 12, 'Lövéseid a célpont körül a TÁM #%-át sebzik.'),
   skill(
     29,
@@ -161,7 +161,7 @@ export const skills100 = [
   ),
   skill(49, 'bite', 'Vámpír-Harapás', 66, 2, 'Sebzésed #%-át visszakapod ÉP-ben.'),
   skill(50, 'shards', 'Szilánk-Halál', 38, 3, 'A halottakból # csontszilánk repül szét.'),
-  skill(51, 'eyes', 'Homing-Szemgolyók', 95, 1, 'Minden sortüzet # célkövető szemgolyó kísér.'),
+  skill(51, 'eyes', 'Célkövető Szemgolyók', 95, 1, 'Minden sortüzet # célkövető szemgolyó kísér.'),
   skill(
     52,
     'giant',
@@ -209,7 +209,7 @@ export const skills100 = [
     70,
     'Elsőre dermesztesz, lassított célponton a jég a TÁM #%-ával robban.',
   ),
-  skill(64, 'nova', 'Tűz-Nova Gyűrű', 53, 80, 'Két másodpercenként tűzgyűrűt vetsz a TÁM #%-ával.'),
+  skill(64, 'nova', 'Tűznóva Gyűrű', 53, 80, 'Két másodpercenként tűzgyűrűt vetsz a TÁM #%-ával.'),
   skill(
     65,
     'hook',
@@ -236,7 +236,7 @@ export const skills100 = [
     35,
     'Kitéréskor mérgező csapdasort húzol. Lüktetésenként a TÁM #%-át sebzi.',
   ),
-  skill(70, 'pulse', 'Berserk-Szívverés', 155, 18, 'Fél életerő alatt +#% támadási sebesség és sebzés.'),
+  skill(70, 'pulse', 'Őrjöngő Szívverés', 155, 18, 'Fél életerő alatt +#% támadási sebesség és sebzés.'),
   skill(
     71,
     'curse',
@@ -379,7 +379,7 @@ export const skills100 = [
   skill(
     91,
     'minigun',
-    'APOKALIPSZIS-MINIGUN',
+    'APOKALIPSZIS-GÉPÁGYÚ',
     75,
     3,
     'Tüzelés közben másodpercenként # gyors célzott lövedéket lősz ki.',
@@ -427,7 +427,7 @@ export const skills100 = [
   skill(
     97,
     'glitch',
-    'GLITCH-VALÓSÁGTÖRÉS',
+    'HIBA-VALÓSÁGTÖRÉS',
     93,
     1,
     'Négy másodpercenként # másodpercre visszafordítod a támadó lövedékeket és megbénítod az ellenfeleket.',
@@ -451,7 +451,7 @@ export const skills100 = [
   skill(
     100,
     'finale',
-    'POLGÁRPUKKASZTÓ FINÁLÉ (GORE-NOVA)',
+    'POLGÁRPUKKASZTÓ FINÁLÉ (VÉRNÓVA)',
     104,
     150,
     'A legyőzött ellenfelek vérrobbanása a TÁM #%-ával láncreakciót indít.',

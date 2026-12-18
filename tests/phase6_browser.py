@@ -63,7 +63,7 @@ def run(browser):
     page.locator(".modes .endless").tap()
     page.locator(".draft").wait_for()
     page.locator(".choices button").first.tap()
-    page.get_by_role("button", name="Szünet / Admin").tap()
+    page.get_by_role("button", name="Szünet / Kezelőpult").tap()
     page.get_by_role("button", name="Mészárszék lezárása").tap()
     summary.get_by_text("Mészárszék lezárva", exact=True).wait_for()
     assert summary.locator("[data-category=weapon]").count()

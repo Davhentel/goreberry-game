@@ -62,14 +62,35 @@ export function Panel({
   )
 }
 
-export function Money({ currency, amount }: { currency: number; amount: number }) {
+const compactMoney = new Intl.NumberFormat('hu-HU', { notation: 'compact', maximumFractionDigits: 1 })
+export function Money({
+  currency,
+  amount,
+  compact = false,
+}: {
+  currency: number
+  amount: number
+  compact?: boolean
+}) {
+  const name = ['Aranyfog', 'Vérgyémánt', 'Lélekszilánk'][currency]
+  const full = amount.toLocaleString('hu-HU')
+  const shorten = compact && amount >= 1_000_000
   return (
-    <span className="money">
-      <img
-        alt={['Aranyfog', 'Vérgyémánt', 'Lélekszilánk'][currency]}
-        src={asset('ui/' + ['tooth', 'gem', 'shard'][currency] + '.png')}
-      />
-      {amount.toLocaleString('hu-HU')}
+    <span className="money" title={shorten ? full + ' ' + name : undefined}>
+      <img alt={name} src={asset('ui/' + ['tooth', 'gem', 'shard'][currency] + '.png')} />
+      {shorten ? (
+        <>
+          <span className="money-balance-full" aria-hidden="true">
+            {full}
+          </span>
+          <span className="money-balance-compact" aria-hidden="true">
+            {compactMoney.format(amount)}
+          </span>
+          <span className="sr-only">{full}</span>
+        </>
+      ) : (
+        full
+      )}
     </span>
   )
 }

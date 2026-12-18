@@ -112,17 +112,21 @@
   font-size: 0.79em;
 }
 .gear-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(100%, 6.8rem);
-  min-height: 3.4rem;
+  --art-side: 6rem;
+  position: relative;
+  display: block;
+  flex: none;
+  width: min(100%, var(--art-side));
+  aspect-ratio: 1;
 }
 .gear-art img,
 .gear-art svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-height: 6rem;
+  height: 100%;
   object-fit: contain;
+  object-position: center;
 }
 .gear-art.gear-forged {
   filter: drop-shadow(0 0 0.38rem #ffb643) drop-shadow(0 0 0.15rem var(--gear-rank));
@@ -268,6 +272,9 @@
   height: 5.2rem;
   object-fit: contain;
 }
+.gear-boss-silhouette {
+  filter: drop-shadow(0 0 1px #e6bed5);
+}
 .gear-silhouette {
   filter: brightness(0) drop-shadow(0 0 1px #e6bed5);
 }
@@ -313,15 +320,7 @@
     font-size: 0.92rem;
   }
   .gear-art {
-    width: min(100%, 4.35rem);
-    min-height: 2.8rem;
-  }
-  .gear-art img,
-  .gear-art svg {
-    max-height: 4.35rem;
-  }
-  .gear-slot .gear-art {
-    width: min(100%, 3.8rem);
+    --art-side: 4.35rem;
   }
   .gear-portrait {
     height: 4em;

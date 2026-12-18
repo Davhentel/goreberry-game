@@ -212,7 +212,7 @@ function App() {
             <div className="currencies">
               {[s.gold, s.gems, s.shards].map((n, i) => (
                 <button key={i} onClick={() => open(5)}>
-                  <Money amount={n} currency={i} />
+                  <Money amount={n} currency={i} compact />
                 </button>
               ))}
             </div>

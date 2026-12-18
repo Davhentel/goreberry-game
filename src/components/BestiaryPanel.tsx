@@ -158,16 +158,21 @@ export function BestiaryPanel() {
             visible = kills > 0,
             label = visible ? title : 'Ismeretlen lény',
             mask = save.journalClaims[id],
-            bonus = speciesBonus(save, id)
+            bonus = speciesBonus(save, id),
+            portrait = enemyAsset(id),
+            bossSilhouette = rank === 'boss' && !visible
           if (name && !label.toLocaleLowerCase('hu').includes(name.trim().toLocaleLowerCase('hu')))
             return null
           return (
             <article className="gear-tile gear-bestiary" key={id}>
               <img
-                className={visible ? 'gear-portrait' : 'gear-portrait gear-silhouette'}
+                className={
+                  'gear-portrait' +
+                  (bossSilhouette ? ' gear-boss-silhouette' : visible ? '' : ' gear-silhouette')
+                }
                 loading="lazy"
                 alt=""
-                src={asset(enemyAsset(id))}
+                src={asset(bossSilhouette ? portrait.replace(/\.png$/, '_silhouette.png') : portrait)}
               />
               <h3>{label}</h3>
               <small>

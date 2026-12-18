@@ -90,6 +90,27 @@ export function paintDefeat(c: Pen, p: Point, im: Art, power: Power, u: number, 
     fall = smooth(t)
   c.save()
   c.translate(p.x, p.y + 26)
+  if (gore === 0) {
+    // In Cuki mode the intact character squashes out in a candy-coloured puff.
+    const size = 1 - fall * 0.82
+    c.save()
+    c.globalAlpha = 1 - fall
+    c.translate(0, -30 * Math.sin(t * Math.PI))
+    c.scale(size * (1 + 0.42 * Math.sin(u * 15)), size)
+    drawSlice(c, im, w, h, 0, 0, 1, 1)
+    c.restore()
+    for (let i = 0; i < 7; i++) {
+      const angle = (tau * i) / 7
+      c.save()
+      c.globalAlpha = 1 - fall
+      c.translate(Math.cos(angle) * out * 56, -38 + Math.sin(angle) * out * 43)
+      c.scale(0.35 + t * 0.28, 0.35 + t * 0.28)
+      if (t > 0) star(c, ['#ffd974', '#ff96d9', '#7cebdc'][i % 3])
+      c.restore()
+    }
+    c.restore()
+    return
+  }
   if (u < 0.17) {
     const stress = Math.sin((u / 0.17) * Math.PI)
     c.save()
@@ -157,7 +178,8 @@ export function paintDefeat(c: Pen, p: Point, im: Art, power: Power, u: number, 
           drawSlice(c, im, w, h, d === 1 ? 0.5 : 0, 0, d === 1 ? 1 : 0.5, 1)
           if (gore) {
             c.fillStyle = '#bd0c36'
-            c.fillRect(-1, -55, 3, 44)
+            c.fillRect(-1, -55, gore === 2 ? 7 : 3, 44)
+            if (gore === 2) oval(c, 5, -12, 6, 9, '#e02848', 0)
           }
           c.restore()
         }
@@ -268,10 +290,15 @@ export function foeDefeat(c: Pen, e: Foe, im: Art, gore: number) {
         y = i >> 1,
         d = x * 2 - 1
       c.save()
-      c.translate(d * w * 0.52 * easeOut(t), t * h * 0.52 - (1.2 - y * 0.66) * h * Math.sin(t * Math.PI))
+      c.translate(
+        d * w * (gore === 2 ? 0.76 : 0.52) * easeOut(t),
+        t * h * 0.52 - (1.2 - y * 0.66) * h * Math.sin(t * Math.PI),
+      )
       c.rotate(d * t * (y ? 1.4 : 2.1))
-      if (gore) drawSlice(c, im, w, h, x * 0.5, y * 0.5, (x + 1) * 0.5, (y + 1) * 0.5)
-      else {
+      if (gore) {
+        drawSlice(c, im, w, h, x * 0.5, y * 0.5, (x + 1) * 0.5, (y + 1) * 0.5)
+        if (gore === 2) oval(c, -d * w * 0.12, -h * 0.44, 5 + t * 7, 2.7, '#c7193f', 0)
+      } else {
         c.translate(0, -h * 0.5)
         star(c, i % 2 ? '#ff8bc5' : '#ffd35b')
       }

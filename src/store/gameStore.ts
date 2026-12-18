@@ -7,6 +7,7 @@ import type { GearPassiveKind, GearStat } from '../data/equipmentTypes'
 import { enemies } from '../data/enemies'
 
 const KEY = 'verbogyo'
+export const clearSave = () => localStorage.removeItem(KEY)
 const initial = () => ({
   version: 2,
   gold: 500,
@@ -31,7 +32,16 @@ const initial = () => ({
   records: { waves: 0, maxDps: 0, day: 0, daily: 0, dailyDps: 0 },
   journal: Array<number>(enemies.length).fill(0),
   journalClaims: Array<number>(enemies.length).fill(0),
-  settings: { gore: 1, shake: true, twin: false, fps: false, numbers: true, music: 20, sound: 40 },
+  settings: {
+    gore: 1,
+    shake: true,
+    shakeStrength: 100,
+    twin: false,
+    fps: false,
+    numbers: true,
+    music: 20,
+    sound: 40,
+  },
 })
 export type Save = ReturnType<typeof initial>
 export type Settings = Save['settings']
@@ -93,6 +103,7 @@ export function parseSave(json: string): Save {
   for (const k of ['shake', 'twin', 'fps', 'numbers'] as const)
     if (typeof p[k] === 'boolean') s.settings[k] = p[k]
   s.settings.gore = clamp(p.gore, 1, 2)
+  s.settings.shakeStrength = clamp(p.shakeStrength, s.settings.shakeStrength, 100)
   s.settings.music = clamp(p.music, s.settings.music, 100)
   s.settings.sound = clamp(p.sound, s.settings.sound, 100)
   return s

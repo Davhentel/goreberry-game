@@ -5,7 +5,6 @@ import {
   Settings,
   Play,
   Pause,
-  RotateCcw,
   MoveRight,
   Skull,
   Heart,
@@ -18,7 +17,9 @@ import { HeroImage } from './Characters'
 import { loadHero } from './graphics/SpriteRenderer'
 import { asset, heroes, worldIndex, worlds } from './catalog'
 import { Room, type Hud, type Screen } from './engine/Room'
-import { enableAudio, tone } from './engine/Audio'
+import { audioSynth } from './engine/AudioSynth'
+import { lowHealthStrength } from './engine/CombatFeedback'
+import { RunSummaryModal } from './components/RunSummaryModal'
 import { update, useGame, type Cheats } from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
@@ -104,7 +105,7 @@ function App() {
       queued.carry = engine.current.carry
     }
     current.current = { level, mode, trial: continuing ? current.current.trial : daily() }
-    enableAudio()
+    void audioSynth.unlock()
     if (mode === 'campaign')
       update((g) => {
         g.level = level
@@ -143,6 +144,34 @@ function App() {
     }
   }, [run])
   useEffect(() => {
+    audioSynth.setVolumes({ music: s.settings.music, effects: s.settings.sound })
+  }, [s.settings.music, s.settings.sound])
+  useEffect(() => {
+    const syncVisibility = () => audioSynth.setHidden(document.hidden)
+    const hide = () => audioSynth.setHidden(true)
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', syncVisibility)
+      audioSynth.setScene('silence')
+    }
+  }, [])
+  useEffect(() => {
+    audioSynth.setScene(
+      !run
+        ? 'menu'
+        : screen !== 'fight' && screen !== 'draft'
+          ? 'silence'
+          : engine.current?.room.boss
+            ? 'boss'
+            : 'battle',
+    )
+  }, [run, screen, hud?.world])
+  useEffect(() => {
     function close(e: KeyboardEvent) {
       if (e.key === 'Escape' && page && !document.querySelector('[role=alertdialog]')) open(0)
     }
@@ -151,14 +180,18 @@ function App() {
   }, [page])
   const h = heroes[s.hero],
     game = engine.current
+  const danger = hud ? lowHealthStrength(hud.hp, hud.max) : 0
   return (
     <main
       className="game h-dvh w-screen overflow-hidden select-none touch-none"
       onPointerDown={(e) => {
-        if ((e.target as Element).closest('button')) {
-          enableAudio()
-          tone(420, 0.055)
-        }
+        const isButton = (e.target as Element).closest('button')
+        void audioSynth.unlock().then(() => {
+          if (isButton) audioSynth.play('click')
+        })
+      }}
+      onKeyDown={() => {
+        void audioSynth.unlock()
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -209,7 +242,15 @@ function App() {
           />
           {screen === 'fight' && hud && game && (
             <>
-              {hud.hp < hud.max / 4 && <div className="vignette" />}
+              {danger > 0 && (
+                <div
+                  aria-hidden="true"
+                  className={'vignette' + (s.settings.gore === 0 ? ' vignette-gentle' : '')}
+                  style={
+                    { '--danger': danger, '--pulse': 1040 - danger * 430 + 'ms' } as React.CSSProperties
+                  }
+                />
+              )}
               <div className="hud">
                 <div className="health">
                   <Heart fill="#ef2448" size={18} />
@@ -224,9 +265,9 @@ function App() {
                     : (game.isDaily ? game.room.room + '/10. szoba' : game.level + '. szint') +
                       ' · ' +
                       (game.room.mini
-                        ? 'Miniboss'
+                        ? 'Kisfőellenfél'
                         : game.room.boss
-                          ? 'Főboss'
+                          ? 'Főellenfél'
                           : hud.wave + '/' + game.room.waves + '. hullám')}
                 </span>
                 <span className="counter">
@@ -267,61 +308,60 @@ function App() {
             <div className="veil">
               {screen === 'draft' ? (
                 engine.current && <SkillDraftModal room={engine.current} hp={hud?.hp ?? 0} />
-              ) : (
-                <div role="dialog" className="dialog">
-                  <h2>
-                    {screen === 'pause' ? 'Szünet' : screen === 'won' ? 'Győzelem!' : 'Elvéreztél!'}
-                  </h2>
+              ) : screen === 'pause' ? (
+                <div role="dialog" aria-modal="true" aria-label="Szünet" className="dialog">
+                  <h2>Szünet</h2>
                   {game && <RoomInfo game={game} />}
-                  {screen === 'lost' && <h3 style={{ color: h.color }}>{h.epitaph}</h3>}
-                  {screen === 'pause' ? (
-                    <>
-                      <p>
-                        {s.settings.twin ? 'Célzás egérrel vagy a jobb karral.' : 'Állj meg a lövéshez!'}
-                      </p>
-                      <div className="row">
-                        <button className="gold" onClick={() => engine.current?.resume()}>
-                          <Play />
-                          Folytatás
-                        </button>
-                        <button onClick={() => open(7)}>ADMIN</button>
-                        <button onClick={() => open(8)}>Beállítások</button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="row">
-                        <Skull />
-                        {hud?.kills} legyőzve <Money amount={hud?.gold ?? 0} currency={0} />
-                        {screen === 'won' && (
-                          <>
-                            <Money amount={game?.isDaily ? 2 : 1} currency={1} />
-                            <Money amount={game?.victoryShards ?? 0} currency={2} />
-                          </>
-                        )}
-                      </div>
-                      {game && hud && <Rewards game={game} hud={hud} />}
-                      <div className="row">
-                        {screen === 'won' && game?.continues && (
-                          <button
-                            className="gold"
-                            onClick={() => play(game.level + 1, game.run.mode, true)}
-                          >
-                            Következő szint
-                          </button>
-                        )}
-                        <button onClick={() => launch(current.current.mode)}>
-                          <RotateCcw />
-                          Újra
-                        </button>
-                      </div>
-                    </>
+                  <p>
+                    {s.settings.twin ? 'Célzás egérrel vagy a jobb karral.' : 'Állj meg a lövéshez!'}
+                  </p>
+                  <div className="row">
+                    <button className="gold" onClick={() => engine.current?.resume()}>
+                      <Play /> Folytatás
+                    </button>
+                    <button onClick={() => open(7)}>ADMIN</button>
+                    <button onClick={() => open(8)}>Beállítások</button>
+                    {game?.endless && (
+                      <button onClick={() => game.endEndless()}>Mészárszék lezárása</button>
+                    )}
+                  </div>
+                  {game && <ActiveSkills skills={game.skills} />}
+                  {!game?.endless && (
+                    <button onClick={camp}>
+                      <House /> A Kínzó-Tábor
+                    </button>
                   )}
-                  {engine.current && <ActiveSkills skills={engine.current.skills} />}
-                  <button onClick={camp}>
-                    <House />A Kínzó-Tábor
-                  </button>
                 </div>
+              ) : (
+                game && (
+                  <RunSummaryModal
+                    stats={game.stats}
+                    won={screen === 'won'}
+                    title={
+                      screen === 'ended'
+                        ? 'Mészárszék lezárva'
+                        : screen === 'won'
+                          ? 'Győzelem!'
+                          : 'Elvéreztél!'
+                    }
+                    bosses={game.stats.bosses}
+                    gold={game.stats.rewardGold}
+                    gems={game.stats.gems}
+                    shards={game.stats.shards}
+                    categories={game.stats.categories}
+                    onContinue={
+                      screen === 'won' && game.continues
+                        ? () => play(game.level + 1, game.run.mode, true)
+                        : undefined
+                    }
+                    onRetry={() => launch(current.current.mode)}
+                    onMenu={camp}
+                  >
+                    {screen === 'lost' && <p style={{ color: h.color }}>{h.epitaph}</p>}
+                    {hud && <Rewards game={game} hud={hud} />}
+                    <ActiveSkills skills={game.skills} />
+                  </RunSummaryModal>
+                )
               )}
             </div>
           )}

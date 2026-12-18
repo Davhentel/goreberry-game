@@ -119,7 +119,7 @@ const notes = [
   'A pokol cukrászában nincs mérleg. A hozzávalót egy ütésre méri és kettőre formázza.',
 ] as const
 
-const categories = { normal: 'Ellenségek', mini: 'Minibossok', boss: 'Főbossok' }
+const categories = { normal: 'Ellenségek', mini: 'Kisfőellenfelek', boss: 'Főellenfelek' }
 
 export function BestiaryPanel() {
   const save = useGame()
@@ -176,8 +176,8 @@ export function BestiaryPanel() {
                     ? behaviors[ai]
                     : 'Ellenség'
                   : rank === 'mini'
-                    ? 'Miniboss'
-                    : 'Főboss'}
+                    ? 'Kisfőellenfél'
+                    : 'Főellenfél'}
               </small>
               <p>{visible ? notes[id] : 'Az első győzelem után kerül be a leírás.'}</p>
               <strong>Legyőzve: {kills.toLocaleString('hu-HU')} alkalommal</strong>

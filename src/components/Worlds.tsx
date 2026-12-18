@@ -1,4 +1,3 @@
-import { cards } from '../engine/SkillSystem'
 import {
   Infinity as Infinite,
   CalendarDays,
@@ -111,9 +110,9 @@ export function Levels({ play }: { play: (level: number) => void }) {
               {level}. szint
               <small>
                 {info.boss
-                  ? 'Főboss'
+                  ? 'Főellenfél'
                   : info.mini
-                    ? 'Miniboss'
+                    ? 'Kisfőellenfél'
                     : info.elite
                       ? 'Elit'
                       : info.waves + ' hullám'}
@@ -123,7 +122,7 @@ export function Levels({ play }: { play: (level: number) => void }) {
         })}
       </div>
       <p>
-        Győzelemért 1 Vérgyémánt és {2 + s.talents[8]} Lélekszilánk. A miniboss után +35% ÉP és legalább
+        Győzelemért 1 Vérgyémánt és {2 + s.talents[8]} Lélekszilánk. A kisfőellenfél után +35% ÉP és legalább
         Ritka képesség jár.
       </p>
       <div className="atlas">
@@ -151,7 +150,7 @@ export function Levels({ play }: { play: (level: number) => void }) {
       {base >= 200 && (
         <p>
           {base >= 350
-            ? 'Két miniboss • Háromfázisú főbossok'
+            ? 'Két kisfőellenfél • Háromfázisú főellenfelek'
             : 'Robbanó halál, fagyasztó aura vagy pajzs • Kétszeres Ultimátum-esély'}
         </p>
       )}
@@ -177,7 +176,7 @@ export function BattleInfo({ game, hud }: { game: Room; hud: Hud }) {
       )}
       {hud.banner > 0 && (
         <div className="boss-intro">
-          <b>VS</b>
+          <b>HARC!</b>
           <strong>{room.title}</strong>
           <img alt="" src={asset('bosses/' + (room.world + 1) + '.png')} />
         </div>
@@ -213,33 +212,10 @@ export function RoomInfo({ game }: { game: Room }) {
   )
 }
 export function Rewards({ game, hud }: { game: Room; hud: Hud }) {
-  const { room, offer, traded, stats, drops } = game
+  const { room, offer, traded, drops } = game
   return (
     <>
-      <p>
-        Legjobb vérkombó {stats.best}× · Csúcssebzés {stats.maxDps}/mp
-      </p>
-      {stats.total > 0 && (
-        <details className="breakdown">
-          <summary>
-            Futam • {stats.kills} ölés • {Math.round(stats.total / Math.max(stats.seconds, 1))} sebzés/mp
-            • {stats.blood.toLocaleString('hu-HU', { maximumFractionDigits: 1 })} l vér
-          </summary>
-          {Array.from(stats.sources)
-            .sort((a, b) => b[1] - a[1])
-            .map(([key, amount]) => {
-              const pct = (100 * amount) / stats.total
-              return (
-                <div key={key}>
-                  <i style={{ width: pct + '%' }} />
-                  <span>{cards.find((c) => c.key === key)?.name ?? key}</span>
-                  <span>{pct.toLocaleString('hu-HU', { maximumFractionDigits: 1 })}%</span>
-                </div>
-              )
-            })}
-        </details>
-      )}
-      {drops.length > 0 && <p>Ultimátum • {drops.join(' · ')}</p>}
+      {drops.length > 0 && <p>Zsákmány · {drops.join(' · ')}</p>}
       {game.isDaily && room.room === 10 && hud.hp > 0 && <h3>Napi kihívás teljesítve!</h3>}
       {offer && (
         <div className="portal">

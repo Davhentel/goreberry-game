@@ -22,7 +22,8 @@ import {
 import { encounter, waveIds, type RunMode, type Encounter, daily } from '../data/biomes20'
 import { Arena, type Prop, type Hazard, type Danger } from './Arena'
 import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
-import { RunStats } from './RunStats'
+import { RunStats, type DamageCategory } from './RunStats'
+import { hitStopMilliseconds, lowHealthStrength, shotVoice } from './CombatFeedback'
 import { TouchControls } from './TouchControls'
 import { createPools, ObjectPool, type Projectile } from './ObjectPool'
 import { DecalCanvas } from './DecalCanvas'
@@ -31,7 +32,7 @@ import { SkillSystem, cards } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
 import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
 import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
-import { tone } from './Audio'
+import { audioSynth } from './AudioSynth'
 
 import { HeroPowers, dist, type Target, type Point } from './HeroPowers'
 import { paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
@@ -54,7 +55,10 @@ export type Hud = {
   bossHp: number
   world: number
 }
-export type Screen = 'fight' | 'pause' | 'draft' | 'won' | 'lost'
+export type Screen = 'fight' | 'pause' | 'draft' | 'won' | 'lost' | 'ended'
+const damageCards = new Map<string, (typeof cards)[number]>(cards.map((card) => [card.key, card]))
+const electrical = new Set(['static', 'orbs', 'tesla', 'lightning', 'zeus'])
+const executions = new Set(['execute', 'scaffold', 'rain'])
 const bound = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 const tau = Math.PI * 2
 const lootPools = Array.from({ length: 5 }, (_, tier) =>
@@ -68,6 +72,8 @@ export class Room {
   private loop: GameLoop
   private state = getState()
   private hero = stats(this.state)
+  private weapon = items[this.state.equipped[0]] ?? 'Alaptámadás'
+  private shot = shotVoice(this.weapon)
   private sprites = loadHero(this.state.hero)
   level: number
   room: Encounter
@@ -91,7 +97,7 @@ export class Room {
     return this.run.mode === 'daily'
   }
   get continues() {
-    return this.isDaily ? this.room.room < 10 : this.level < 500
+    return !this.endless && (this.isDaily ? this.room.room < 10 : this.level < 500)
   }
   get draftTitle() {
     return this.miniReward ? 'Minitrófea • +35% ÉP • Ritka vagy jobb' : 'Válassz képességet!'
@@ -129,7 +135,15 @@ export class Room {
       this.text(this.player, title, this.hero.color)
       this.burst(this.player, this.hero.color, 12)
       if (this.powers.beast) this.shake = 0.23
-      tone(950, 0.16)
+      audioSynth.play(
+        this.hero.power === 'napalm'
+          ? 'explosion'
+          : this.hero.power === 'split'
+            ? 'bone'
+            : this.hero.power === 'rage'
+              ? 'guillotine'
+              : 'ability',
+      )
     },
     wall: (point) => {
       this.decals.splat(point.x, point.y, getState().settings.gore)
@@ -145,7 +159,7 @@ export class Room {
   private teddy = { x: 0, y: 0, duration: 0 }
   private plushSprite = picture(asset('enemies/5.png'))
   private revived = false
-  private note = 0
+  private nextBeat = 0
   private mode: Screen = 'fight'
   private hud: Hud = {
     hp: this.hero.hp,
@@ -240,6 +254,7 @@ export class Room {
 
     if (this.room.boss || this.room.mini) this.player.y = this.h * 0.64
     this.spawn()
+    if (this.room.boss) audioSynth.play('boss')
     if (!carry && this.state.talents[9]) this.draft()
     this.loop.start()
   }
@@ -297,6 +312,9 @@ export class Room {
   resume() {
     if (this.mode === 'pause') this.screen('fight')
   }
+  endEndless() {
+    if (this.endless && this.mode === 'pause') this.finish(false, true)
+  }
   dash() {
     if (this.mode !== 'fight' || this.dying || this.hud.dash > 0) return
     this.dashTime = 0.15
@@ -305,7 +323,7 @@ export class Room {
     this.motion.special()
     this.combat.dash(this.dx, this.dy)
     this.hud.dash = 2 * (1 - this.combat.v.dash / 100)
-    tone(340)
+    audioSynth.play('dodge')
   }
   get carry() {
     return {
@@ -334,7 +352,7 @@ export class Room {
     const card = cards[id - 1]
     this.text(this.player, card.name, card.tier === 5 ? '#ffcd32' : '#95ffb0')
     this.burst(this.player, card.tier === 5 ? '#dd70ff' : '#ffe276', card.tier === 5 ? 65 : 20)
-    tone(card.tier === 5 ? 1175 : 784, 0.25)
+    audioSynth.play(card.tier >= 4 ? 'ultimatum' : card.tier === 3 ? 'legendary' : 'levelup')
     return true
   }
   reroll(blood: boolean) {
@@ -417,6 +435,7 @@ export class Room {
     return true
   }
   private areaDamage(p: Point, radius: number, damage: number, source: string, crit = false) {
+    audioSynth.play('explosion')
     this.burst(p, crit ? '#ff92ee' : '#ffae4c', 32)
     for (const e of this.foes)
       if (e.hp > 0 && dist(p, e) <= radius + e.r) this.hit(e, damage, crit, source, 'blast')
@@ -451,19 +470,41 @@ export class Room {
     const cap = phaseFloor(foe, this.room)
     const dealt = instant ? e.hp : Math.min(damage, e.hp - cap)
     if (dealt <= 0) return
-    this.stats.hit(dealt, source, gore)
+    const card = source ? damageCards.get(source) : undefined
+    const innate = source === this.hero.skill || (!source && !direct)
+    const name = card?.name ?? source ?? (direct ? this.weapon : this.hero.skill)
+    const category: DamageCategory = card
+      ? card.tier === 5
+        ? 'evolution'
+        : 'skill'
+      : innate
+        ? 'skill'
+        : !source || source === 'Kritikus lufi-bomba' || source === this.weapon
+          ? 'weapon'
+          : 'other'
+    const selfDestruct = source === 'Önrobbanás'
+    if (!selfDestruct) this.stats.hit(dealt, name, 0.001, category)
+    else this.stats.blood += dealt * 0.001
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
     this.combat.drain(dealt, crit)
     this.healFromDamage((dealt * this.hero.leech) / 100)
     foe.anim.hit(Math.atan2(e.y - this.player.y, e.x - this.player.x))
     this.text(e, crit ? dealt + '!' : String(dealt), crit ? '#ffdc37' : 'white')
-    this.burst(e, gore ? '#cf1639' : '#ffaeed', 6 + gore * 5)
-    if (crit) {
-      this.shake = 0.08
-      if (this.cheats().speed === 1) this.loop.hitStop()
-    }
-    if (e.hp > 0) {
+    if (gore) {
+      this.burst(e, gore === 2 ? '#cf1639' : '#be3555', gore === 2 ? 19 : 8)
+      if (crit || (gore === 2 && e.hp <= 0)) this.decals.splat(e.x, e.y, gore)
+    } else scatter(this.pools.Fragments, e, 'confetti', crit ? 7 : 3, '')
+    const lethal = e.hp <= 0
+    const execution = lethal && (source ? executions.has(source) : false)
+    const stop = selfDestruct ? 0 : hitStopMilliseconds(crit, lethal, execution, rank !== 'normal')
+    if (stop && this.cheats().speed === 1) this.loop.hitStop(stop)
+    if (crit || execution) this.shake = Math.max(this.shake, execution ? 0.16 : 0.08)
+    if (execution) audioSynth.play('guillotine')
+    else if (crit) audioSynth.play('crit')
+    else if (kind === 'shock' || (source && electrical.has(source))) audioSynth.play('lightning')
+    else if (!lethal) audioSynth.play(gore ? 'hit' : 'click')
+    if (!lethal) {
       this.gear.onHit(e, dealt, crit, direct)
       return
     }
@@ -471,10 +512,10 @@ export class Room {
     foe.anim.die(large ? 1.06 : 0.45)
     foe.z = Math.max(0, foe.z)
     this.fading.push(foe)
-    tone(120)
+    audioSynth.play(selfDestruct ? 'explosion' : gore ? 'kill' : 'hit')
     this.decals.splat(e.x, e.y, gore)
     this.hud.kills++
-    this.stats.kill()
+    this.stats.kill(rank !== 'normal')
     if (foe.affix === 0) this.arena.add('explosion', e, 96, 0.86, 0.27)
     update((s) => {
       s.journal[e.id]++
@@ -484,7 +525,10 @@ export class Room {
         const id = candidates[Math.floor(Math.random() * candidates.length)]
         addItem(s, id)
         this.drops.push(items[id])
-        if (tier === 4) this.text(e, 'Ultimátum!', '#ffd776')
+        if (tier >= 3) {
+          this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
+          audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
+        }
       }
     })
     const coin = this.pools.Pickups.take()
@@ -541,15 +585,19 @@ export class Room {
     this.text(this.player, '−' + amount, '#ff496c')
     this.invulnerable = 0.72
     this.shake = 0.16
-    tone(84, 0.22)
+    audioSynth.play('hurt')
     if (this.hud.hp) this.combat.retaliate(attacker)
     if (!this.hud.hp) {
-      if (this.combat.revive()) return
+      if (this.combat.revive()) {
+        audioSynth.play('revive')
+        return
+      }
       if (!this.revived && this.state.talents[11]) {
         this.revived = true
         this.hud.hp = Math.ceil(this.hud.max * 0.3)
         this.invulnerable = 2
         this.text(this.player, 'Második Esély', '#ffd776')
+        audioSynth.play('revive')
       } else {
         this.motion.die(defeatDuration)
         this.dying = 0.001
@@ -558,7 +606,7 @@ export class Room {
         this.canvas.inert = true
         this.decals.splat(this.player.x, this.player.y, getState().settings.gore)
         this.burst(this.player, this.hero.color, 14)
-        tone(155, 0.75)
+        audioSynth.play('death')
       }
     }
   }
@@ -579,7 +627,8 @@ export class Room {
       }
     })
   }
-  private finish(won: boolean) {
+  private finish(won: boolean, ended = false) {
+    if (this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended') return
     if (won) this.healRoom()
     if (won && this.hud.max > 1) {
       if (this.room.elite) this.offer = this.skills.offer(2, 3)
@@ -599,7 +648,9 @@ export class Room {
         if (!this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
       }
     })
-    this.screen(won ? 'won' : 'lost')
+    this.stats.reward(this.hud.gold, won ? (this.isDaily ? 2 : 1) : 0, this.victoryShards)
+    audioSynth.play(won || ended ? 'victory' : 'defeat')
+    this.screen(ended ? 'ended' : won ? 'won' : 'lost')
   }
   private healRoom() {
     this.healFromDamage(this.state.talents[6] * 2)
@@ -631,11 +682,13 @@ export class Room {
       }
     }
     this.hud.wave++
+    audioSynth.play('wave')
     this.pools.EnemyProjectiles.count = this.pools.PlayerProjectiles.count = 0
     this.draft()
   }
   private blast = (p: Point) => {
     this.shake = 0.16
+    audioSynth.play('explosion')
     this.burst(p, '#ffb526', 32)
     for (const e of this.foes)
       if (dist(p, e) <= 139 + e.r) {
@@ -668,8 +721,9 @@ export class Room {
       return
     }
     const size = large ? 1.5 : 1
-    scatter(pool, e, 'bone', large ? 12 : 3, '', size, e.z + 15)
-    scatter(pool, e, 'limb', large ? 9 : 2, '#aa3855', size, e.z + 15)
+    audioSynth.play('bone')
+    scatter(pool, e, 'bone', gore === 2 ? (large ? 22 : 6) : large ? 10 : 2, '', size, e.z + 15)
+    scatter(pool, e, 'limb', gore === 2 ? (large ? 15 : 5) : large ? 5 : 1, '#aa3855', size, e.z + 15)
     if (gore === 2) scatter(pool, e, 'eye', large ? 4 : 1, '', size, e.z + 15)
     if (large) this.decals.splat(e.x, e.y + e.r, gore)
   }
@@ -686,7 +740,7 @@ export class Room {
           const marker = detonationTimes[j]
           if (previous < marker && m.death >= marker) {
             this.shake = 0.13
-            tone(206 - j * 36, 0.14)
+            audioSynth.play('explosion')
             const center = {
               x: e.x + Math.sin(j * 4) * e.r * 0.82,
               y: e.y - e.z + e.r * (0.6 - j * 0.4),
@@ -749,6 +803,7 @@ export class Room {
       this.slow -= dt
       dt *= 0.45
     }
+    this.decals.setBrutality(settings.gore)
     this.departures(dt, settings.gore)
     if (this.dying) {
       this.defeat(dt, settings.gore)
@@ -821,7 +876,7 @@ export class Room {
         this.slow = 0.54
         this.shake = 0.15
         scatter(this.pools.Fragments, e, 'spark', 14, halo[e.phase])
-        tone(256 * e.phase, 0.32)
+        audioSynth.play('boss')
       }
       if (e.anim.gesture === 'shift' && e.anim.released) {
         this.shake = 0.18
@@ -860,7 +915,7 @@ export class Room {
         this.combat.fire(this.angle, nearest)
         this.gear.fire(nearest)
         this.cooldown = cycle
-        tone(580)
+        audioSynth.play('shot', this.shot)
       }
     } else if (motion.preparing) motion.cancel()
     if (cleared) bad.count = 0
@@ -918,7 +973,10 @@ export class Room {
         q.y += (p.y - q.y) * k
         if (dist(q, p) < 20 || q.ttl < -1) {
           if (q.sausage) this.gear.collectSausage(q.amount)
-          else this.hud.gold += q.amount
+          else {
+            this.hud.gold += q.amount
+            audioSynth.play('coin')
+          }
           coins.release(i)
         }
       }
@@ -955,18 +1013,24 @@ export class Room {
       this.hud.ability = this.powers.info
       this.onHud({ ...this.hud })
     }
-    if (this.time > this.note * 0.38 && this.mode === 'fight') {
-      tone([110, 165, 220, 165, 131, 196, 262, 196][this.note % 8], 0.44, true)
-      this.note = Math.floor(this.time / 0.38) + 1
-    }
+    const danger = lowHealthStrength(this.hud.hp, this.hud.max)
+    if (this.mode === 'fight' && !document.hidden && danger) {
+      if (now >= this.nextBeat) {
+        audioSynth.play('heartbeat')
+        this.nextBeat = now + 1040 - danger * 430
+      }
+    } else this.nextBeat = 0
     c.setTransform(ratio * this.scale, 0, 0, ratio * this.scale, 0, 0)
     c.fillStyle = '#42233f'
     c.fillRect(0, 0, this.w, this.h)
-    if (s.shake && this.shake > 0) c.translate(Math.random() * 8 - 4, Math.random() * 8 - 4)
+    if (s.shake && this.shake > 0 && s.shakeStrength) {
+      const amplitude = (Math.min(7, 45 * this.shake) * s.shakeStrength) / 100
+      c.translate((Math.random() * 2 - 1) * amplitude, (Math.random() * 2 - 1) * amplitude)
+    }
     c.translate(this.camera.x, this.camera.y)
     this.renderer.floor(c)
-    if (s.gore) this.decals.draw(c)
-    else this.decals.clear()
+    this.decals.setBrutality(s.gore)
+    this.decals.draw(c)
     paintFields(c, this.combat, this.time)
     paintGround(c, this.powers, this.time)
     const pools = this.pools

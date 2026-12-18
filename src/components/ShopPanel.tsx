@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { items, ranks, rarity } from '../catalog'
+import { audioSynth } from '../engine/AudioSynth'
 import {
   buyDailyItem,
   chests,
@@ -44,6 +45,8 @@ export function ShopPanel() {
       result = openChest(s, id)
     })
     if (result < 0) return
+    const tier = rarity(result)
+    audioSynth.play(tier === 4 ? 'ultimatum' : tier === 3 ? 'legendary' : 'chest')
     setLast(result)
     setSequence((n) => n + 1)
     setNotice('A ládában ez lapult: ' + items[result] + ' (' + ranks[rarity(result)] + ').')

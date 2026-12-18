@@ -35,6 +35,7 @@ export function createFoe(
     slot,
     hp,
     max: hp,
+    hitByPlayer: false,
     affix,
     shield: affix === 2 ? Math.ceil(hp * 0.35) : 0,
     elite,

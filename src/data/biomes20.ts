@@ -317,8 +317,13 @@ export const biomes: Biome[] = [
     bossPattern: ['rain', 'cleave', 'beam', 'flood', 'charge', 'ring'],
   },
 ]
-export const worldIndex = (level: number) => Math.floor((level - 1) / 10) % 20
 export type RunMode = 'campaign' | 'daily' | 'endless'
+const campaignFinalLevel = 500
+const throneRoomIndex = 19
+export const worldIndex = (level: number, mode: RunMode = 'campaign') =>
+  mode === 'campaign' && level === campaignFinalLevel
+    ? throneRoomIndex
+    : Math.floor((level - 1) / 10) % biomes.length
 export const trials = [
   'Vérszomj • 35%-kal gyorsabb ellenfelek',
   'Csapdaeső • kétszer sűrűbb veszélyek',
@@ -334,7 +339,7 @@ export const difficulty = (n: number) =>
   n <= 200 ? 'NORMÁL' : n <= 350 ? 'RÉMLÁTOMÁS' : 'POKOLI HÚSDARÁLÓ'
 export function encounter(n: number, mode: RunMode = 'campaign') {
   const room = 1 + ((n - 1) % 10),
-    world = worldIndex(n),
+    world = worldIndex(n, mode),
     biome = biomes[world]
   const endless = mode === 'endless',
     campaign = mode === 'campaign'

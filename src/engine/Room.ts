@@ -23,6 +23,7 @@ import { encounter, waveIds, type RunMode, type Encounter, daily } from '../data
 import { Arena, type Prop, type Hazard, type Danger } from './Arena'
 import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
 import { RunStats, type DamageCategory } from './RunStats'
+import { roomVictoryReward } from './VictoryReward'
 import { hitStopMilliseconds, lowHealthStrength, shotVoice } from './CombatFeedback'
 import { TouchControls } from './TouchControls'
 import { createPools, ObjectPool, type Projectile } from './ObjectPool'
@@ -30,6 +31,7 @@ import { DecalCanvas } from './DecalCanvas'
 import { GameLoop } from './GameLoop'
 import { SkillSystem, cards } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
+import { resolveProtection, resolveSelfDetonation } from './CombatResolution'
 import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
 import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
 import { audioSynth } from './AudioSynth'
@@ -89,7 +91,6 @@ export class Room {
   offer?: ReturnType<SkillSystem['offer']>
   traded = ''
   drops: string[] = []
-  victoryShards = 0
   get endless() {
     return this.run.mode === 'endless'
   }
@@ -154,7 +155,7 @@ export class Room {
   private combat: SkillCombat
   private gear: Phase5Combat
   private lifeFraction = 0
-  private shardFraction = 0
+  private shardFifths = 0
   private barrels = new ObjectPool(24, () => ({ x: 0, y: 0, wait: 0 }))
   private teddy = { x: 0, y: 0, duration: 0 }
   private plushSprite = picture(asset('enemies/5.png'))
@@ -184,7 +185,7 @@ export class Room {
     private onScreen: (s: Screen) => void,
     skills: SkillSystem,
     readonly run: Run,
-    carry?: { hp: number; revived: boolean; stats: RunStats; shardFraction?: number },
+    carry?: { hp: number; revived: boolean; stats: RunStats; shardFifths?: number },
   ) {
     this.level = run.level
     this.room = encounter(this.level, run.mode)
@@ -229,7 +230,7 @@ export class Room {
     if (carry) {
       this.hud.hp = Math.min(this.hud.max, carry.hp)
       this.revived = carry.revived
-      this.shardFraction = carry.shardFraction ?? 0
+      this.shardFifths = carry.shardFifths ?? 0
     }
     this.canvas.inert = false
     this.ctx = canvas.getContext('2d')!
@@ -330,11 +331,18 @@ export class Room {
       hp: this.hud.hp,
       revived: this.revived,
       stats: this.stats,
-      shardFraction: this.shardFraction,
+      shardFifths: this.shardFifths,
     }
   }
+  get expectedVictoryReward() {
+    return roomVictoryReward(this.run.mode, this.hero.gear.sets[5], this.shardFifths)
+  }
+  get draftRoom() {
+    return this.endless ? Math.max(1, this.hud.wave - 1) : this.room.room
+  }
   private draft() {
-    if (this.skills.begin(false, this.miniReward ? 1 : 0, this.room.nightmare)) this.screen('draft')
+    if (this.skills.begin(this.state.talents[8], this.miniReward ? 1 : 0, this.room.nightmare))
+      this.screen('draft')
     else if (this.miniReward) this.finish(true)
     else if (!this.foes.length) this.spawn()
   }
@@ -357,7 +365,7 @@ export class Room {
   }
   reroll(blood: boolean) {
     if (this.mode !== 'draft') return
-    const cost = this.skills.reroll(blood, this.level, this.hud.hp, getState().gold)
+    const cost = this.skills.reroll(blood, this.draftRoom, this.hud.hp, getState().gold)
     if (!cost) return
     if (cost.gold)
       update((s) => {
@@ -457,7 +465,7 @@ export class Room {
     const gore = getState().settings.gore
     const foe = e as Foe
     const rank = enemies[e.id].rank
-    if (source !== 'Önrobbanás') damage *= this.gear.multiplier(e, rank !== 'normal', source, kind)
+    damage *= this.gear.multiplier(e, rank !== 'normal', source, kind)
     damage = this.combat.amplify(e, foe.acid > 0 ? damage * 1.5 : damage)
     if (foe.shield > 0 && !this.cheats().kill) {
       const blocked = Math.min(foe.shield, damage)
@@ -482,9 +490,8 @@ export class Room {
         : !source || source === 'Kritikus lufi-bomba' || source === this.weapon
           ? 'weapon'
           : 'other'
-    const selfDestruct = source === 'Önrobbanás'
-    if (!selfDestruct) this.stats.hit(dealt, name, 0.001, category)
-    else this.stats.blood += dealt * 0.001
+    this.stats.hit(dealt, name, 0.001, category)
+    foe.hitByPlayer = true
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
     this.combat.drain(dealt, crit)
@@ -497,7 +504,7 @@ export class Room {
     } else scatter(this.pools.Fragments, e, 'confetti', crit ? 7 : 3, '')
     const lethal = e.hp <= 0
     const execution = lethal && (source ? executions.has(source) : false)
-    const stop = selfDestruct ? 0 : hitStopMilliseconds(crit, lethal, execution, rank !== 'normal')
+    const stop = hitStopMilliseconds(crit, lethal, execution, rank !== 'normal')
     if (stop && this.cheats().speed === 1) this.loop.hitStop(stop)
     if (crit || execution) this.shake = Math.max(this.shake, execution ? 0.16 : 0.08)
     if (execution) audioSynth.play('guillotine')
@@ -508,15 +515,25 @@ export class Room {
       this.gear.onHit(e, dealt, crit, direct)
       return
     }
-    const large = rank !== 'normal'
-    foe.anim.die(large ? 1.06 : 0.45)
+    this.retireFoe(foe, gore, false)
+    this.awardKill(foe)
+    this.gear.onHit(e, dealt, crit, direct)
+    this.gear.onKill(e)
+    this.powers.death(e)
+    this.combat.death(e)
+  }
+  private retireFoe(foe: Foe, gore: number, selfDestruct: boolean) {
+    foe.anim.die(enemies[foe.id].rank !== 'normal' ? 1.06 : 0.45)
     foe.z = Math.max(0, foe.z)
     this.fading.push(foe)
     audioSynth.play(selfDestruct ? 'explosion' : gore ? 'kill' : 'hit')
-    this.decals.splat(e.x, e.y, gore)
+    this.decals.splat(foe.x, foe.y, gore)
+    if (foe.affix === 0) this.arena.add('explosion', foe, 96, 0.86, 0.27)
+  }
+  private awardKill(e: Foe) {
+    const rank = enemies[e.id].rank
     this.hud.kills++
     this.stats.kill(rank !== 'normal')
-    if (foe.affix === 0) this.arena.add('explosion', e, 96, 0.86, 0.27)
     update((s) => {
       s.journal[e.id]++
       const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
@@ -541,34 +558,34 @@ export class Room {
         10 * (1 + this.state.talents[7] * 0.1) * this.combat.lootMultiplier * this.stats.gold,
       )
     }
-    this.gear.onHit(e, dealt, crit, direct)
-    this.gear.onKill(e)
-    this.powers.death(e)
-    this.combat.death(e)
   }
-  private hurt(attacker?: Target) {
-    if (this.dying || this.cheats().god) return
-    const evadeAngle = attacker
-      ? Math.atan2(attacker.y - this.player.y, attacker.x - this.player.x)
-      : this.angle
-    if (this.dashTime > 0) {
-      this.powers.dodge(true)
-      this.gear.dodge(evadeAngle)
-      return
-    }
-    if (this.invulnerable > 0) return
-    if (
-      this.powers.dodge(false) ||
-      (this.hero.power !== 'dodge' && this.hero.evasion > 0 && Math.random() * 100 < this.hero.evasion)
-    ) {
-      this.gear.dodge(evadeAngle)
-      this.invulnerable = 0.6
-      return
-    }
-    if (this.combat.block() || this.gear.guard()) {
-      this.invulnerable = 0.35
-      return
-    }
+  private hurt(attacker?: Target, projectile?: Point) {
+    const defense = resolveProtection(
+      {
+        dying: this.dying > 0,
+        god: this.cheats().god,
+        dashing: this.dashTime > 0,
+        invulnerable: this.invulnerable > 0,
+        projectile: !!projectile,
+      },
+      {
+        evade: () =>
+          this.powers.dodge(false) ||
+          (this.hero.power !== 'dodge' && this.hero.evasion > 0 && Math.random() * 100 < this.hero.evasion),
+        protected: () => this.combat.protected,
+        guard: () => this.gear.guard(),
+        bone: () => !!projectile && this.gear.block(projectile),
+        skill: () => this.combat.block(),
+      },
+    )
+    if (defense === 'dash' || defense === 'evade') {
+      const origin = attacker ?? projectile
+      const angle = origin ? Math.atan2(origin.y - this.player.y, origin.x - this.player.x) : this.angle
+      if (defense === 'dash') this.powers.dodge(true)
+      else this.invulnerable = 0.6
+      this.gear.dodge(angle)
+    } else if (defense === 'guard' || defense === 'skill') this.invulnerable = 0.35
+    if (defense !== 'damage') return
     const depth = this.isDaily ? this.room.room : this.level
     const raw =
       Math.round((10 + Math.floor(depth / 10)) * (this.room.hell ? 1.008 ** (depth - 350) : 1)) -
@@ -636,19 +653,15 @@ export class Room {
     }
     if (this.isDaily || this.endless)
       this.record(this.endless ? this.hud.wave - 1 : this.room.room - (won ? 0 : 1))
+    const reward = won ? this.expectedVictoryReward : roomVictoryReward('endless', 0, this.shardFifths)
+    this.shardFifths = reward.carriedFifths
     update((s) => {
       s.gold += this.hud.gold
-      if (won) {
-        this.shardFraction += 2 * this.gear.shardMultiplier
-        const shards = Math.floor(this.shardFraction + 1e-8)
-        this.shardFraction -= shards
-        this.victoryShards = shards
-        s.shards += shards
-        s.gems += this.isDaily ? 2 : 1
-        if (!this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
-      }
+      s.shards += reward.shards
+      s.gems += reward.gems
+      if (won && !this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
     })
-    this.stats.reward(this.hud.gold, won ? (this.isDaily ? 2 : 1) : 0, this.victoryShards)
+    this.stats.reward(this.hud.gold, reward.gems, reward.shards)
     audioSynth.play(won || ended ? 'victory' : 'defeat')
     this.screen(ended ? 'ended' : won ? 'won' : 'lost')
   }
@@ -713,7 +726,21 @@ export class Room {
   private trapContact = (kind: Danger) => {
     if (!this.gear.fireproof(kind)) this.hurt()
   }
-  private detonate = (e: Foe) => this.hit(e, e.hp + e.shield, false, 'Önrobbanás')
+  private detonate = (e: Foe) => {
+    const detonation = resolveSelfDetonation(e)
+    if (!detonation) return
+    // The enemy's arena hazard was armed during wind-up. This loss is not player damage.
+    this.stats.blood += detonation.lostHP * 0.001
+    const gore = getState().settings.gore
+    this.burst(e, gore ? '#cf1639' : '#ffae4c', gore === 2 ? 19 : 8)
+    this.retireFoe(e, gore, true)
+    if (!detonation.credited) return
+    this.awardKill(e)
+    this.gear.onKill(e)
+    this.powers.death(e)
+    // New damage from a secondary effect is real; no healing for the detonation itself.
+    this.combat.death(e, false)
+  }
   private crumble(e: Foe, large: boolean, gore: number) {
     const pool = this.pools.Fragments
     if (!gore) {
@@ -937,11 +964,7 @@ export class Room {
           if (this.combat.intercept(b)) b.ttl = 0
           else if (delta > 0 && dist(b, p) < 21 * this.combat.size) {
             b.ttl = 0
-            if (this.gear.block(b)) {
-              pool.release(i)
-              continue
-            }
-            this.hurt(this.foes.find((e) => e.slot === b.owner))
+            this.hurt(this.foes.find((e) => e.slot === b.owner), b)
             if (this.dying) return
           }
         } else {

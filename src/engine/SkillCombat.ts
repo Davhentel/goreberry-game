@@ -417,19 +417,20 @@ export class SkillCombat {
     if (b.crit && v.lord) this.circle('lord', e, 5, 50)
     if (v.prism) this.circle('prism', e, v.prism, 55)
   }
-  death(e: Target) {
+  death(e: Target, healOnKill = true) {
     const v = this.v
-    if (v.snack) this.heal(v.snack)
+    if (healOnKill && v.snack) this.heal(v.snack)
     if (v.shards) this.circle('shards', e, v.shards, 50)
     if (v.puddle) this.fx('puddle', e, 105, 'field', 3, v.puddle)
     if (v.fountain || v.dracula) {
       this.blast('fountain', e, 130, 80)
-      this.heal(v.fountain)
+      if (healOnKill) this.heal(v.fountain)
       if (v.dracula)
         for (const other of this.arena.foes)
           if (other.hp > 0 && dist(other, e) < 260) {
+            const previousHP = other.hp
             this.link('dracula', e, other, 125)
-            this.heal(7)
+            if (healOnKill || other.hp < previousHP) this.heal(7)
           }
     }
     if (this.army < v.undead) {

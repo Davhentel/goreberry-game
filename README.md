@@ -31,9 +31,9 @@ A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ
 | 5. | Győzd le a minibosst! A jutalom a maximális ÉP 35%-ának visszatöltése és legalább Ritka képesség. |
 | 6–8. | Négy káoszhullám, sűrűbb csapdákkal. |
 | 9. | Az elit ellenfelek legyőzése után a Vér-Oltár Epikus vagy Legendás képességet kínál. |
-| 10. | A főboss fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van. |
+| 10. | A főboss fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van; az 500. szintet a háromfázisú pokoli Süti-Sátán zárja a tróntermében. |
 
-Ha a miniboss vagy a főboss szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot.
+Ha a miniboss vagy a főboss szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot. Az alap győzelmi jutalom 2 Lélekszilánk; a kétdarabos Csont-Király szett +20%-ot ad, és a tört rész a futam következő szobájára átvihető. A pályaválasztó új futamra, a harci szünetmenü az aktuális futamra mutatja a jóváírandó egész értéket.
 
 - **Normál, 1–200. szint.** A húsz világ tízszobás fejezetekben követi egymást. A 201. és 401. szinten a világsorrend elölről indul.
 - **Rémlátomás, 201–350. szint.** Minden ellenfél robbanó halált, fagyasztó aurát vagy pajzsot kap. Az Ultimátum fegyver esélye ölésenként 2%-ról 4%-ra nő. A kártyasorsolásban is kétszeres az Ultimátum súlya.
@@ -80,19 +80,19 @@ Mind a kilenc hősnek saját haláljelenete van. A **Beállítások** alatt kika
 
 A 100 képességből választásonként három különböző kártyát kapsz, amíg van elegendő fejleszthető képesség. A **Kezdő Lökés** talent a futam első hulláma előtt is ad egy választást. A **Futam képességei** lista szünetben és az eredményjelzőn mutatja az aktív hatásokat.
 
-| Ritkaság | Alapesély | Mázlista Hullával | Legmagasabb szint |
-| --- | ---: | ---: | ---: |
-| Gyakori | 44% | 39% | 5 |
-| Ritka | 30% | 32% | 5 |
-| Epikus | 16% | 17% | 3 |
-| Legendás | 8% | 9% | 3 |
-| Ultimátum | 2% | 3% | 2 |
+| Ritkaság | Alapesély | Mázlista Hulla 1. szint | Mázlista Hulla 5. szint | Legmagasabb képességszint |
+| --- | ---: | ---: | ---: | ---: |
+| Gyakori | 44% | 39% | 34% | 5 |
+| Ritka | 30% | 32% | 34% | 5 |
+| Epikus | 16% | 17% | 18% | 3 |
+| Legendás | 8% | 9% | 10% | 3 |
+| Ultimátum | 2% | 3% | 4% | 2 |
 
-A sorsoló először a ritkaságot választja ki, majd azon belül egyenlő eséllyel húz a még fejleszthető képességek közül. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla korábbi győzelmi jutalma is megmarad.
+Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmányra továbbra is hat, de Lélekszilánkot nem ad.
 
 - A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza.
 - Ha egy [titkos páros](src/data/evolutions15.ts) mindkét tagja elérte a legmagasabb szintet, a következő választásnál lila-arany **EVOLÚCIÓ** kártya jelenik meg. A két alap hatása megmarad. Egy evolúciót egyszer vehetsz fel.
-- Választásonként egy újrasorsolásra van lehetőség. Az ár a szoba sorszámának százszorosa Aranyfogban, vagy az aktuális ÉP 15%-a egészre felfelé kerekítve. Legalább 1 ÉP-nek maradnia kell. Az újrasorsolás megtartja az evolúciókat.
+- Választásonként egy újrasorsolásra van lehetőség. Kampányban és napi módban az ár a fejezeten belüli szoba (1–10) sorszámának százszorosa Aranyfogban. A Végtelen Mészárszékben az ár 100 Aranyfog szorozva az utoljára teljesített hullámmal, legalább 100 és legfeljebb 50 000 Aranyfog. A vérrel fizetett változat ára az aktuális ÉP 15%-a, egészre felfelé kerekítve. Legalább 1 ÉP-nek maradnia kell. Az újrasorsolás megtartja az evolúciókat.
 - Az **Admin** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
 
 ## Grafikai állományok

@@ -595,7 +595,7 @@ export const weapons100: GearDefinition[] = [
   },
   {
     id: 74,
-    name: 'Cukor-Minigun',
+    name: 'Cukor-Gépágyú',
     slot: 0,
     rarity: 3,
     stats: { attack: 20, rate: 20 },
@@ -619,7 +619,7 @@ export const weapons100: GearDefinition[] = [
   },
   {
     id: 77,
-    name: 'Mecha-Tehén Tőgylézer',
+    name: 'Gép-Tehén Tőgylézer',
     slot: 0,
     rarity: 3,
     stats: { attack: 25, rate: 11 },

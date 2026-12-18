@@ -1,4 +1,5 @@
 import { Characters } from './Characters'
+import { compactBalance, compactBalanceAt, exactBalance } from './data/currencyFormat'
 import { useState, type ReactNode } from 'react'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
@@ -30,7 +31,7 @@ export const tabs = [
   'KÍNZÓ-KOVÁCS',
   'BOLT',
   'BONC-NAPLÓ',
-  'ADMIN',
+  'KEZELŐPULT',
 ]
 export function Icon({ id }: { id: number }) {
   return <img alt="" className="icon" src={asset('ui/tab-' + id + '.png')} />
@@ -62,7 +63,6 @@ export function Panel({
   )
 }
 
-const compactMoney = new Intl.NumberFormat('hu-HU', { notation: 'compact', maximumFractionDigits: 1 })
 export function Money({
   currency,
   amount,
@@ -73,10 +73,10 @@ export function Money({
   compact?: boolean
 }) {
   const name = ['Aranyfog', 'Vérgyémánt', 'Lélekszilánk'][currency]
-  const full = amount.toLocaleString('hu-HU')
-  const shorten = compact && amount >= 1_000_000
+  const full = exactBalance(amount)
+  const shorten = compact && amount >= compactBalanceAt
   return (
-    <span className="money" title={shorten ? full + ' ' + name : undefined}>
+    <span className="money" title={compact ? full + ' ' + name : undefined}>
       <img alt={name} src={asset('ui/' + ['tooth', 'gem', 'shard'][currency] + '.png')} />
       {shorten ? (
         <>
@@ -84,7 +84,7 @@ export function Money({
             {full}
           </span>
           <span className="money-balance-compact" aria-hidden="true">
-            {compactMoney.format(amount)}
+            {compactBalance(amount)}
           </span>
           <span className="sr-only">{full}</span>
         </>
@@ -192,7 +192,7 @@ export function Preferences({ inFight }: { inFight: boolean }) {
           </label>
         )}
         <Switch label="Sebzésszámok" active={s.numbers} click={() => set({ numbers: !s.numbers })} />
-        <Switch label="Képkockaszám (FPS)" active={s.fps} click={() => set({ fps: !s.fps })} />
+        <Switch label="Képkockaszám" active={s.fps} click={() => set({ fps: !s.fps })} />
       </div>
       <div className="row">
         {(['music', 'sound'] as const).map((key) => (
@@ -210,12 +210,12 @@ export function Preferences({ inFight }: { inFight: boolean }) {
         ))}
       </div>
       <div className="row">
-        <button onClick={download}>JSON exportálása</button>
+        <button onClick={download}>Mentés letöltése</button>
         {inFight ? (
           <span>Betöltés a táborban lehetséges.</span>
         ) : (
           <label className="button">
-            JSON importálása
+            Mentés betöltése
             <input
               className="sr-only"
               type="file"

@@ -1,3 +1,5 @@
+import type { enemies } from '../data/enemies'
+
 export const milestones = [
   [50, 'POLGÁRPUKKASZTÓ MÉSZÁRLÁS!'],
   [25, 'Bűnügyi Helyszín!'],
@@ -13,6 +15,7 @@ export class RunStats {
   maxDps = 0
   kills = 0
   bosses = 0
+  minis = 0
   rewardGold = 0
   gems = 0
   shards = 0
@@ -34,9 +37,10 @@ export class RunStats {
   get gold() {
     return this.combo >= 3 ? 1.2 : 1
   }
-  kill(boss = false) {
+  kill(rank: (typeof enemies)[number]['rank'] = 'normal') {
     this.kills++
-    if (boss) this.bosses++
+    if (rank === 'boss') this.bosses++
+    if (rank === 'mini') this.minis++
     this.remaining = 3
     this.combo++
     this.best = Math.max(this.combo, this.best)
@@ -46,15 +50,20 @@ export class RunStats {
     this.gems += gems
     this.shards += shards
   }
+  recordBlood(amount: number, brutality: number) {
+    if (!Number.isFinite(amount) || amount <= 0) return
+    const scale = brutality === 0 ? 0.25 : brutality === 2 ? 2.2 : 1
+    this.blood += amount * 0.001 * scale
+  }
   hit(
     amount: number,
     source = 'Alaptámadás',
-    bloodPerDamage = 0.001,
+    brutality = 1,
     category: DamageCategory = 'other',
   ) {
     if (!Number.isFinite(amount) || amount <= 0) return
     this.total += amount
-    this.blood += amount * bloodPerDamage
+    this.recordBlood(amount, brutality)
     this.categories.set(source, category)
     this.sources.set(source, (this.sources.get(source) ?? 0) + amount)
     this.hits[this.frame] += amount

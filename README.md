@@ -16,32 +16,32 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - A **Mészárlás indítása** az aktuális pályára visz. Az alatta lévő pályanévvel válthatsz szintet.
 - **Archero Automata** módban mozogj a WASD billentyűkkel, a nyilakkal vagy a képernyő bal oldalán húzva az ujjad. A karakter megálláskor a legközelebbi célpontra lő.
 - **Kétkaros** módban egérrel vagy a jobb hüvelykujjaddal célozhatsz mozgás közben is. A kitéréshez használd a szóközt vagy a jobb alsó gombot.
-- Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Admin és a Beállítások panelt.
+- Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Kezelőpult és a Beállítások panelt.
 - A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
-A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A teljes törlés két megerősítés után az adott webhely **teljes localStorage-tartalmát** törli. Azonos GitHub Pages-tartományon lévő más projektek mentéseit is érintheti.
+A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. Az Kezelőpult fülön a **Minden törlése** két megerősítés után kizárólag a Vérbogyó saját `verbogyo` mentését törli, majd alapállapotból újraindítja a játékot. A többi helyi tárolási kulcshoz nem nyúl, akkor sem, ha egy másik játék ugyanazon a GitHub Pages-tartományon fut. A korábban letöltött mentésfájl megmarad.
 
 ## Húsz világ, ötven fejezet
 
-A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ, a csapda és a főboss. A nyilak, a fejezetlista vagy a lenti képek segítségével válthatsz. A pályaképek előnézetek. A harcban a motor külön rajzolja a talajt, a vérnyomokat, az árnyékokat, a takarásban lévő szereplőket és a levegőben mozgó tárgyakat.
+A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ, a csapda és a főellenfél. A nyilak, a fejezetlista vagy a lenti képek segítségével válthatsz. A pályaképek előnézetek. A harcban a motor külön rajzolja a talajt, a vérnyomokat, az árnyékokat, a takarásban lévő szereplőket és a levegőben mozgó tárgyakat.
 
 | Szoba | Feladat és jutalom |
 | --- | --- |
 | 1–4. | Élj túl három hullámot, kerüld el a piros veszélyzónákat! |
-| 5. | Győzd le a minibosst! A jutalom a maximális ÉP 35%-ának visszatöltése és legalább Ritka képesség. |
+| 5. | Győzd le a kisfőellenfelet! A jutalom a maximális ÉP 35%-ának visszatöltése és legalább Ritka képesség. |
 | 6–8. | Négy káoszhullám, sűrűbb csapdákkal. |
 | 9. | Az elit ellenfelek legyőzése után a Vér-Oltár Epikus vagy Legendás képességet kínál. |
-| 10. | A főboss fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van; az 500. szintet a háromfázisú pokoli Süti-Sátán zárja a tróntermében. |
+| 10. | A főellenfél fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van; az 500. szintet a háromfázisú pokoli Süti-Sátán zárja a tróntermében. |
 
-Ha a miniboss vagy a főboss szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot. Az alap győzelmi jutalom 2 Lélekszilánk; a kétdarabos Csont-Király szett +20%-ot ad, és a tört rész a futam következő szobájára átvihető. A pályaválasztó új futamra, a harci szünetmenü az aktuális futamra mutatja a jóváírandó egész értéket.
+Ha a kisfőellenfél vagy a főellenfél szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot. Az alap győzelmi jutalom 2 Lélekszilánk; a kétdarabos Csont-Király szett +20%-ot ad, és a tört rész a futam következő szobájára átvihető. A pályaválasztó új futamra, a harci szünetmenü az aktuális futamra mutatja a jóváírandó egész értéket.
 
 - **Normál, 1–200. szint.** A húsz világ tízszobás fejezetekben követi egymást. A 201. és 401. szinten a világsorrend elölről indul.
 - **Rémlátomás, 201–350. szint.** Minden ellenfél robbanó halált, fagyasztó aurát vagy pajzsot kap. Az Ultimátum fegyver esélye ölésenként 2%-ról 4%-ra nő. A kártyasorsolásban is kétszeres az Ultimátum súlya.
-- **Pokoli Húsdaráló, 351–500. szint.** Dupla miniboss, háromfázisú főbossok és exponenciálisan növekvő ellenséges ÉP és sebzés.
+- **Pokoli Húsdaráló, 351–500. szint.** Dupla kisfőellenfél, háromfázisú főellenfelek és exponenciálisan növekvő ellenséges ÉP és sebzés.
 
 A piros hordók láncban robbannak, 350% TÁM sebzést okoznak és kábítanak. A zöld tartályból kifolyó sav hat másodpercig gyengíti az ellenfeleket, akik a tócsában 50%-kal több sebzést kapnak. A padlókapcsolóra lépve öt sor penge söpör végig a szobán.
 
-Három másodpercen belüli újabb ölés folytatja a vérkombót. Három öléstől +15% támadási sebesség és +20% Aranyfog jár. A futam végén lenyithatod a sebzésbontást. A vérmennyiség becslés a kiosztott sebzés és a brutalitás alapján.
+Három másodpercen belüli újabb ölés folytatja a vérkombót. Három öléstől +15% támadási sebesség és +20% Aranyfog jár. A **Boncolási jelentésben** lenyithatod a fegyverek, képességek és evolúciók sebzésbontását. A legyőzött kisfőellenfeleket és főellenfeleket külön sor mutatja; az összes legyőzött ellenfél száma mindkettőt tartalmazza. A becsült kifolyt vér minden eseménynél az akkor aktív Brutalitás szerint adódik hozzá: **Cuki 0,25×** (a képernyőn konfetti jelzi a találatot), **Brutális 1×**, **Polgárpukkasztó Max 2,2×**. Egy futam közbeni beállításváltás nem írja át a már összegyűlt becslést.
 
 ### Extra módok
 
@@ -50,9 +50,9 @@ Három másodpercen belüli újabb ölés folytatja a vérkombót. Három ölés
 
 ## A kilenc játszható hős
 
-A **Karakter** fülön koppints egy portréra. A nyilakkal négy nézet között válthatsz. A **Bónuszokkal** gomb a felszerelésed és a talentjeid hatását is beleszámítja az értékekbe. Fektetett telefonon a jobb oldali adatlap külön görgethető.
+A **Karakter** fülön koppints egy portréra. A nyilakkal négy nézet között válthatsz. A **Bónuszokkal** gomb a felszerelésed és a adottságaid hatását is beleszámítja az értékekbe. Fektetett telefonon a jobb oldali adatlap külön görgethető.
 
-Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyémántért oldható fel. A vásárlással rögtön ki is választod. Kipróbáláshoz az **Admin** fülön az összes hőst egyszerre feloldhatod.
+Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyémántért oldható fel. A vásárlással rögtön ki is választod. Kipróbáláshoz az **Kezelőpult** fülön az összes hőst egyszerre feloldhatod.
 
 | Hős | Mire figyelj a harcban? |
 | --- | --- |
@@ -78,7 +78,7 @@ Mind a kilenc hősnek saját haláljelenete van. A **Beállítások** alatt kika
 
 ## Képességek és evolúciók
 
-A 100 képességből választásonként három különböző kártyát kapsz, amíg van elegendő fejleszthető képesség. A **Kezdő Lökés** talent a futam első hulláma előtt is ad egy választást. A **Futam képességei** lista szünetben és az eredményjelzőn mutatja az aktív hatásokat.
+A 100 képességből választásonként három különböző kártyát kapsz, amíg van elegendő fejleszthető képesség. A **Kezdő Lökés** adottság a futam első hulláma előtt is ad egy választást. A **Futam képességei** lista szünetben és az eredményjelzőn mutatja az aktív hatásokat.
 
 | Ritkaság | Alapesély | Mázlista Hulla 1. szint | Mázlista Hulla 5. szint | Legmagasabb képességszint |
 | --- | ---: | ---: | ---: | ---: |
@@ -88,12 +88,12 @@ A 100 képességből választásonként három különböző kártyát kapsz, am
 | Legendás | 8% | 9% | 10% | 3 |
 | Ultimátum | 2% | 3% | 4% | 2 |
 
-Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmányra továbbra is hat, de Lélekszilánkot nem ad.
+Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmány sorsolásánál is számít: szintenként az alapesély további 12%-ával növeli a Ritka, Epikus, Legendás és Ultimátum tárgyak súlyát (5. szinten 1,60×). A Gyakori súlya nem változik. Nem növeli a győzelemért járó Lélekszilánkot.
 
 - A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza.
 - Ha egy [titkos páros](src/data/evolutions15.ts) mindkét tagja elérte a legmagasabb szintet, a következő választásnál lila-arany **EVOLÚCIÓ** kártya jelenik meg. A két alap hatása megmarad. Egy evolúciót egyszer vehetsz fel.
 - Választásonként egy újrasorsolásra van lehetőség. Kampányban és napi módban az ár a fejezeten belüli szoba (1–10) sorszámának százszorosa Aranyfogban. A Végtelen Mészárszékben az ár 100 Aranyfog szorozva az utoljára teljesített hullámmal, legalább 100 és legfeljebb 50 000 Aranyfog. A vérrel fizetett változat ára az aktuális ÉP 15%-a, egészre felfelé kerekítve. Legalább 1 ÉP-nek maradnia kell. Az újrasorsolás megtartja az evolúciókat.
-- Az **Admin** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
+- Az **Kezelőpult** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
 
 ## Grafikai állományok
 
@@ -117,13 +117,15 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, a hősök 36 nézetét, a feloldást mindkét pénznemmel, az irányítást, a harcot, az Admin funkciókat, a mentést és a törlést.
+A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, a hősök 36 nézetét, a feloldást mindkét pénznemmel, az irányítást, a harcot, az Kezelőpult funkciókat, a mentést és a törlést.
 
 ```sh
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/smoke.py
 python3 tests/worlds.py
+python3 tests/visual_fix_browser.py
+python3 tests/phase6_browser.py
 ```
 
 Ha a rendszerben már van `chromium`, a böngésző telepítése kihagyható. Másik kiszolgáló használatához az `URL` változóban add meg a teljes címet a `/goreberry-game/` végződéssel.

@@ -66,7 +66,7 @@ def run(browser, url):
     victory()
     assert state()["shards"] == 24
     tap("Következő szint")
-    page.get_by_role("button", name="Szünet / Admin").tap()
+    page.get_by_role("button", name="Szünet / Kezelőpult").tap()
     page.get_by_text("Győzelemért 2 Vérgyémánt és 3 Lélekszilánk.").wait_for()
     tap("Folytatás")
     victory()

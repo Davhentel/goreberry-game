@@ -28,7 +28,7 @@ def inspect(page, width, height):
     if width > height:
         assert all(not n["cropped"] for n in nav), (width, height, nav)
     if width > height and height <= 520:
-        assert all(n["h"] >= 42 for n in nav), (width, height, nav)
+        assert all(min(n["w"], n["h"]) >= 44 for n in nav), (width, height, nav)
     assert page.locator(".currencies, .currencies button").evaluate_all(
         "els => els.every(e=>e.scrollWidth-e.clientWidth<=1)"
     ), (width, height, "valuták")
@@ -39,8 +39,10 @@ def inspect(page, width, height):
     if width <= 840:
         assert page.locator(".money-balance-compact").first.is_visible()
     def tab(i):
-        page.locator("nav button").nth(i).click()
+        icon = page.locator("nav button img").nth(i).bounding_box()
+        page.touchscreen.tap(icon["x"] + icon["width"] / 2, icon["y"] + 1)
         page.locator(".panel .scroll").wait_for()
+        assert page.locator("nav button").nth(i).evaluate("e => e.classList.contains('active')")
         assert page.locator(".panel .scroll").evaluate("e => e.scrollWidth-e.clientWidth<=1"), (
             width, height, i,
         )
@@ -103,6 +105,7 @@ with sync_playwright() as pw:
         page.goto(URL)
         for width, height in SIZES:
             inspect(page, width, height)
+        assert page.locator(".currencies .money").first.get_attribute("title") == "1\xa0000\xa0000\xa0000 Aranyfog"
         page.set_viewport_size({"width": 667, "height": 375})
         page.locator(".launch").tap()
         page.locator(".draft").wait_for()
@@ -114,4 +117,44 @@ with sync_playwright() as pw:
         })""")
         if SCREENSHOTS:
             page.screenshot(path=str(Path(SCREENSHOTS) / "667-képességválasztó.png"), animations="disabled")
+        page.locator(".draft .choices button").first.tap()
+        page.locator(".hud").wait_for()
+        for width, height in [(667, 375), (568, 320)]:
+            page.set_viewport_size({"width": width, "height": height})
+            pause = page.locator(".hud button")
+            dash = page.locator(".dash")
+            for control in [pause, dash]:
+                bounds = control.bounding_box()
+                assert min(bounds["width"], bounds["height"]) >= 44, (width, height, bounds)
+            pause.tap()
+            page.get_by_role("dialog", name="Szünet").wait_for()
+            page.get_by_role("button", name="Folytatás").tap()
+            page.locator(".hud").wait_for()
+        page.locator(".dash").tap()
+        page.wait_for_function("document.querySelector('.dash')?.disabled === true", timeout=1000)
+        page.close()
+
+        edge = browser.new_page(viewport={"width": 568, "height": 320}, has_touch=True, is_mobile=True)
+        edge.add_init_script("""localStorage.setItem('verbogyo', JSON.stringify({
+          version: 1, gold: 99999, gems: 999999, shards: 999999999
+        }));""")
+        edge.goto(URL)
+        currency = edge.locator(".currencies")
+        currency.wait_for()
+        assert currency.locator(".money").evaluate_all("""els => els.map(el => {
+          const s = el.querySelector('.money-balance-compact')
+          return s ? s.innerText : el.innerText
+        })""") == ["99\xa0999", "999\xa0ezer", "999,9\xa0M"]
+        assert currency.locator(".money").evaluate_all("els => els.map(el => el.title)") == [
+            "99\xa0999 Aranyfog", "999\xa0999 Vérgyémánt", "999\xa0999\xa0999 Lélekszilánk"
+        ]
+        for width, height in [(568, 320), (667, 375)]:
+            edge.set_viewport_size({"width": width, "height": height})
+            assert edge.locator(".currencies, .currencies button").evaluate_all(
+                "els => els.every(e=>e.scrollWidth-e.clientWidth<=1)"
+            ), (width, height, "határértékek")
+            assert edge.locator(".currencies .money").evaluate_all(
+                "els => els.every(e=>getComputedStyle(e).fontVariantNumeric==='tabular-nums')"
+            )
+        edge.close()
     print("Vizuális próbák rendben: 4 méret, menü, tárgykeretek, Bonc-napló és képességikonok.")

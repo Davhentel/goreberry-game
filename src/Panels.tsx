@@ -4,6 +4,7 @@ import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
 import {
   addItem,
+  clearSave,
   getState,
   parseSave,
   update,
@@ -25,7 +26,7 @@ export const tabs = [
   'JÁTÉK',
   'KARAKTER',
   'TÁSKA',
-  'TALENT',
+  'ADOTTSÁGOK',
   'KÍNZÓ-KOVÁCS',
   'BOLT',
   'BONC-NAPLÓ',
@@ -134,7 +135,7 @@ export function Preferences({ inFight }: { inFight: boolean }) {
     <div className="stack">
       <div className="row">
         <h3>Brutalitás</h3>
-        {['Cuki', 'Brutális', 'Polgárpukkasztó Max'].map((name, i) => (
+        {['Cuki', 'Brutális', 'Polgárpukkasztó'].map((name, i) => (
           <button key={i} onClick={() => set({ gore: i })} className={s.gore === i ? 'selected' : ''}>
             {name}
           </button>
@@ -143,7 +144,7 @@ export function Preferences({ inFight }: { inFight: boolean }) {
       <div className="row">
         <h3>Irányítás</h3>
         <button className={!s.twin ? 'selected' : ''} onClick={() => set({ twin: false })}>
-          Archero Automata
+          Önműködő lövés
         </button>
         <button className={s.twin ? 'selected' : ''} onClick={() => set({ twin: true })}>
           Kétkaros
@@ -151,13 +152,26 @@ export function Preferences({ inFight }: { inFight: boolean }) {
       </div>
       <p>
         WASD, nyilak vagy bal kar a mozgáshoz.{' '}
-        {s.twin ? 'Célozz az egérrel vagy a jobb karral.' : 'Állj meg az automata lövéshez.'} Szóköz a
-        kitéréshez, Esc a szünethez.
+        {s.twin ? 'Célozz az egérrel vagy a jobb karral.' : 'Állj meg, hogy a hős magától lőjön.'} Szóköz
+        a kitéréshez, Esc a szünethez.
       </p>
       <div className="row">
         <Switch label="Képernyőrázás" active={s.shake} click={() => set({ shake: !s.shake })} />
+        {s.shake && (
+          <label>
+            Képernyőrázás erőssége {s.shakeStrength}%
+            <input
+              type="range"
+              aria-label="Képernyőrázás erőssége"
+              min="0"
+              max="100"
+              value={s.shakeStrength}
+              onChange={(e) => set({ shakeStrength: +e.target.value })}
+            />
+          </label>
+        )}
         <Switch label="Sebzésszámok" active={s.numbers} click={() => set({ numbers: !s.numbers })} />
-        <Switch label="FPS" active={s.fps} click={() => set({ fps: !s.fps })} />
+        <Switch label="Képkockaszám (FPS)" active={s.fps} click={() => set({ fps: !s.fps })} />
       </div>
       <div className="row">
         {(['music', 'sound'] as const).map((key) => (
@@ -165,6 +179,7 @@ export function Preferences({ inFight }: { inFight: boolean }) {
             {key === 'music' ? 'Zene' : 'Hanghatások'} {s[key]}%
             <input
               type="range"
+              aria-label={key === 'music' ? 'Zene hangereje' : 'Hanghatások hangereje'}
               min="0"
               max="100"
               value={s[key]}
@@ -323,7 +338,7 @@ export function Admin({
           Ugrás
         </button>
         <button disabled={!valid} onClick={() => jump(Math.ceil(+level / 10) * 10)}>
-          Főboss-szoba
+          Főellenfél szobája
         </button>
         <span>
           {valid ? worlds[worldIndex(+level)][0] : 'Adj meg egy egész számot 1 és 500 között.'}
@@ -331,7 +346,7 @@ export function Admin({
       </div>
       <div className="row">
         <Switch
-          label="Isten mód"
+          label="Halhatatlanság"
           active={cheats.god}
           click={() => setCheats({ ...cheats, god: !cheats.god })}
         />
@@ -459,7 +474,7 @@ export function Admin({
       )}
       <p role="status">{message}</p>
       <button className="danger" onClick={() => confirmReset(1)}>
-        ☢️ MINDEN TÖRLÉSE (TELJES RESET)
+        ☢️ MINDEN TÖRLÉSE
       </button>
       {reset > 0 && (
         <div className="veil">
@@ -469,7 +484,7 @@ export function Admin({
             <p>
               {reset === 1
                 ? 'Elvesznek a valuták, karakterek, felszerelések és minden haladás.'
-                : 'A böngésző ezen a webhelyen tárolt összes helyi adata végleg törlődik. A játék újraindul.'}
+                : 'A Vérbogyó helyi mentése végleg törlődik, majd a játék újraindul.'}
             </p>
             <div className="row">
               <button autoFocus onClick={() => confirmReset(0)}>
@@ -481,7 +496,7 @@ export function Admin({
                 onClick={() => {
                   if (reset === 1) confirmReset(2)
                   else {
-                    localStorage.clear()
+                    clearSave()
                     location.reload()
                   }
                 }}

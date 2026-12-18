@@ -1,7 +1,7 @@
 import { dotState, type DamageKind } from './Phase5Combat.ts'
 import { AnimationSystem } from '../graphics/AnimationSystem.ts'
 import type { stats } from '../store/gameStore'
-import type { Flash, Pools, Projectile, Shot, Source } from './ObjectPool'
+import type { Flash, Pools, Projectile, Shot } from './ObjectPool'
 
 export type Point = { x: number; y: number }
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -43,7 +43,7 @@ type Arena = {
     target: Target,
     amount: number,
     critical: boolean,
-    source?: Source,
+    source?: string,
     kind?: DamageKind,
     direct?: boolean,
   ) => void
@@ -240,7 +240,7 @@ export class HeroPowers {
     if (b.visited.has(e.slot)) return
     b.visited.add(e.slot)
     if (b.kind === 'centipede') {
-      this.arena.damage(e, b.damage, false, undefined, 'poison')
+      this.arena.damage(e, b.damage, false, this.arena.hero.skill, 'poison')
       return
     }
     if (b.pierce > 0) b.pierce--
@@ -251,7 +251,7 @@ export class HeroPowers {
       for (const other of this.arena.foes) {
         if (other.hp <= 0 || dist(other, e) > 135 + other.r) continue
         this.mark(other)
-        this.arena.damage(other, b.damage, b.crit, undefined, 'burn', true)
+        this.arena.damage(other, b.damage, b.crit, this.arena.hero.skill, 'burn', true)
       }
       return
     }

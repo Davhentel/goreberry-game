@@ -55,15 +55,22 @@ def run(p):
     size(640, 360)
     click(".settings")
     tap("Kétkaros")
-    click(".switch:last-child")
+    p.get_by_role("switch", name="Képkockaszám (FPS)").tap()
+    p.get_by_role("slider", name="Képernyőrázás erőssége").fill("32")
+    assert state()["settings"]["shakeStrength"] == 32
+    p.get_by_role("switch", name="Képernyőrázás").tap()
+    assert p.get_by_role("slider", name="Képernyőrázás erőssége").count() == 0
+    p.get_by_role("switch", name="Képernyőrázás").tap()
+    assert p.get_by_role("slider", name="Képernyőrázás erőssége").input_value() == "32"
     assert state()["settings"]["twin"]
     p.reload()
     click(".settings")
     assert p.locator("button.selected").count() >= 2
+    assert p.get_by_role("slider", name="Képernyőrázás erőssége").input_value() == "32"
     with p.expect_download() as downloaded:
         tap("JSON exportálása")
     assert json.load(open(downloaded.value.path())) == state()
-    tap("Archero Automata")
+    tap("Önműködő lövés")
     p.on("dialog", lambda d: d.accept())
     p.locator("input[type=file]").set_input_files(str(downloaded.value.path()))
     p.get_by_text("Mentés betöltve.").wait_for()
@@ -74,7 +81,7 @@ def run(p):
     tap("Összes karakter feloldása")
     tap("Összes pálya feloldása")
     tap("Mind a 11 Ultimátum Fegyver Hozzáadása")
-    p.get_by_role("switch", name="Isten mód").tap()
+    p.get_by_role("switch", name="Halhatatlanság").tap()
     assert (
         state()["gold"] == 10500
         and state()["unlocked"] == 500
@@ -129,7 +136,7 @@ def run(p):
     tap("Ugrás")
     click(".hud button")
     tap("Beállítások")
-    tap("Archero Automata")
+    tap("Önműködő lövés")
     click('button[aria-label="Bezárás"]')
     tap("Folytatás")
     p.keyboard.down("KeyD")
@@ -153,18 +160,23 @@ def run(p):
         click(".choices button")
     p.get_by_text("Győzelem!").wait_for(timeout=9000)
     assert sum(state()["journal"]) == 15
-    earned = int(p.locator(".dialog .money").first.inner_text())
+    summary = p.get_by_role("dialog", name="Győzelem!")
+    assert summary.get_by_role("heading", name="Sebzés forrásonként").is_visible()
+    assert summary.locator(".run-summary-source").count() > 0
+    gold = summary.locator(".run-summary-loot .gear-currency").filter(has_text="Aranyfog")
+    earned = int("".join(c for c in gold.inner_text() if c.isdigit()))
     assert state()["gold"] == before - 100 + earned
     # Active streaks add 20% per kill, rounded per coin.
     assert expected <= state()["gold"] <= expected + round((expected - before + 100) * .2) + 7
-    tap("A Kínzó-Tábor")
+    tap("Főmenü")
     tab(7)
     tap("10×")
-    tap("Főboss-szoba")
+    tap("Főellenfél szobája")
     p.get_by_text("Győzelem!").wait_for()
     assert state()["journal"][32] == 1
-    tap("A Kínzó-Tábor")
+    tap("Főmenü")
     print("combat ok")
+    p.evaluate("localStorage.setItem('masik-jatek', 'megmarad')")
     tab(7)
     click("button.danger")
     tap("Folytatás")
@@ -175,7 +187,8 @@ def run(p):
     tap("Végleges törlés")
     p.wait_for_selector("nav")
     p.wait_for_timeout(450)
-    assert p.evaluate("localStorage.length") == 0
+    assert p.evaluate("localStorage.getItem('verbogyo')") is None
+    assert p.evaluate("localStorage.getItem('masik-jatek')") == "megmarad"
     p.evaluate("localStorage.setItem('verbogyo','not JSON')")
     p.reload()
     click(".settings")
@@ -231,7 +244,7 @@ def run(p):
     }))""")
     p.reload()
     tab(7)
-    p.get_by_role("switch", name="Isten mód").tap()
+    p.get_by_role("switch", name="Halhatatlanság").tap()
     tap("Képességek")
     assert p.locator(".spawn button").count() == 100
 

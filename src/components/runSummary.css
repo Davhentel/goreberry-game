@@ -1,0 +1,282 @@
+.run-summary {
+  --run-accent: #ff829b;
+  --run-border: #8f4e62;
+  --run-gap: 0.85rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(94vw, 58rem);
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: #ffecd2;
+  background: linear-gradient(160deg, #442138, #241426 55%, #301a2c);
+  border: 2px solid var(--run-border);
+  border-radius: 1.05rem;
+  box-shadow:
+    0 0.58rem 0 #160b16,
+    0 1.25rem 3.2rem #100810cb;
+  text-align: start;
+}
+.run-summary-won {
+  --run-accent: #ffd579;
+  --run-border: #c79353;
+}
+.run-summary-header {
+  display: flex;
+  align-items: center;
+  gap: var(--run-gap);
+  padding: 0.65rem var(--run-gap);
+  border-bottom: 1px solid var(--run-border);
+  background: linear-gradient(115deg, #6a3545, #402135 72%);
+}
+.run-summary-won .run-summary-header {
+  background: linear-gradient(120deg, #704635, #49263b 80%);
+}
+.run-summary-header .run-summary-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 3.25rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--run-accent);
+  border-radius: 0.75rem;
+  background: #210f20;
+  color: var(--run-accent);
+  box-shadow: inset 0 0 0.95rem #ff99b829;
+}
+.run-summary-mark svg {
+  width: 61%;
+  height: 61%;
+}
+.run-summary-header p {
+  margin: 0;
+  color: var(--run-accent);
+  font-size: 0.73em;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.run-summary-header h2 {
+  margin: 0.1em 0 0;
+  color: #fff0cf;
+  overflow-wrap: anywhere;
+}
+.run-summary-header h2:focus {
+  outline: none;
+}
+.run-summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+  align-items: start;
+  gap: var(--run-gap);
+  padding: var(--run-gap);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-color: #b97b7e #231426;
+  scrollbar-width: thin;
+}
+.run-summary-body:focus-visible {
+  outline: 2px solid var(--run-accent);
+  outline-offset: -2px;
+}
+.run-summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38rem;
+  margin: 0;
+}
+.run-summary-metric {
+  display: grid;
+  gap: 0.24rem;
+  min-width: 0;
+  padding: 0.38rem 0.48rem;
+  border: 1px solid #6f455d;
+  border-radius: 0.45rem;
+  background: #1d1025;
+}
+.run-summary-metric dt {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.79em;
+  font-weight: 800;
+  color: #eeccd4;
+}
+.run-summary-metric dt svg {
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  color: var(--run-accent);
+}
+.run-summary-metric dd {
+  margin: 0;
+  font: 400 1.2em var(--headline);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: #ffdf9a;
+}
+.run-summary-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+  margin-top: 0.55rem;
+  padding: 0.42rem 0.5rem;
+  border-radius: 0.45rem;
+  border: 1px solid #755442;
+  background: #3a2431;
+  color: #ffe599;
+  font-size: 0.81em;
+}
+.run-summary-details {
+  min-width: 0;
+  min-height: 100%;
+  padding: 0.5rem 0.62rem;
+  border-radius: 0.55rem;
+  border: 1px solid #71465d;
+  background: #200f25;
+}
+.run-summary-details h3 {
+  margin: 0;
+  font-size: 1.14em;
+}
+.run-summary-details p {
+  margin: 0.55rem 0;
+  color: #e8c1cf;
+}
+.run-summary-details ol {
+  display: grid;
+  gap: 0.48rem;
+  padding: 0;
+  margin: 0.55rem 0 0;
+  list-style: none;
+}
+.run-summary-details li {
+  --bar-start: #a64e7a;
+  --bar-end: #ff9a9f;
+  min-width: 0;
+}
+.run-summary-details li[data-category='weapon'] {
+  --bar-start: #e66257;
+  --bar-end: #ffbd74;
+}
+.run-summary-details li[data-category='skill'] {
+  --bar-start: #9c58f1;
+  --bar-end: #d7a1ff;
+}
+.run-summary-details li[data-category='evolution'] {
+  --bar-start: #ff9059;
+  --bar-end: #ffde72;
+}
+.run-summary-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.37rem;
+  align-items: baseline;
+  padding-bottom: 0.15rem;
+  font-size: 0.9em;
+}
+.run-summary-source div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-summary-source small {
+  margin-inline-start: 0.35rem;
+  font-size: 0.77em;
+  color: #e3b2c4;
+}
+.run-summary-source > span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #f9d5bd;
+}
+.run-summary-source b {
+  color: #ffe692;
+  margin-inline-start: 0.22em;
+}
+.run-summary-track {
+  height: 0.42rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #452b4a;
+}
+.run-summary-track > span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--bar-start), var(--bar-end));
+}
+.run-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.55rem var(--run-gap);
+  border-top: 1px solid var(--run-border);
+  background: #2c1729;
+}
+.run-summary-actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  padding: 0.3em 0.85em;
+  border: 1px solid #a87d91;
+  border-radius: 0.5rem;
+  box-shadow:
+    inset 0 0.13rem #fff5,
+    inset 0 -0.19rem #210f22;
+  color: #fff1d2;
+  background: linear-gradient(#704563, #482641);
+  touch-action: manipulation;
+}
+.run-summary-actions button svg {
+  width: 1em;
+  height: 1em;
+}
+.run-summary-actions button:focus-visible {
+  outline: 2px solid #fff0b0;
+  outline-offset: 3px;
+}
+.run-summary-actions button.run-summary-retry {
+  border-color: #ffc380;
+  background: linear-gradient(#ffbd6a, #a94d37);
+  color: #22131d;
+  font-weight: 900;
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .run-summary-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .run-summary {
+    --run-gap: 0.55rem;
+    font-size: 0.87rem;
+  }
+  .run-summary-header,
+  .run-summary-actions {
+    padding: 0.4rem var(--run-gap);
+  }
+  .run-summary-header .run-summary-mark {
+    width: 2.45rem;
+  }
+  .run-summary-metrics {
+    gap: 0.26rem;
+  }
+  .run-summary-metric {
+    padding: 0.27rem 0.32rem;
+  }
+  .run-summary-source small {
+    display: inline-block;
+  }
+}
+.run-summary-extra {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

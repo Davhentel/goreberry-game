@@ -1,8 +1,8 @@
 export class GameLoop {
   private frame = 0
   private freeze = 0
-  hitStop() {
-    this.freeze = 0.045
+  hitStop(milliseconds = 45) {
+    this.freeze = Math.max(this.freeze, Math.max(30, Math.min(60, milliseconds)) / 1000)
   }
   private previous = 0
   private remainder = 0

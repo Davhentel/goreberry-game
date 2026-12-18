@@ -23,9 +23,9 @@ def run(page):
 
     def complete():
         while True:
-            page.locator(".choices, .dialog:not(.draft)").first.wait_for()
+            page.locator(".choices, .run-summary").first.wait_for()
             if page.locator(".choices").count() == 0:
-                assert "GYŐZELEM!" in page.inner_text(".dialog").upper(), page.inner_text(".dialog")
+                assert "GYŐZELEM!" in page.inner_text(".run-summary").upper(), page.inner_text(".run-summary")
                 return
             click(".choices button")
 
@@ -46,7 +46,7 @@ def run(page):
         page.set_viewport_size(dict(width=w, height=h))
         assert page.locator(".scroll").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,h)
     page.locator("nav button").nth(7).tap()
-    for switch in ["Isten mód", "Együtéses ölés"]:
+    for switch in ["Halhatatlanság", "Együtéses ölés"]:
         page.get_by_role("switch", name=switch).tap()
     tap("10×")
     jump(355)
@@ -61,24 +61,24 @@ def run(page):
     page.wait_for_selector(".portal")
     assert "Bűnös Kereskedő" in page.inner_text(".portal")
     click(".portal button")
-    assert "Új maximális ÉP" in page.inner_text(".dialog")
-    tap("A Kínzó-Tábor")
+    assert "Új maximális ÉP" in page.inner_text(".run-summary")
+    tap("Főmenü")
     jump(9)
     complete()
     assert "Vér-Oltár" in page.inner_text(".portal")
     click(".portal button")
-    maximum = page.locator(".dialog h3").first.inner_text().split()[-1]
+    maximum = page.get_by_text("Új maximális ÉP", exact=False).inner_text().split()[-1]
     tap("Következő szint")
     page.wait_for_selector(".boss-intro")
     assert f"/ {maximum} ÉP" in page.inner_text(".health")
     complete()
-    tap("A Kínzó-Tábor")
+    tap("Főmenü")
     for level, phases in [(200, 3), (210, 2), (500, 3)]:
         jump(level)
         page.wait_for_selector(".boss-intro")
         assert f"1/{phases}." in page.inner_text(".boss-hp")
         complete()
-        tap("A Kínzó-Tábor")
+        tap("Főmenü")
     print("Miniboss, főboss, alku, oltár és szintváltás rendben.")
     previous = save()
     click(".modes .daily")
@@ -89,9 +89,9 @@ def run(page):
         assert data["gems"] == previous["gems"] + 2 * (i + 1)
         if i < 9:
             tap("Következő szint")
-    assert "Napi kihívás teljesítve!" in page.inner_text(".dialog")
+    assert "Napi kihívás teljesítve!" in page.inner_text(".run-summary")
     assert data["records"]["dailyDps"] > 0
-    tap("A Kínzó-Tábor")
+    tap("Főmenü")
     print("Napi tíz szoba és kétszeres jutalom rendben.")
     click(".modes .endless")
     for wave in range(1, 12):
@@ -100,7 +100,9 @@ def run(page):
         click(".choices button")
     click(".hud button")
     assert "Vidám Óvoda Romjai" in page.inner_text(".dialog")
-    tap("A Kínzó-Tábor")
+    tap("Mészárszék lezárása")
+    page.get_by_role("heading", name="Mészárszék lezárva").wait_for()
+    tap("Főmenü")
     page.reload()
     page.wait_for_selector(".modes")
     assert "11 hullám" in page.inner_text(".endless")
@@ -114,6 +116,6 @@ def run(page):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"))
         run(browser.new_page(has_touch=True, viewport=dict(width=568, height=320)))
         browser.close()

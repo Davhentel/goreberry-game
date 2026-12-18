@@ -212,7 +212,20 @@ nav {
   font-size: clamp(14px, 2.48vmin, 32px);
 }
 .currencies img {
-  height: 1.87em;
+  height: 1.4em;
+  width: 1.4em;
+  flex: none;
+}
+.money-balance-compact {
+  display: none;
+}
+@media (max-width: 840px), (max-height: 520px) and (orientation: landscape) {
+  .money-balance-compact {
+    display: inline;
+  }
+  .money-balance-full {
+    display: none;
+  }
 }
 .square {
   height: 2.4em;
@@ -382,9 +395,9 @@ nav {
   border-radius: 1em 1em 0 0;
   border-bottom: 0;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0.52vw;
-  padding: 1.85dvh 1.3vw 0.5dvh;
+  padding: 0.65dvh 1.3vw 0.5dvh;
   background: linear-gradient(#504052, #221725 30%);
   z-index: 3;
 }
@@ -396,10 +409,15 @@ nav button {
     inset 0 2px 0 #bab2ad,
     0 0 0 1px #796759,
     inset 0 -0.4vmin #27192d;
-  padding: 0 0 0.75dvh;
-  font-size: min(1.66vw, 2.25dvh);
-  align-items: end;
-  white-space: nowrap;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: 0.15em;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.15dvh 0.15em 0.65dvh;
+  font-size: min(1.58vw, 2.08dvh);
+  touch-action: manipulation;
   text-shadow: 0 0.14em #190f21;
   -webkit-text-stroke: 0.14em #190f21;
   paint-order: stroke fill;
@@ -428,12 +446,19 @@ nav .active {
     0 0 1.4vmin #ffbc49,
     inset 0 -0.5vmin #722619;
 }
+nav button > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 nav .icon {
-  position: absolute;
-  top: -19%;
-  height: 77%;
-  width: 80%;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  width: 85%;
   object-fit: contain;
+  object-position: center;
   filter: drop-shadow(0 3px 1px #18091eb0);
 }
 .rotate {
@@ -682,10 +707,12 @@ input[type='search'] {
   justify-content: flex-start;
   overflow-wrap: anywhere;
 }
-.spawn img {
+.spawn > button > .item-icon {
+  flex: none;
   height: 2.7em;
-  width: 3.2em;
+  width: 2.7em;
   object-fit: contain;
+  object-position: center;
 }
 .spawn svg {
   margin-left: auto;
@@ -815,7 +842,7 @@ input[type='search'] {
 }
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --nav: 15dvh;
+    --nav: max(54px, 15dvh);
     --head: 12dvh;
     --edge: 2.2dvh;
     font-size: 13px;
@@ -845,13 +872,13 @@ input[type='search'] {
     height: 82%;
   }
   .logo {
-    top: 1%;
-    height: 25%;
+    top: 13%;
+    height: 17%;
     width: 36%;
   }
   .hero {
-    top: 26%;
-    height: 36%;
+    top: 30%;
+    height: 32%;
   }
   .start {
     top: 64%;
@@ -871,11 +898,11 @@ input[type='search'] {
     width: min(calc(100vw - 2 * var(--inset)), 181dvh);
   }
   nav button {
-    font-size: min(1.7vw, 2.9dvh);
+    font-size: min(1.42vw, 2.7dvh);
   }
   .shade {
     padding-top: 16dvh;
-    padding-bottom: calc(17dvh + env(safe-area-inset-bottom));
+    padding-bottom: calc(max(17dvh, var(--nav) + 2dvh) + env(safe-area-inset-bottom));
   }
   .in-fight {
     padding-block: var(--edge) max(var(--edge), env(safe-area-inset-bottom));
@@ -919,7 +946,7 @@ input[type='search'] {
     font-size: 0.95rem;
   }
   .hud button {
-    height: 3em;
+    height: max(44px, 3em);
   }
   .dialog {
     padding: 0.8em;
@@ -991,16 +1018,13 @@ input[type='search'] {
     font-size: min(3.6vw, 2.2dvh);
   }
   nav {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.6dvh 1vw;
     padding: 1.5dvh 2vw 0.5dvh;
   }
   nav button {
     font-size: min(3.5vw, 1.8dvh);
     padding-bottom: 0.3dvh;
-  }
-  nav .icon {
-    height: 70%;
   }
   .rotate {
     display: flex;

@@ -7,6 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from scipy import ndimage
 
+from boss_silhouettes import write_boss_silhouettes
+
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/art-bible"
 OUT = ROOT / "public/assets"
@@ -88,6 +90,61 @@ def grid(source, folder, start, xs, ys, width, height):
             )
 
 
+def gear_icon(tile, source_width, insets):
+    """Keep the text-free art window and center it without stretching.
+
+    Insets are measured in the same 408px-wide reference coordinates as the
+    grid, not output pixels. Different sheets use different card templates.
+    """
+    left, top, right, bottom = (round(value * source_width / 408) for value in insets)
+    art = tile.crop((left, top, tile.width - right, tile.height - bottom)).convert("RGBA")
+    art.thumbnail((184, 184), Image.Resampling.LANCZOS)
+    mask = Image.new("L", art.size)
+    radius = max(3, round(min(art.size) * 0.075))
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (1, 1, art.width - 2, art.height - 2), radius=radius, fill=255
+    )
+    art.putalpha(mask.filter(ImageFilter.GaussianBlur(0.65)))
+    icon = Image.new("RGBA", (192, 192))
+    icon.paste(art, ((192 - art.width) // 2, (192 - art.height) // 2))
+    return icon
+
+
+# Art window insets (left, top, right, bottom) per original sheet.
+# The first two armor sheets put stars below the art; all later sheets
+# put them above/alongside it. The asset numbers stay in sheet order.
+GEAR_INSETS = {
+    "weapons": [(7, 13, 7, 9), (6, 14, 6, 9), (5, 10, 5, 8),
+                (5, 10, 5, 8), (4, 7, 4, 7), (5, 11, 5, 7), (6, 12, 6, 8)],
+    "armors": [(7, 6, 7, 9), (6, 5, 6, 8), (5, 11, 5, 8),
+               (5, 11, 5, 8), (5, 11, 5, 8), (5, 11, 5, 8), (6, 11, 6, 7)],
+}
+
+
+def gear_grid(source, folder, start, layout, insets):
+    xs, ys, width, height = layout
+    for row, y in enumerate(ys):
+        for col, x in enumerate(xs):
+            number = start + row * len(xs) + col
+            tile = cut(source, 408, (x, y, x + width, y + height))
+            bounds = insets
+            if folder == "armors" and number >= 25:
+                # The last five equipment sheets use wide horizontal cards,
+                # but the wearable is centered, with empty gutters on both sides.
+                # Reserve extra width for the winged halo and spaced shoe pairs.
+                if width <= 64:
+                    gutter = 2
+                elif number in (41, 48, 51, 52, 53, 54, 55, 56, 89, 93, 97, 98, 99, 100, 101, 102):
+                    gutter = 8
+                else:
+                    gutter = 12
+                left, top, right, bottom = insets
+                bounds = (left + gutter, top, right + gutter, bottom)
+            gear_icon(tile, source.width, bounds).save(
+                OUT / folder / f"{number}.png", optimize=True
+            )
+
+
 def cards():
     grid(sheet("palyak_1_10"), "biomes", 1, [12, 92, 172, 251, 331], [44, 139], 65, 65)
     grid(
@@ -103,6 +160,7 @@ def cards():
             69,
             70,
         )
+    write_boss_silhouettes(OUT / "bosses")
     # The spacing and number of columns change between volumes.
     weapons = [
         ([30, 119, 208, 297], [44, 104, 163], 81, 56),
@@ -128,7 +186,7 @@ def cards():
     ):
         start = 1
         for i, layout in enumerate(layouts):
-            grid(sheet(f"{name}_{i + 1}"), folder, start, *layout)
+            gear_grid(sheet(f"{name}_{i + 1}"), folder, start, layout, GEAR_INSETS[folder][i])
             start += len(layout[0]) * len(layout[1])
         assert start == 105
 

@@ -50,12 +50,19 @@
     inset 0 0 0 3px #5e2163,
     inset 0 0 0 5px #e4924b;
 }
-.draft .choices button:hover,
 .draft .choices button:focus-visible {
   box-shadow:
     inset 0 0 28px color-mix(in srgb, var(--spark) 30%, transparent),
     0 0 13px var(--spark);
-  transform: translateY(-3px);
+  outline: 2px solid #fff1bd;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .draft .choices button:hover {
+    box-shadow:
+      inset 0 0 28px color-mix(in srgb, var(--spark) 30%, transparent),
+      0 0 13px var(--spark);
+  }
 }
 .draft .choices h3 {
   font-size: 1.28em;
@@ -111,16 +118,12 @@
 }
 .skill-icon img.item-icon {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
   width: 100%;
-  max-width: none;
   height: 100%;
-  transform: translate(-50%, -50%) scale(1.29);
-  object-fit: cover;
-}
-.skill-icon.weapon-art img {
-  transform: translate(-50%, -50%) scale(1.72);
+  object-fit: contain;
+  object-position: center;
+  padding: 9%;
 }
 .draft .skill-icon {
   width: 85%;

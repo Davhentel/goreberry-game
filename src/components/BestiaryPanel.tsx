@@ -199,12 +199,12 @@ export function BestiaryPanel() {
                       key={i}
                       className={done ? 'selected' : ''}
                       disabled={done || kills < count}
-                      onClick={() => {
+                      onClick={async () => {
                         let ok = false
-                        update((s) => {
+                        const saved = await update((s) => {
                           ok = claimJournal(s, id, i)
                         })
-                        if (ok) setNotice(title + ': mérföldkő jutalma átvéve.')
+                        if (saved && ok) setNotice(title + ': mérföldkő jutalma átvéve.')
                       }}
                     >
                       <strong>{count} ölés</strong>

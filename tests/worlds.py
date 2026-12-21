@@ -19,7 +19,7 @@ def run(page):
         page.locator(selector).first.tap()
 
     def save():
-        return page.evaluate("JSON.parse(localStorage.verbogyo)")
+        return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.verbogyo))")
 
     def complete():
         while True:

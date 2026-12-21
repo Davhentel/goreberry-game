@@ -39,26 +39,31 @@ export function ShopPanel() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [date])
-  const open = (id: number) => {
+  const open = async (id: number) => {
     let result = -1
-    update((s) => {
-      result = openChest(s, id)
-    })
-    if (result < 0) return
+    if (
+      !(await update((s) => {
+        result = openChest(s, id)
+      })) ||
+      result < 0
+    )
+      return
     const tier = rarity(result)
     audioSynth.play(tier === 4 ? 'ultimatum' : tier === 3 ? 'legendary' : 'chest')
     setLast(result)
     setSequence((n) => n + 1)
     setNotice('A ládában ez lapult: ' + items[result] + ' (' + ranks[rarity(result)] + ').')
   }
-  const buy = (id: number) => {
+  const buy = async (id: number) => {
     let ok = false
     const now = new Date()
     if (now.toDateString() !== date.toDateString()) setDate(now)
-    update((s) => {
+    const saved = await update((s) => {
       ok = buyDailyItem(s, id, now)
     })
-    setNotice(ok ? 'A táskába került: ' + items[id] + '.' : 'Az ajánlatot nem sikerült megvenni.')
+    setNotice(
+      saved && ok ? 'A táskába került: ' + items[id] + '.' : 'Az ajánlatot nem sikerült megvenni.',
+    )
   }
   return (
     <div className="phase5-panel">

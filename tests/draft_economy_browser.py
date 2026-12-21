@@ -34,11 +34,11 @@ def run(browser, mode, level, talent, gold, expected_price, expected_rank):
     numbers = "".join(c for c in button.inner_text() if c.isdigit())
     assert int(numbers) == expected_price, (mode, level, numbers, expected_price)
     def current_gold():
-        return page.evaluate("JSON.parse(localStorage.verbogyo).gold")
+        return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.verbogyo).gold)")
     if gold >= expected_price:
         button.tap()
         assert current_gold() == gold - expected_price
-        assert draft.locator(".row button").count() == 0
+        draft.locator(".row button").first.wait_for(state="detached")
     else:
         assert button.is_disabled()
         assert current_gold() == gold

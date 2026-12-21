@@ -1,12 +1,16 @@
 import { Characters } from './Characters'
 import { compactBalance, compactBalanceAt, exactBalance } from './data/currencyFormat'
-import { useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useModalFocus } from './components/useModalFocus'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
 import {
   addItem,
   clearSave,
   getState,
+  getSaveToken,
+  exportSave,
+  updateSettings,
   parseSave,
   update,
   useGame,
@@ -47,11 +51,18 @@ export function Panel({
   children: ReactNode
   icon?: number
 }) {
+  const titleId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+  }, [title])
   return (
-    <section className="panel" role="dialog" aria-label={title}>
+    <section className="panel" role="dialog" aria-labelledby={titleId}>
       <header>
         {icon !== undefined && <Icon id={icon} />}
-        <h2>{title}</h2>
+        <h2 id={titleId} ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
         <button aria-label="Bezárás" className="square" onClick={close}>
           <X />
         </button>
@@ -128,12 +139,12 @@ function Switch({ label, active, click }: { label: string; active: boolean; clic
 
 export function Preferences({ inFight }: { inFight: boolean }) {
   const s = useGame().settings
-  const set = (settings: Partial<Settings>) => update((g) => Object.assign(g.settings, settings))
+  const set = (settings: Partial<Settings>) => updateSettings(settings)
   const [message, notify] = useState('')
   function download() {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(getState(), null, 2)], { type: 'application/json' }),
-    )
+    const raw = exportSave()
+    if (raw === null) return
+    const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
     a.download = 'verbogyo-mentes.json'
@@ -144,9 +155,10 @@ export function Preferences({ inFight }: { inFight: boolean }) {
     try {
       if (file.size > 1000000) throw Error()
       const parsed = parseSave(await file.text())
+      const expected = getSaveToken()
       if (confirm('Felülírod a jelenlegi mentést a kiválasztott fájllal?')) {
-        write(parsed)
-        notify('Mentés betöltve.')
+        if (await write(parsed, expected)) notify('Mentés betöltve.')
+        else notify('A mentés betöltése nem sikerült. Próbáld újra.')
       }
     } catch {
       notify('Hibás mentés. A jelenlegi állás megmaradt.')
@@ -253,6 +265,19 @@ export function Admin({
   const [search, query] = useState('')
   const [message, notify] = useState('')
   const [reset, confirmReset] = useState(0)
+  const resetTrigger = useRef<HTMLButtonElement>(null)
+  const resetModal = useRef<HTMLDivElement>(null)
+  const cancelReset = useRef<HTMLButtonElement>(null)
+  const resetTitle = useId()
+  const resetToken = useRef<string | null>(null)
+  const resetBusy = useRef(false)
+  const closeReset = () => confirmReset(0)
+  const wasReset = useRef(false)
+  useModalFocus(resetModal, cancelReset, closeReset, reset)
+  useLayoutEffect(() => {
+    if (!reset && wasReset.current) resetTrigger.current?.focus({ preventScroll: true })
+    wasReset.current = reset > 0
+  }, [reset])
   const [categoryFilter, setCategoryFilter] = useState(-1)
   const [selectedItem, setSelectedItem] = useState(-1)
   const itemMatches = itemData.filter(
@@ -278,8 +303,8 @@ export function Admin({
         {buttons.map(([key, n, i]) => (
           <button
             key={key + n}
-            onClick={() => {
-              update((g) => (g[key] = Math.min(1_000_000_000, g[key] + n)))
+            onClick={async () => {
+              if (!(await update((g) => (g[key] = Math.min(1_000_000_000, g[key] + n))))) return
               notify(
                 'Hozzáadva · ' +
                   getState()[key].toLocaleString('hu-HU') +
@@ -317,20 +342,26 @@ export function Admin({
           )}
         </button>
         <button
-          onClick={() => {
-            update((g) => {
-              for (const i of itemData) if (i.slot === 0 && i.rarity === 4) addItem(g, i.id)
-            })
+          onClick={async () => {
+            if (
+              !(await update((g) => {
+                for (const i of itemData) if (i.slot === 0 && i.rarity === 4) addItem(g, i.id)
+              }))
+            )
+              return
             notify('11 Ultimátum fegyver hozzáadva.')
           }}
         >
           Mind a 11 Ultimátum Fegyver Hozzáadása
         </button>
         <button
-          onClick={() => {
-            update((g) => {
-              for (const i of itemData) if (i.slot > 0 && i.rarity === 4) addItem(g, i.id)
-            })
+          onClick={async () => {
+            if (
+              !(await update((g) => {
+                for (const i of itemData) if (i.slot > 0 && i.rarity === 4) addItem(g, i.id)
+              }))
+            )
+              return
             notify('Mind a 20 Ultimátum felszerelés hozzáadva.')
           }}
         >
@@ -441,9 +472,8 @@ export function Admin({
           </select>
           <button
             disabled={!grantItem}
-            onClick={() => {
-              if (!grantItem) return
-              update((g) => addItem(g, grantItem.id))
+            onClick={async () => {
+              if (!grantItem || !(await update((g) => addItem(g, grantItem.id)))) return
               notify('Hozzáadva · ' + grantItem.name)
             }}
           >
@@ -466,9 +496,10 @@ export function Admin({
               <button
                 key={id}
                 disabled={full}
-                onClick={() => {
-                  if (!c) update((g) => addItem(g, id))
-                  else if (!grant(c.id)) return
+                onClick={async () => {
+                  if (!c) {
+                    if (!(await update((g) => addItem(g, id)))) return
+                  } else if (!grant(c.id)) return
                   notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
                 }}
               >
@@ -494,31 +525,50 @@ export function Admin({
         </div>
       )}
       <p role="status">{message}</p>
-      <button className="danger" onClick={() => confirmReset(1)}>
+      <button
+        ref={resetTrigger}
+        className="danger"
+        onClick={() => {
+          resetToken.current = getSaveToken()
+          confirmReset(1)
+        }}
+      >
         ☢️ MINDEN TÖRLÉSE
       </button>
       {reset > 0 && (
         <div className="veil">
-          <div className="dialog" role="alertdialog" aria-modal="true">
+          <div
+            ref={resetModal}
+            className="dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={resetTitle}
+          >
             <Trash2 size={40} />
-            <h2>{reset === 1 ? 'Minden mentést törölsz?' : 'Utolsó figyelmeztetés!'}</h2>
+            <h2 id={resetTitle}>{reset === 1 ? 'Minden mentést törölsz?' : 'Utolsó figyelmeztetés!'}</h2>
             <p>
               {reset === 1
                 ? 'Elvesznek a valuták, karakterek, felszerelések és minden haladás.'
                 : 'A Vérbogyó helyi mentése végleg törlődik, majd a játék újraindul.'}
             </p>
             <div className="row">
-              <button autoFocus onClick={() => confirmReset(0)}>
+              <button ref={cancelReset} onClick={closeReset}>
                 Mégse
               </button>
               <button
                 key={reset}
                 className="danger"
-                onClick={() => {
+                onClick={async () => {
+                  if (resetBusy.current) return
                   if (reset === 1) confirmReset(2)
                   else {
-                    clearSave()
-                    location.reload()
+                    resetBusy.current = true
+                    try {
+                      if (await clearSave(resetToken.current)) location.reload()
+                      else closeReset()
+                    } finally {
+                      resetBusy.current = false
+                    }
                   }
                 }}
               >

@@ -23,7 +23,7 @@ def run(p):
         p.locator(css).first.tap()
 
     def state():
-        return p.evaluate("JSON.parse(localStorage.getItem('verbogyo'))")
+        return p.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.getItem('verbogyo')))")
 
     def tab(n):
         p.locator("nav button").nth(n).tap()
@@ -59,18 +59,21 @@ def run(p):
     p.get_by_role("slider", name="Képernyőrázás erőssége").fill("32")
     assert state()["settings"]["shakeStrength"] == 32
     p.get_by_role("switch", name="Képernyőrázás").tap()
-    assert p.get_by_role("slider", name="Képernyőrázás erőssége").count() == 0
+    p.get_by_role("slider", name="Képernyőrázás erőssége").wait_for(state="detached")
     p.get_by_role("switch", name="Képernyőrázás").tap()
+    p.get_by_role("slider", name="Képernyőrázás erőssége").wait_for()
     assert p.get_by_role("slider", name="Képernyőrázás erőssége").input_value() == "32"
     assert state()["settings"]["twin"]
     p.reload()
     click(".settings")
     assert p.locator("button.selected").count() >= 2
+    p.get_by_role("slider", name="Képernyőrázás erőssége").wait_for()
     assert p.get_by_role("slider", name="Képernyőrázás erőssége").input_value() == "32"
     with p.expect_download() as downloaded:
         tap("Mentés letöltése")
     assert json.load(open(downloaded.value.path())) == state()
     tap("Önműködő lövés")
+    assert state()["settings"]["twin"] is False
     p.on("dialog", lambda d: d.accept())
     p.locator("input[type=file]").set_input_files(str(downloaded.value.path()))
     p.get_by_text("Mentés betöltve.").wait_for()
@@ -153,7 +156,7 @@ def run(p):
         if enemies == 6:
             p.wait_for_selector(".choices", timeout=9000)
             click(".draft .row button:last-child")
-        assert p.locator(".draft .row button").count() == 0
+        p.locator(".draft .row button").first.wait_for(state="detached")
         name = p.locator(".choices h3").first.text_content()
         bonus += {"Aranyfog-Éhség": 1, "Mohó Ördög Alkuja": 3}.get(name, 0)
         expected += enemies * (10 + bonus)
@@ -191,11 +194,16 @@ def run(p):
     assert p.evaluate("localStorage.getItem('masik-jatek')") == "megmarad"
     p.evaluate("localStorage.setItem('verbogyo','not JSON')")
     p.reload()
+    modal = p.get_by_role("alertdialog", name="Mentés helyreállítása")
+    modal.wait_for()
+    assert p.evaluate("localStorage.getItem('verbogyo')") == 'not JSON'
+    modal.get_by_role("button", name="Új tiszta profil indítása (jóváhagyva)").tap()
+    modal.wait_for(state="detached")
     click(".settings")
     tap("Kétkaros")
     assert state()["version"] == 2 and state()["unlocked"] == 1
     print("reset and corrupt save ok")
-    p.evaluate("""localStorage.setItem("verbogyo", JSON.stringify({
+    p.evaluate("""localStorage.removeItem("verbogyo_save_guard"); localStorage.setItem("verbogyo", JSON.stringify({
      version:0,currencies:{gold:132},equipped:[0],talents:[0,1],unlockedLevel:700,hero:12,settings:{gore:6}
  }))""")
     p.reload()
@@ -239,7 +247,7 @@ def run(p):
     tap("Bónuszokkal")
     assert int(attack.inner_text()) > 23
     print("character views, purchases and bonuses ok")
-    p.evaluate("""localStorage.setItem("verbogyo", JSON.stringify({
+    p.evaluate("""localStorage.removeItem("verbogyo_save_guard"); localStorage.setItem("verbogyo", JSON.stringify({
         version:1, gold:5000, settings:{sound:0,music:0}, talents:[0,0,0,0,0,0,0,0,0,1]
     }))""")
     p.reload()

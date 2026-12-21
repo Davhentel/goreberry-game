@@ -25,7 +25,7 @@ with sync_playwright() as pw:
             page.locator('nav button').nth(i).tap()
             page.locator('.panel .scroll').wait_for()
         def state():
-            return page.evaluate("JSON.parse(localStorage.getItem('verbogyo'))")
+            return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.getItem('verbogyo')))")
         for width, height in [(568,320), (667,375), (844,390), (1366,768)]:
             page.set_viewport_size({'width':width,'height':height})
             for i in [1,2,3,4,5,6,7]:

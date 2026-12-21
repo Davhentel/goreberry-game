@@ -31,9 +31,8 @@ export function EnchantForge() {
   const [notice, setNotice] = useState('')
   const id = save.bag.includes(picked) ? picked : save.bag[0]
   if (id === undefined) return <p>A táskában nincs kovácsolható tárgy.</p>
-  const run = (fn: Parameters<typeof update>[0], message: string) => {
-    update(fn)
-    setNotice(message)
+  const run = async (fn: Parameters<typeof update>[0], message: string) => {
+    if (await update(fn)) setNotice(message)
   }
   return (
     <div className="phase5-panel">

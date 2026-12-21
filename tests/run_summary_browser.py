@@ -46,7 +46,7 @@ if __name__ == "__main__":
             };
             const totalPerHit = [0.025, 0.125, 0.345];
             for (const [gore, rank] of ['normal', 'mini', 'boss'].entries()) {
-              store.update(s => { s.settings.gore = gore; });
+              await store.update(s => { s.settings.gore = gore; });
               const foe = spawn(rank);
               cheats.kill = true;
               room.hit(foe, 100, false, 'Próba');

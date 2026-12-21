@@ -19,7 +19,7 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Kezelőpult és a Beállítások panelt.
 - A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
-A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. Az Kezelőpult fülön a **Minden törlése** két megerősítés után kizárólag a Vérbogyó saját `verbogyo` mentését törli, majd alapállapotból újraindítja a játékot. A többi helyi tárolási kulcshoz nem nyúl, akkor sem, ha egy másik játék ugyanazon a GitHub Pages-tartományon fut. A korábban letöltött mentésfájl megmarad.
+A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A mentés v2-es sémája a régi mentésekkel kompatibilis; a Web Locks zárolás, revíziószám és íróazonosító megakadályozza az új verziót futtató fülek egymásra írását. A `verbogyo_save_guard` biztonsági példány véd a régi, revízió nélküli verzióból érkező felülírás ellen. Az ilyen régi lapot zárd be és töltsd be az új verziót. A Kezelőpult fülön a **Minden törlése** két megerősítés után eltávolítja a játék saját `verbogyo` kulcsát, a biztonsági példányba pedig üres profilt ír, így egy régebben megnyitott lap nem hozhatja vissza a törölt haladást. Ismeretlen vagy sérült nyers mentés esetén az írás zárolva marad, a nyers adat exportálható, és a `verbogyo_save_quarantine` kulcsban megőrződik. A helyi tároló más alkalmazásokhoz tartozó kulcsaihoz nem nyúl, a korábban letöltött mentésfájl is megmarad. A mentéshez korszerű, Web Locks API-t támogató böngésző szükséges.
 
 ## Húsz világ, ötven fejezet
 
@@ -133,3 +133,12 @@ Ha a rendszerben már van `chromium`, a böngésző telepítése kihagyható. M�
 A `.github/workflows/check.yml` a `main` ágra szánt PR-okon típusellenőrzést, teszteket és buildet futtat.
 
 A GitHubon a **Settings → Pages → Build and deployment → Source** beállítás legyen **GitHub Actions**. A `.github/workflows/deploy.yml` minden `main` ágra küldött változtatásnál típusellenőrzést és buildet futtat, majd a `dist/` mappát publikálja.
+
+### Mentésbiztonsági és fókuszregressziók
+
+A fejlesztői szerveren (`npm run dev -- --host 127.0.0.1 --port 4173`) a
+`python tests/save_focus_browser.py` ellenőrzi a közös helyi mentést két
+független böngészőlapon, a tényleges harci jutalom útvonalát, a nyers mentés
+karanténját/exportját, valamint a normál panelek, a törlési ablak, a szünet és a
+képességválasztó billentyűfókuszát. A PR-ellenőrzés Chromiumban és WebKitben fut;
+sikertelenségnél legfeljebb egy napig őrzi meg a szintetikus teszt képernyőképeit.

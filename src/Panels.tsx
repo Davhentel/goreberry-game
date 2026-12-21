@@ -503,7 +503,7 @@ export function Admin({
                   notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
                 }}
               >
-                {c ? <SkillIcon id={c.icon} /> : <ItemIcon id={id} />}
+                {c ? <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} /> : <ItemIcon id={id} />}
                 <span>
                   {name}
                   {c && (

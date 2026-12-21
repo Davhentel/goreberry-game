@@ -1,5 +1,7 @@
 """Rebuild the PNG atlas from the 24 original JPEG illustrations."""
 
+import argparse
+import json
 from pathlib import Path
 from shutil import copyfile
 
@@ -7,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from scipy import ndimage
 
+from boss_combat_crops import main as write_boss_combat_crops
 from boss_silhouettes import write_boss_silhouettes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,59 +93,50 @@ def grid(source, folder, start, xs, ys, width, height):
             )
 
 
-def gear_icon(tile, source_width, insets):
-    """Keep the text-free art window and center it without stretching.
+# Masks are reviewable contour data, not generated model weights. The vector
+# lattice follows the original tile dimensions: 0 and 1024 are the outer edges.
+GEAR_MASKS = Path(__file__).with_name("gear_masks.json")
 
-    Insets are measured in the same 408px-wide reference coordinates as the
-    grid, not output pixels. Different sheets use different card templates.
-    """
-    left, top, right, bottom = (round(value * source_width / 408) for value in insets)
-    art = tile.crop((left, top, tile.width - right, tile.height - bottom)).convert("RGBA")
-    art.thumbnail((184, 184), Image.Resampling.LANCZOS)
-    mask = Image.new("L", art.size)
-    radius = max(3, round(min(art.size) * 0.075))
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (1, 1, art.width - 2, art.height - 2), radius=radius, fill=255
+
+def gear_icon(tile, contours):
+    """Create a centered subject cutout with ~10% padding along its long axis."""
+    mask = Image.new("L", tile.size)
+    draw = ImageDraw.Draw(mask)
+    for fill, *coords in contours:
+        points = [
+            (round(x * (tile.width - 1) / 1024), round(y * (tile.height - 1) / 1024))
+            for x, y in zip(coords[::2], coords[1::2])
+        ]
+        draw.polygon(points, fill=fill * 255)
+    # Feather only the subpixel edge; keep enclosed holes transparent and
+    # retain linework at the boundary instead of eroding the original drawing.
+    box = mask.getbbox()
+    if not box:
+        raise ValueError("Üres tárgyrajzmaszk")
+    rgba = tile.convert("RGBA")
+    rgba.putalpha(mask.filter(ImageFilter.GaussianBlur(0.7)))
+    x0, y0, x1, y1 = box
+    art = rgba.crop((x0 - 2, y0 - 2, x1 + 2, y1 + 2))
+    scale = 154 / max(art.size)
+    art = art.resize(
+        tuple(max(1, round(n * scale)) for n in art.size), Image.Resampling.LANCZOS
     )
-    art.putalpha(mask.filter(ImageFilter.GaussianBlur(0.65)))
     icon = Image.new("RGBA", (192, 192))
     icon.paste(art, ((192 - art.width) // 2, (192 - art.height) // 2))
     return icon
 
 
-# Art window insets (left, top, right, bottom) per original sheet.
-# The first two armor sheets put stars below the art; all later sheets
-# put them above/alongside it. The asset numbers stay in sheet order.
-GEAR_INSETS = {
-    "weapons": [(7, 13, 7, 9), (6, 14, 6, 9), (5, 10, 5, 8),
-                (5, 10, 5, 8), (4, 7, 4, 7), (5, 11, 5, 7), (6, 12, 6, 8)],
-    "armors": [(7, 6, 7, 9), (6, 5, 6, 8), (5, 11, 5, 8),
-               (5, 11, 5, 8), (5, 11, 5, 8), (5, 11, 5, 8), (6, 11, 6, 7)],
-}
-
-
-def gear_grid(source, folder, start, layout, insets):
+def gear_grid(source, folder, start, layout, masks):
     xs, ys, width, height = layout
     for row, y in enumerate(ys):
         for col, x in enumerate(xs):
             number = start + row * len(xs) + col
             tile = cut(source, 408, (x, y, x + width, y + height))
-            bounds = insets
-            if folder == "armors" and number >= 25:
-                # The last five equipment sheets use wide horizontal cards,
-                # but the wearable is centered, with empty gutters on both sides.
-                # Reserve extra width for the winged halo and spaced shoe pairs.
-                if width <= 64:
-                    gutter = 2
-                elif number in (41, 48, 51, 52, 53, 54, 55, 56, 89, 93, 97, 98, 99, 100, 101, 102):
-                    gutter = 8
-                else:
-                    gutter = 12
-                left, top, right, bottom = insets
-                bounds = (left + gutter, top, right + gutter, bottom)
-            gear_icon(tile, source.width, bounds).save(
-                OUT / folder / f"{number}.png", optimize=True
-            )
+            try:
+                icon = gear_icon(tile, masks[str(number)])
+            except (KeyError, ValueError) as error:
+                raise ValueError(f"Érvénytelen tárgyrajzmaszk: {folder}/{number}") from error
+            icon.save(OUT / folder / f"{number}.png", optimize=True)
 
 
 def cards():
@@ -161,6 +155,11 @@ def cards():
             70,
         )
     write_boss_silhouettes(OUT / "bosses")
+    write_boss_combat_crops()
+
+
+def gear():
+    masks = json.loads(GEAR_MASKS.read_text(encoding="utf-8"))
     # The spacing and number of columns change between volumes.
     weapons = [
         ([30, 119, 208, 297], [44, 104, 163], 81, 56),
@@ -186,7 +185,7 @@ def cards():
     ):
         start = 1
         for i, layout in enumerate(layouts):
-            gear_grid(sheet(f"{name}_{i + 1}"), folder, start, layout, GEAR_INSETS[folder][i])
+            gear_grid(sheet(f"{name}_{i + 1}"), folder, start, layout, masks[folder])
             start += len(layout[0]) * len(layout[1])
         assert start == 105
 
@@ -195,11 +194,15 @@ def menu():
     copyfile(ART / "fomenu.jpg", OUT / "ui/fomenu.jpg")
     source = sheet("fomenu")
 
-    def sprite(name, points):
+    def sprite(name, points, *, parts=(), holes=(), feather=1):
         mask = Image.new("L", source.size)
-        ImageDraw.Draw(mask).polygon([(x * 2, y * 2) for x, y in points], fill=255)
+        draw = ImageDraw.Draw(mask)
+        for outline in (points, *parts):
+            draw.polygon([(round(x * 2), round(y * 2)) for x, y in outline], fill=255)
+        for outline in holes:
+            draw.polygon([(round(x * 2), round(y * 2)) for x, y in outline], fill=0)
         tile = source.copy()
-        tile.putalpha(mask.filter(ImageFilter.GaussianBlur(1)))
+        tile.putalpha(mask.filter(ImageFilter.GaussianBlur(feather)))
         save(tile.crop(mask.getbbox()), "ui", name, 950)
 
     sprite(
@@ -388,8 +391,64 @@ def menu():
             (1046, 712),
         ],
     ]
+    # Source outlines traced on 6× preview crops. Disconnected sparks and
+    # openings must not bring along the grey menu frame.
+    traced = {
+        2: (440, 678, [
+            (
+                '238,258 246,231 266,212 267,192 275,161 287,125 302,103 306,89 316,77 333,70 '
+                '358,70 371,62 394,61 413,64 425,73 434,86 439,101 463,87 479,77 494,78 510,85 '
+                '526,100 534,125 535,159 537,189 542,219 549,246 549,277 542,294 529,306 512,315 '
+                '503,326 478,339 445,346 414,356 372,363 331,360 296,353 269,342 253,326 242,311 '
+                '234,289'
+            ),
+        ]),
+        4: (690, 678, [
+            (
+                '121,207 143,203 188,203 208,195 221,185 241,177 264,185 249,162 246,141 244,103 '
+                '249,91 269,80 291,74 305,87 316,102 403,71 420,63 432,67 440,78 441,93 429,105 '
+                '322,144 333,174 362,174 398,174 426,182 449,192 453,209 446,223 419,234 390,248 '
+                '369,269 362,285 366,295 383,308 402,322 405,352 389,358 359,355 350,343 330,339 '
+                '305,338 285,345 277,359 237,365 220,359 195,335 194,317 204,302 221,295 231,275 '
+                '198,270 173,263 146,249 130,234 119,218'
+            ),
+            (
+                '159,146 170,146 208,164 213,172 207,176 196,174 160,160 155,154'
+            ),
+            (
+                '191,109 200,106 206,111 226,143 228,153 221,154 209,144 188,119 186,113'
+            ),
+        ]),
+        7: (1025, 678, [
+            (
+                '230,308 238,287 251,272 278,244 306,215 316,205 271,161 260,154 250,145 233,119 '
+                '235,102 250,82 262,79 299,103 314,127 356,169 371,156 378,144 379,120 386,99 '
+                '401,81 420,68 444,62 462,64 476,69 477,79 447,117 467,142 476,143 499,120 512,100 '
+                '522,108 530,129 528,151 520,172 509,187 492,201 474,207 439,210 429,219 443,238 '
+                '481,265 502,289 512,310 511,328 501,343 488,354 471,360 452,359 430,345 412,328 '
+                '386,298 370,272 326,320 303,346 280,360 255,363 239,351 229,334'
+            ),
+        ]),
+    }
+    gaps = {
+        2: [[(376, 94), (383, 85), (397, 86), (408, 90), (414, 102), (374, 100)]],
+        7: [[(316, 131), (375, 131), (371, 146), (357, 166)]],
+    }
     for i, points in enumerate(icons):
-        sprite(f"tab-{i}", points)
+        if i not in traced:
+            sprite(f"tab-{i}", points)
+            continue
+        left, top, paths = traced[i]
+        outlines = [
+            [(left + x / 6, top + y / 6) for x, y in
+             (map(int, point.split(",")) for point in path.split())]
+            for path in paths
+        ]
+        holes = [
+            [(left + x / 6, top + y / 6) for x, y in gap]
+            for gap in gaps.get(i, [])
+        ]
+        sprite(f"tab-{i}", outlines[0], parts=outlines[1:], holes=holes, feather=0.45)
 
     # Rebuild the backdrop separately from the interactive HUD and hero.
     bg = cut(source, 1360, (0, 0, 1360, 664))
@@ -432,18 +491,27 @@ def menu():
 
 
 if __name__ == "__main__":
-    for directory in (
-        "characters",
-        "enemies",
-        "bosses",
-        "biomes",
-        "weapons",
-        "armors",
-        "ui",
-    ):
-        (OUT / directory).mkdir(exist_ok=True, parents=True)
-    actors()
-    cards()
-    menu()
+    parser = argparse.ArgumentParser(description=__doc__)
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--gear", action="store_true", help="Rebuild only the two gear packs")
+    only.add_argument("--ui", action="store_true", help="Rebuild only the menu artwork")
+    args = parser.parse_args()
+    if args.gear:
+        for name in ("weapons", "armors"):
+            (OUT / name).mkdir(exist_ok=True, parents=True)
+        gear()
+    elif args.ui:
+        (OUT / "ui").mkdir(exist_ok=True, parents=True)
+        menu()
+    else:
+        for name in ("characters", "enemies", "bosses", "biomes", "weapons", "armors", "ui"):
+            (OUT / name).mkdir(exist_ok=True, parents=True)
+        actors()
+        cards()
+        gear()
+        menu()
     for folder in sorted(OUT.iterdir()):
-        print(folder.name, len(list(folder.iterdir())))
+        if (not args.gear and not args.ui
+            or args.gear and folder.name in ("weapons", "armors")
+            or args.ui and folder.name == "ui"):
+            print(folder.name, len(list(folder.iterdir())))

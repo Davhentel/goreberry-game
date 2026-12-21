@@ -5,11 +5,12 @@ import { width, height, leadSide, articulated, heroRig, slash, joints, type Art 
 import { foeDefeat } from './Defeat'
 import { wings, warning, halo, aura, flying, rolling } from './ActorEffects'
 import { star, ring } from './HeroEffects'
-import { maskBoss } from './BossMasks'
+import { combatCrop, maskBoss } from './BossMasks'
 import { enemyAsset } from '../data/enemies'
 import { asset, heroImage } from '../catalog'
 import { heroes, views } from '../data/characters'
 import type { HeroPowers } from '../engine/HeroPowers'
+import { enemyVariant } from './enemyVariants'
 
 const cache = new Map<string, HTMLImageElement>()
 export function picture(src: string) {
@@ -24,22 +25,25 @@ export function picture(src: string) {
 export function loadHero(id: number) {
   return views.map((view) => picture(heroImage(id, view)))
 }
-const skins = new Map<number, HTMLCanvasElement>()
+const skins = new Map<number, { art: HTMLCanvasElement; source: HTMLImageElement }>()
 export function foeImage(id: number) {
-  const image = picture(asset(enemyAsset(id)))
+  const extended = combatCrop[id - 32]
+    ? picture(asset('bosses/' + (id - 31) + '_combat.png'))
+    : undefined
+  const image = extended?.naturalWidth ? extended : picture(asset(enemyAsset(id)))
   if (id < 32 || !image.naturalWidth) return image
   const saved = skins.get(id)
-  if (saved) return saved
+  if (saved?.source === image) return saved.art
   const canvas = document.createElement('canvas')
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
   const c = canvas.getContext('2d')!
-  if (id < 52) maskBoss(c, image, id - 32)
+  if (id < 52) maskBoss(c, image, id - 32, image === extended)
   else {
-    c.filter = 'hue-rotate(' + (65 + ((id * 47) % 242)) + 'deg) saturate(1.6)'
+    c.filter = enemyVariant(id)?.filter ?? 'none'
     c.drawImage(image, 0, 0)
   }
-  skins.set(id, canvas)
+  skins.set(id, { art: canvas, source: image })
   return canvas
 }
 
@@ -179,7 +183,28 @@ export function sprite(c: CanvasRenderingContext2D, e: Foe, gore: number) {
   overlay(c, image, w, h, '#fff', m.flash)
   c.restore()
   warning(c, e)
+  const badge = enemyVariant(e.id)?.badge
+  if (badge) {
+    c.translate(w * 0.38, -h * 0.41)
+    c.beginPath()
+    c.moveTo(0, -5)
+    c.lineTo(5, 0)
+    c.lineTo(0, 5)
+    c.lineTo(-5, 0)
+    c.closePath()
+    c.fillStyle = badge
+    c.fill()
+    c.strokeStyle = '#211229'
+    c.lineWidth = 1.6
+    c.stroke()
+  }
   c.restore()
+}
+// The bow/arrow and syringe extend well beyond these heroes' stance.
+export function heroBodyAnchor(power: HeroPowers['arena']['hero']['power'], view: number) {
+  if (power === 'split' && view === 3) return 0.38
+  if (power === 'plague' && view === 1) return 0.43
+  return 0.5
 }
 export function paintHero(
   c: CanvasRenderingContext2D,
@@ -210,6 +235,7 @@ export function paintHero(
   if (image.naturalWidth) {
     const w = Math.min(size * 1.48, (size * image.naturalWidth) / image.naturalHeight),
       h = (w * image.naturalHeight) / image.naturalWidth
+    c.translate((0.5 - heroBodyAnchor(hero.power, image === images[view] ? view : 0)) * w, 0)
     heroRig(c, image, w, h, m, hero.power, hero.color, action)
     overlay(c, image, w, h, 'white', m.flash)
   } else if (image.complete) {

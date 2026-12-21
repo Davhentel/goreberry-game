@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { items, ranks, rarity } from '../catalog'
 import { audioSynth } from '../engine/AudioSynth'
 import {
@@ -13,12 +13,21 @@ import {
   useGame,
 } from '../store/gameStore'
 import { Currency, GearDetails } from './phase5Ui'
+import { ChestArtwork } from '../graphics/ChestArtwork'
 
 export function ShopPanel() {
   const save = useGame()
   const [last, setLast] = useState(-1)
+  const [openedTier, setOpenedTier] = useState(-1)
   const [sequence, setSequence] = useState(0)
   const [notice, setNotice] = useState('')
+  const reveal = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (last < 0) return
+    reveal.current?.focus({ preventScroll: true })
+    reveal.current?.scrollIntoView({ block: 'start', inline: 'nearest' })
+  }, [last, sequence])
   const [date, setDate] = useState(() => new Date())
   useEffect(() => {
     const next = new Date(date)
@@ -39,7 +48,7 @@ export function ShopPanel() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [date])
-  const open = async (id: number) => {
+  const open = async (id: number, button: HTMLButtonElement) => {
     let result = -1
     if (
       !(await update((s) => {
@@ -50,6 +59,8 @@ export function ShopPanel() {
       return
     const tier = rarity(result)
     audioSynth.play(tier === 4 ? 'ultimatum' : tier === 3 ? 'legendary' : 'chest')
+    opener.current = button
+    setOpenedTier(id)
     setLast(result)
     setSequence((n) => n + 1)
     setNotice('A ládában ez lapult: ' + items[result] + ' (' + ranks[rarity(result)] + ').')
@@ -74,12 +85,10 @@ export function ShopPanel() {
           <Currency type="shards" amount={save.shards} />
         </span>
       </div>
-      <div className="gear-grid gear-grid-small">
+      <div className="gear-grid gear-grid-small gear-chest-grid">
         {chests.map((chest, i) => (
           <article className={`gear-tile rank${i * 2}${i === 2 ? ' gear-prism' : ''}`} key={chest.name}>
-            <div className="gear-chest" aria-hidden="true">
-              ▰
-            </div>
+            <ChestArtwork tier={i} open={last >= 0 && i === openedTier} />
             <h3>{chest.name}</h3>
             <label className="gear-progress-label">
               Garantált zsákmány számlálója
@@ -92,7 +101,7 @@ export function ShopPanel() {
             <button
               className="gold"
               disabled={save[chest.currency] < chest.cost}
-              onClick={() => open(i)}
+              onClick={(event) => open(i, event.currentTarget)}
             >
               Nyitás · <Currency type={chest.currency} amount={chest.cost} />
             </button>
@@ -100,11 +109,25 @@ export function ShopPanel() {
         ))}
       </div>
       {last >= 0 && (
-        <div className="gear-reveal" key={sequence}>
+        <div
+          className="gear-reveal"
+          key={sequence}
+          ref={reveal}
+          tabIndex={-1}
+          aria-label="A vér-láda zsákmánya"
+        >
           <article className={'gear-tile rank' + rarity(last)}>
+            <ChestArtwork tier={openedTier} open />
             <small>A vér-láda zsákmánya</small>
             <GearDetails id={last} save={save} />
-            <button onClick={() => setLast(-1)}>Elrakás</button>
+            <button
+              onClick={() => {
+                setLast(-1)
+                opener.current?.focus()
+              }}
+            >
+              Elrakás
+            </button>
           </article>
         </div>
       )}

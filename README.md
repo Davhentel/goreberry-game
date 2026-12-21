@@ -106,6 +106,10 @@ npm run assets
 
 A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorrendjét követi. A specifikáció szerinti azonosítókat a `src/graphics/IconRegistry.tsx` rendeli hozzájuk.
 
+A 208 tárgyrajz 192×192 képpontos, valódi átlátszó hátterű, élsimított PNG; a kontúrmaszkok a forráslapokhoz tartoznak, nem a játékbeli tárgyazonosítókhoz. A színes kártyakeretet és a ritkaságot a felület rajzolja. Csak a tárgyképek a `python scripts/slice_assets.py --gear`, csak a menüképek a `python scripts/slice_assets.py --ui` paranccsal állíthatók elő. A Bonc-Napló eredeti főellenfél-portréi és feloldás előtti sziluettjei külön állományok a harci kivágástól. A lézersugarakat a harci motor a támadási állapot alapján rajzolja, nem a harci portré részeként.
+
+A három Vér-Láda nyitott és zárt rajza, valamint a tizenöt evolúció önálló emblémája SVG-ből készül. A másodlagos ellenfelek színváltozata és jelvénye a harctéren és a Bonc-Naplóban ugyanabból a meghatározásból származik.
+
 ## Ellenőrzés és közzététel
 
 Az `npm test` a kilenc hőst, a sorsolási esélyeket, a szinthatárokat, a 15 evolúciós párt, a fizetést, az 500 szint adatait, a 40 főellenfél támadásait, a csapdákat és a harci hatásokat ellenőrzi.

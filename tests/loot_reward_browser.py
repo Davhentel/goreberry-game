@@ -65,7 +65,7 @@ def check(browser, url):
           document.body.appendChild(canvas);
           let final;
           const room=new Room(canvas,()=>({god:false,kill:false,speed:1}),()=>{},s=>{final=s},
-            new SkillSystem(),{mode:'campaign',level:500,trial:{day:1,world:0,mutator:0}});
+            new SkillSystem(Math.random,store.getState().profile),{profileId:store.getState().profile,mode:'campaign',level:500,trial:{day:1,world:0,mutator:0}});
           room.loop.stop();
           const foe=room.foes[0];
           room.awardKill(foe);

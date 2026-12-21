@@ -68,7 +68,7 @@ test('Két tab friss mutációja megőrzi a hőst, a beállítást és a közel 
   assert.equal(get().unlocked, 3)
   assert.equal(get().rev, 4)
   assert.ok(get().writer)
-  const legacy = { ...get(), characters: [0], gold: 500 }
+  const legacy = { ...get(), characters: [0], hero: 0, gold: 500 }
   delete legacy.rev
   delete legacy.writer
   delete legacy.profile
@@ -86,19 +86,26 @@ test('Sérült és ismeretlen mentés karanténja, exportja és jóváhagyott he
     const a = await tab()
     assert.equal(a.getSaveStatus().blocked, true)
     assert.equal(a.getSaveStatus().raw, raw)
-    assert.equal(origin.get('verbogyo_save_quarantine'), raw)
+    await a.flushSaves()
+    assert.ok(JSON.parse(origin.get('verbogyo_save_quarantine')).snapshots.some((s) => s.raw === raw))
     assert.equal(await a.updateSettings({ numbers: false }), false)
     assert.equal(origin.get('verbogyo'), raw)
     assert.equal(await a.recoverFresh(raw), true)
     assert.equal(get().gold, 500)
-    assert.equal(origin.get('verbogyo_save_quarantine'), raw)
+    await a.flushSaves()
+    assert.ok(JSON.parse(origin.get('verbogyo_save_quarantine')).snapshots.some((s) => s.raw === raw))
   }
   const validPrimary = JSON.stringify({ version: 2, gold: 1976 })
   seed(validPrimary)
   origin.set('verbogyo_save_guard', '{broken-guard')
   const b = await tab()
   assert.equal(b.getSaveStatus().raw, '{broken-guard')
-  assert.equal(origin.get('verbogyo_save_quarantine'), '{broken-guard')
+  await b.flushSaves()
+  assert.ok(
+    JSON.parse(origin.get('verbogyo_save_quarantine')).snapshots.some(
+      (s) => s.raw === validPrimary && s.guard === '{broken-guard',
+    ),
+  )
   assert.equal(await b.updateSettings({ numbers: false }), false)
   assert.equal(origin.get('verbogyo'), validPrimary)
 })

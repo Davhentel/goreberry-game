@@ -17,14 +17,14 @@ import {
 import { HeroImage } from './Characters'
 import { MenuArtwork, useIdleHeroPreload } from './components/MenuArtwork'
 import { asset, heroes, worldIndex, worlds } from './catalog'
-import { Room, type Hud, type Screen } from './engine/Room'
+import { Room, ProfileChangedError, type Hud, type Screen } from './engine/Room'
 import { audioSynth } from './engine/AudioSynth'
 import { lowHealthStrength } from './engine/CombatFeedback'
 import { RunSummaryModal } from './components/RunSummaryModal'
 import { ReviveModal } from './components/ReviveModal'
 import { CurrencyBalanceBar } from './components/CurrencyBalanceBar'
 import { SaveRecoveryModal } from './components/SaveRecoveryModal'
-import { update, useGame, getSaveStatus, type Cheats } from './store/gameStore'
+import { update, useGame, getState, getSaveStatus, checkProfile, notifySaveMessage, watch, type Cheats } from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
 import { SkillSystem } from './engine/SkillSystem'
@@ -130,64 +130,162 @@ function App() {
   const cheats = useRef<Cheats>({ god: false, kill: false, speed: 1 })
   const [options, setOptions] = useState(cheats.current)
   const [queued] = useState(() => ({
-    skills: new SkillSystem(),
+    skills: new SkillSystem(Math.random, s.profile),
     carry: undefined as Room['carry'] | undefined,
   }))
-  const current = useRef<Run>({ mode: 'campaign', level: 1, trial: daily() })
-  const launching = useRef(false)
-  async function play(level: number, mode: RunMode = 'campaign', continuing = false, trial = daily()) {
-    if (launching.current || getSaveStatus().blocked) return
-    launching.current = true
+  const current = useRef<Run>({ mode: 'campaign', level: 1, trial: daily(), profileId: s.profile })
+  const observedProfile = useRef(s.profile)
+  const launching = useRef<{ profileId: string } | null>(null)
+  const profileNotice = 'A mentési profil megváltozott egy másik lapon — a korábbi futam lezárult.'
+
+  function discardProfile(profileId: string) {
+    observedProfile.current = profileId
+    launching.current = null
+    engine.current?.destroy()
+    engine.current = null
+    queued.skills = new SkillSystem(Math.random, profileId)
+    queued.carry = undefined
+    current.current = { mode: 'campaign', level: getState().level, trial: daily(), profileId }
+    cheats.current = { god: false, kill: false, speed: 1 }
+    setOptions(cheats.current)
+    // Unmount the previous profile's panels rather than retaining any selected
+    // inventory/forge item, reveal, queued power or destructive confirmation.
+    opener.current = null
+    restorePanel.current = false
+    setPage(0)
+    start(0)
+    setScreen('fight')
+    showHud(undefined)
+    notifySaveMessage(profileNotice)
+  }
+  useLayoutEffect(() => {
+    const syncProfile = () => {
+      const profileId = getState().profile
+      if (observedProfile.current !== profileId) discardProfile(profileId)
+      else if (getSaveStatus().blocked) launching.current = null
+    }
+    const unsubscribe = watch(syncProfile)
+    syncProfile()
+    return unsubscribe
+  }, [])
+
+  async function play(
+    level: number,
+    mode: RunMode = 'campaign',
+    continuing = false,
+    trial = daily(),
+    adminJump = false,
+    expectedRoom?: Room,
+  ) {
+    // Use the profile attached to the rendered initiating view, not whatever
+    // profile happens to be current when the queued lock finally resolves.
+    const profileId = expectedRoom?.profileId ?? s.profile
+    if (
+      launching.current ||
+      !Number.isInteger(level) ||
+      level < 1 ||
+      (mode !== 'endless' && level > 500) ||
+      !checkProfile(profileId) ||
+      (continuing && (!expectedRoom || expectedRoom !== engine.current || !expectedRoom.continues))
+    ) return
+
+    const request = { profileId }
+    launching.current = request
     // Keep audio unlock inside the initiating user gesture, before the save lock waits.
     void audioSynth.unlock()
     try {
-      if (
-        mode === 'campaign' &&
-        !(await update((g) => {
+      if (mode === 'campaign') {
+        let allowed = false
+        const saved = await update((g) => {
+          if (launching.current !== request || getSaveStatus().blocked ||
+              (continuing && expectedRoom !== engine.current)) return
+          if (adminJump) g.unlocked = Math.max(level, g.unlocked)
+          else if (level > g.unlocked) return
           g.level = level
-          g.unlocked = Math.max(level, g.unlocked)
-        }))
-      )
-        return
-      if (continuing && engine.current) {
-        queued.skills = engine.current.skills
-        queued.carry = engine.current.carry
+          allowed = true
+        }, profileId)
+        if (!saved || !allowed) {
+          if (saved && !allowed && getState().profile === profileId && launching.current === request)
+            notifySaveMessage('Ez a szint még nincs feloldva az aktuális mentésben.')
+          return
+        }
       }
-      current.current = { level, mode, trial: continuing ? current.current.trial : trial }
+      if (
+        launching.current !== request ||
+        !checkProfile(profileId) ||
+        (continuing && expectedRoom !== engine.current)
+      ) return
+
+      if (continuing && expectedRoom) {
+        queued.skills = expectedRoom.skills
+        queued.carry = expectedRoom.carry
+      } else {
+        // Only camp grants belonging to this profile may seed a fresh run.
+        if (queued.skills.profileId !== profileId)
+          queued.skills = new SkillSystem(Math.random, profileId)
+        queued.carry = undefined
+      }
+      current.current = { level, mode, trial: continuing && expectedRoom ? expectedRoom.run.trial : trial, profileId }
       open(0)
       setScreen('fight')
       showHud(undefined)
       start((i) => i + 1)
     } finally {
-      launching.current = false
+      if (launching.current === request) launching.current = null
     }
+  }
+  function jumpAdmin(level: number) {
+    return play(level, 'campaign', false, daily(), true)
   }
   function launch(mode: RunMode) {
     const trial = daily()
-    play(mode === 'campaign' ? s.level : mode === 'daily' ? trial.world * 10 + 1 : 1, mode, false, trial)
+    void play(mode === 'campaign' ? s.level : mode === 'daily' ? trial.world * 10 + 1 : 1, mode, false, trial)
   }
   function camp() {
+    launching.current = null
+    engine.current?.destroy()
+    engine.current = null
+    queued.skills = new SkillSystem(Math.random, getState().profile)
+    queued.carry = undefined
     open(0)
     start(0)
     setScreen('fight')
+    showHud(undefined)
   }
   useEffect(() => {
     if (!run || !canvas.current) return
-    const room = new Room(
-      canvas.current,
-      () => cheats.current,
-      showHud,
-      setScreen,
-      queued.skills,
-      current.current,
-      queued.carry,
-    )
-    queued.skills = new SkillSystem()
+    const request = current.current
+    if (!checkProfile(request.profileId) || queued.skills.profileId !== request.profileId ||
+        (queued.carry && queued.carry.profileId !== request.profileId)) {
+      if (observedProfile.current !== getState().profile) discardProfile(getState().profile)
+      else camp()
+      return
+    }
+    let room: Room
+    try {
+      room = new Room(
+        canvas.current,
+        () => cheats.current,
+        showHud,
+        setScreen,
+        queued.skills,
+        request,
+        queued.carry,
+      )
+    } catch (error) {
+      if (!(error instanceof ProfileChangedError)) throw error
+      // Another document can replace storage even between the preceding read
+      // and construction. Abort the launch without leaving a blank arena.
+      if (observedProfile.current !== getState().profile) discardProfile(getState().profile)
+      else camp()
+      return
+    }
+    queued.skills = new SkillSystem(Math.random, request.profileId)
     queued.carry = undefined
     engine.current = room
     return () => {
       room.destroy()
-      engine.current = null
+      if (engine.current === room) engine.current = null
     }
   }, [run])
   useEffect(() => {
@@ -434,10 +532,12 @@ function App() {
                     categories={game.stats.categories}
                     onContinue={
                       screen === 'won' && game.continues
-                        ? () => play(game.level + 1, game.run.mode, true)
+                        ? () => play(game.level + 1, game.run.mode, true, game.run.trial, false, game)
                         : undefined
                     }
-                    onRetry={() => launch(current.current.mode)}
+                    onRetry={() => {
+                      if (checkProfile(game.profileId) && engine.current === game) launch(game.run.mode)
+                    }}
                     onMenu={camp}
                   >
                     {screen === 'lost' && <p style={{ color: h.color }}>{h.epitaph}</p>}
@@ -451,7 +551,7 @@ function App() {
         </>
       )}
       {page !== 0 && (
-        <div className={'shade ' + (run ? 'in-fight' : '')}>
+        <div key={s.profile} className={'shade ' + (run ? 'in-fight' : '')}>
           <Panel
             title={page === 8 ? 'BEÁLLÍTÁSOK' : page === 9 ? 'PÁLYAVÁLASZTÓ' : tabs[page]}
             close={() => open(0)}
@@ -463,14 +563,17 @@ function App() {
               <Levels play={play} />
             ) : page === 7 ? (
               <Admin
-                jump={play}
+                jump={jumpAdmin}
                 cheats={options}
                 setCheats={(c) => {
                   cheats.current = c
                   setOptions(c)
                 }}
                 skills={engine.current?.skills ?? queued.skills}
-                grant={(id) => (engine.current ? engine.current.grant(id) : queued.skills.grant(id))}
+                grant={(id) => {
+                  if (!checkProfile(s.profile) || queued.skills.profileId !== s.profile) return false
+                  return engine.current ? engine.current.grant(id) : queued.skills.grant(id)
+                }}
               />
             ) : (
               <Section index={page} />

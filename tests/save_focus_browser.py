@@ -79,13 +79,15 @@ async def near_simultaneous_runs(browser):
           const base = location.pathname.replace(/\\/?$/, '/');
           const { Room } = await import(base + 'src/engine/Room.ts');
           const { SkillSystem } = await import(base + 'src/engine/SkillSystem.ts');
+          const { getState } = await import(base + 'src/store/gameStore.ts');
+          const profileId = getState().profile;
           const canvas = document.createElement('canvas');
           canvas.style.cssText = 'width:640px;height:360px'; document.body.appendChild(canvas);
           const room = new Room(canvas, () => ({god:false,kill:false,speed:1}), () => {}, () => {},
-            new SkillSystem(), {level:1,mode:'campaign',trial:{day:1,world:0,mutator:0}});
-          room.destroy(); // Deterministic fixture: no battle loop, real finish/reward implementation.
+            new SkillSystem(Math.random, profileId), {profileId,level:1,mode:'campaign',trial:{day:1,world:0,mutator:0}});
+          room.loop.stop(); // Deterministic fixture: stop simulation, retain live profile lease.
           room.hud.gold = gold;
-          window.finishFixtureRun = () => room.finish(true);
+          window.finishFixtureRun = async () => { await room.finish(true); room.destroy(); canvas.remove(); };
         }"""
         await asyncio.gather(a.evaluate(prepare, 123), b.evaluate(prepare, 321))
         # Both actual Room.finish calls begin in independent tabs. They must
@@ -116,7 +118,7 @@ async def quarantine(browser, raw, name):
         }""")
         assert result is False
         assert await a.evaluate("localStorage.getItem('verbogyo')") == raw
-        assert await a.evaluate("localStorage.getItem('verbogyo_save_quarantine')") == raw
+        await a.wait_for_function("(raw) => JSON.parse(localStorage.getItem('verbogyo_save_quarantine') || '{}').snapshots?.some(s => s.raw === raw)", arg=raw)
         async with a.expect_download() as download:
             await modal.get_by_role('button', name='Nyers mentés exportálása (JSON)').click()
         file = await (await download.value).path()
@@ -132,7 +134,7 @@ async def quarantine(browser, raw, name):
         await a.locator('.camp').wait_for()
         await expect(modal).to_have_count(0)
         await wait_state(a, 's.version === 2 && s.gold === 500')
-        assert await a.evaluate("localStorage.getItem('verbogyo_save_quarantine')") == raw
+        await a.wait_for_function("(raw) => JSON.parse(localStorage.getItem('verbogyo_save_quarantine') || '{}').snapshots?.some(s => s.raw === raw)", arg=raw)
         assert not errors, errors
     except Exception:
         await evidence(ctx, name)

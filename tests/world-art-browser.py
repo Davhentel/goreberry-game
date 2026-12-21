@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     for level, danger, gore in ((level, danger, gore) for level, danger in ((11, "bricks"), (81, "acid"), (191, "rune")) for gore in range(3)):
         result = page.evaluate(r"""async ({level, danger, gore}) => {
           const base = location.pathname.replace(/\/?$/, '/');
-          const [{ Room }, { SkillSystem }, { update }, { paintZone }] = await Promise.all([
+          const [{ Room }, { SkillSystem }, { update, getState }, { paintZone }] = await Promise.all([
             'engine/Room', 'engine/SkillSystem', 'store/gameStore', 'graphics/ArenaRenderer',
           ].map(p=>import(base + 'src/' + p + '.ts')));
           await update(s => { s.settings.gore = gore; s.settings.shake = false; });
@@ -22,15 +22,17 @@ with sync_playwright() as pw:
           canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:10000';
           document.querySelector('#arena-proof')?.remove();
           document.body.append(canvas);
+          const profileId = getState().profile;
           const room = new Room(canvas, () => ({god:false,kill:false,speed:1}), () => {}, () => {},
-            new SkillSystem(), {level,mode:'campaign',trial:{day:1,world:0,mutator:0}});
-          room.destroy();
+            new SkillSystem(Math.random,profileId), {profileId,level,mode:'campaign',trial:{day:1,world:0,mutator:0}});
+          room.loop.stop();
           await new Promise(r => setTimeout(r, 140));
           const warning = room.arena.add(danger, {x: room.w * 0.58,y:room.h * 0.4}, 57, 1, 2);
           warning.age = 0.4;
           const active = room.arena.add(danger, {x: room.w * 0.35,y:room.h * 0.66}, 53, 1, 2);
           active.age = 1.2;
           room.draw();
+          room.destroy();
           const px = document.createElement('canvas');
           px.width = px.height = 240;
           const c = px.getContext('2d');
@@ -53,12 +55,13 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width":3440,"height":1440})
     geometry = page.evaluate(r"""async () => {
       const base = location.pathname.replace(/\/?$/, '/');
-      const [{ Room }, { SkillSystem }] = await Promise.all(['engine/Room','engine/SkillSystem']
+      const [{ Room }, { SkillSystem }, { getState }] = await Promise.all(['engine/Room','engine/SkillSystem','store/gameStore']
         .map(p => import(base+'src/'+p+'.ts')));
       const c = document.querySelector('#arena-proof');
+      const profileId = getState().profile;
       const room = new Room(c, () => ({god:false,kill:false,speed:1}), () => {}, () => {},
-        new SkillSystem(), {level:1,mode:'endless',trial:{day:1,world:0,mutator:0}});
-      room.destroy();
+        new SkillSystem(Math.random,profileId), {profileId,level:1,mode:'endless',trial:{day:1,world:0,mutator:0}});
+      room.loop.stop();
       const coords = () => JSON.stringify(room.arena.props.map(({x,y,kind})=>({x,y,kind})));
       const first = coords();
       const layouts = [room.room.layout];
@@ -71,6 +74,7 @@ with sync_playwright() as pw:
         room.grant(room.skills.choices[0].id);
       }
       room.draw();
+      room.destroy();
       return {w:room.w,h:room.h,world:room.room.world,layouts,consistent,rebuilt:first!==coords(),
         bounded:room.arena.props.every(p=>p.x>=0 && p.y>=0 && p.x<=room.w && p.y<=room.h)};
     }""")

@@ -62,11 +62,11 @@ def check(browser):
           const {SkillSystem} = await import('./src/engine/SkillSystem.ts');
           const store = await import('./src/store/gameStore.ts');
           const yes = (x,msg) => { if(!x) throw Error(msg) };
-          const make = (mode='campaign',carry,skills=new SkillSystem()) => {
+          const make = (mode='campaign',carry,skills=new SkillSystem(Math.random,store.getState().profile)) => {
             const canvas=document.createElement('canvas');
             canvas.style.cssText='width:568px;height:320px'; document.body.appendChild(canvas);
             const r=new Room(canvas,()=>({god:false,kill:false,speed:1}),()=>{},()=>{},skills,
-              {mode,level:1,trial:{day:1,world:0,mutator:0}},carry);
+              {profileId:store.getState().profile,mode,level:1,trial:{day:1,world:0,mutator:0}},carry);
             r.loop.stop();
             return r;
           };

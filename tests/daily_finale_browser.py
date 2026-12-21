@@ -50,10 +50,10 @@ def check(browser, url):
             const canvas = document.createElement('canvas');
             canvas.style.cssText = 'width:640px;height:360px';
             document.body.appendChild(canvas);
+            const profileId = getState().profile;
             const room = new Room(canvas, () => ({god:false,kill:false,speed:1}),
-              () => {}, () => {}, new SkillSystem(), {mode, level, trial});
-            room.destroy();
-            canvas.remove();
+              () => {}, () => {}, new SkillSystem(Math.random,profileId), {profileId,mode, level, trial});
+            room.loop.stop();
             return room;
           };
           let count = 0;
@@ -69,6 +69,7 @@ def check(browser, url):
             room.trade();
             expect(room.hud.max === originalMax && room.skills.hpFactor === originalFactor &&
               !room.traded, mode + ': Nem folytatható futamban is lehet alkudozni.');
+            room.destroy(); room.canvas.remove();
             count++;
           }
           for (const [mode, level] of [['campaign',490],['daily',today.world*10 + 5],
@@ -81,15 +82,18 @@ def check(browser, url):
             room.trade();
             expect(room.traded && room.skills.hpFactor === originalFactor * 0.75,
               'A folytatható futam alkuja nem működik.');
+            room.destroy(); room.canvas.remove();
             count++;
           }
           const ended = create('endless',1);
           await ended.finish(false,true);
           expect(!ended.offer, 'Végtelen lezárás után alku jelent meg.');
+          ended.destroy(); ended.canvas.remove();
           // A korábbi napi futam késői mentése nem nullázhatja az új nap rekordját.
           await update(s => { s.records.day=today.day; s.records.daily=3; s.records.dailyDps=123; });
           const previous = create('daily', today.world * 10 + 10, {...today, day:today.day-1});
           await previous.finish(true);
+          previous.destroy(); previous.canvas.remove();
           const saved = getState().records;
           expect(saved.day===today.day && saved.daily===3 && saved.dailyDps===123,
             'Egy tegnapi futam visszaírta a mai napi rekordot.');

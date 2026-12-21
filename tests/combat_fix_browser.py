@@ -29,9 +29,10 @@ if __name__ == "__main__":
             const rng = Math.random;
             const expect = (ok, message) => { if (!ok) throw new Error(message); };
             const create = () => {
+              const profileId = store.getState().profile;
               const room = new Room(canvas, () => cheats, () => {}, () => {},
-                new SkillSystem(), { level: 1, mode: 'campaign', trial: { day: 1, world: 0, mutator: 0 } });
-              room.destroy();
+                new SkillSystem(Math.random, profileId), { profileId, level: 1, mode: 'campaign', trial: { day: 1, world: 0, mutator: 0 } });
+              room.loop.stop();
               room.cooldown = 1000;
               room.arena.clock = 1000;
               room.gear.loadout.effects.guard = 0;

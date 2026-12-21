@@ -48,6 +48,7 @@ jobs:
           SCREENSHOT_DIR=test-results/currency-exchange python tests/currency_exchange_browser.py
           python tests/daily_finale_browser.py
           python tests/pause_render_browser.py
+          python tests/phase6_browser.py
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

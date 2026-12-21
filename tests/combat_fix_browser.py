@@ -46,7 +46,7 @@ if __name__ == "__main__":
             };
             try {
               Math.random = () => 0.1;
-              store.update(s => {
+              await store.update(s => {
                 for (const id of sets6[5].pieces) {
                   store.addItem(s, id);
                   s.equipped[itemData[id].slot] = id;
@@ -118,6 +118,7 @@ if __name__ == "__main__":
               const afterWound = credited.hud.hp, originalDamage = credited.stats.total;
               credited.detonate(target);
               credited.detonate(target);
+              await store.flushSaves();
               expect(credited.hud.hp === afterWound && credited.stats.total === originalDamage,
                      'Az önrobbanás a korábban sebzett célpontból életet vagy sebzést könyvelt.');
               expect(credited.stats.combo === 1 && credited.stats.kills === 1 &&

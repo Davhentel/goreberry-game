@@ -9,7 +9,7 @@ import { paintDefeat, detonationTimes } from '../graphics/Defeat'
 import { halo, drawFragments } from '../graphics/ActorEffects'
 import { enemies } from '../data/enemies'
 import { asset, items, rarity } from '../catalog'
-import { addItem, getState, stats, update, type Cheats } from '../store/gameStore'
+import { addItem, getState, stats, update, type Cheats, type Save } from '../store/gameStore'
 import { picture, paintHero, loadHero, foeImage } from '../graphics/SpriteRenderer'
 import {
   ArenaRenderer,
@@ -29,7 +29,7 @@ import { TouchControls } from './TouchControls'
 import { createPools, ObjectPool, type Projectile } from './ObjectPool'
 import { DecalCanvas } from './DecalCanvas'
 import { GameLoop } from './GameLoop'
-import { SkillSystem, cards } from './SkillSystem'
+import { SkillSystem, cards, goldPrice } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
 import { resolveProtection, resolveSelfDetonation } from './CombatResolution'
 import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
@@ -363,15 +363,33 @@ export class Room {
     audioSynth.play(card.tier >= 4 ? 'ultimatum' : card.tier === 3 ? 'legendary' : 'levelup')
     return true
   }
-  reroll(blood: boolean) {
-    if (this.mode !== 'draft') return
-    const cost = this.skills.reroll(blood, this.draftRoom, this.hud.hp, getState().gold)
-    if (!cost) return
-    if (cost.gold)
-      update((s) => {
-        s.gold -= cost.gold
-      })
-    this.hud.hp -= cost.hp
+  private rerollPending = false
+  async reroll(blood: boolean) {
+    if (this.mode !== 'draft' || this.rerollPending || !this.skills.canReroll) return
+    if (!blood) {
+      this.rerollPending = true
+      let paid = false
+      const price = goldPrice(this.draftRoom)
+      const saved = await update((s) => {
+        if (s.gold >= price && this.mode === 'draft' && this.skills.canReroll) {
+          s.gold -= price
+          paid = true
+        }
+      }, this.state.profile)
+      this.rerollPending = false
+      if (!saved || !paid) return
+      const result = this.skills.reroll(false, this.draftRoom, this.hud.hp, price)
+      if (!result) {
+        await update((s) => {
+          s.gold += price
+        }, this.state.profile)
+        return
+      }
+    } else {
+      const result = this.skills.reroll(true, this.draftRoom, this.hud.hp, getState().gold)
+      if (!result) return
+      this.hud.hp -= result.hp
+    }
     this.onHud({ ...this.hud })
   }
   trade() {
@@ -534,18 +552,18 @@ export class Room {
     const rank = enemies[e.id].rank
     this.hud.kills++
     this.stats.kill(rank)
-    update((s) => {
+    const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
+    const candidates = lootPools[tier]
+    const id = candidates?.length ? candidates[Math.floor(Math.random() * candidates.length)] : -1
+    void update((s) => {
       s.journal[e.id]++
-      const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
-      const candidates = lootPools[tier]
-      if (candidates?.length) {
-        const id = candidates[Math.floor(Math.random() * candidates.length)]
-        addItem(s, id)
-        this.drops.push(items[id])
-        if (tier >= 3) {
-          this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
-          audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
-        }
+      if (id >= 0) addItem(s, id)
+    }, this.state.profile).then((saved) => {
+      if (!saved || id < 0) return
+      this.drops.push(items[id])
+      if (tier >= 3) {
+        this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
+        audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
       }
     })
     const coin = this.pools.Pickups.take()
@@ -571,7 +589,9 @@ export class Room {
       {
         evade: () =>
           this.powers.dodge(false) ||
-          (this.hero.power !== 'dodge' && this.hero.evasion > 0 && Math.random() * 100 < this.hero.evasion),
+          (this.hero.power !== 'dodge' &&
+            this.hero.evasion > 0 &&
+            Math.random() * 100 < this.hero.evasion),
         protected: () => this.combat.protected,
         guard: () => this.gear.guard(),
         bone: () => !!projectile && this.gear.block(projectile),
@@ -627,41 +647,45 @@ export class Room {
       }
     }
   }
-  private record(cleared: number) {
-    update((s) => {
-      const r = s.records
-      if (this.endless) {
-        r.waves = Math.max(r.waves, cleared)
-        r.maxDps = Math.max(r.maxDps, this.stats.maxDps)
+  private recordInto(s: Save, cleared: number, maxDps: number) {
+    const r = s.records
+    if (this.endless) {
+      r.waves = Math.max(r.waves, cleared)
+      r.maxDps = Math.max(r.maxDps, maxDps)
+    }
+    if (this.isDaily) {
+      if (r.day !== this.run.trial.day) {
+        r.day = this.run.trial.day
+        r.daily = r.dailyDps = 0
       }
-      if (this.isDaily) {
-        if (r.day !== this.run.trial.day) {
-          r.day = this.run.trial.day
-          r.daily = r.dailyDps = 0
-        }
-        r.daily = Math.max(r.daily, cleared)
-        r.dailyDps = Math.max(r.dailyDps, this.stats.maxDps)
-      }
-    })
+      r.daily = Math.max(r.daily, cleared)
+      r.dailyDps = Math.max(r.dailyDps, maxDps)
+    }
   }
-  private finish(won: boolean, ended = false) {
+  private record(cleared: number) {
+    const maxDps = this.stats.maxDps
+    return update((s) => this.recordInto(s, cleared, maxDps), this.state.profile)
+  }
+  private async finish(won: boolean, ended = false) {
     if (this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended') return
+    this.mode = ended ? 'ended' : won ? 'won' : 'lost'
     if (won) this.healRoom()
     if (won && this.hud.max > 1) {
       if (this.room.elite) this.offer = this.skills.offer(2, 3)
       else if (this.unhurt && (this.room.boss || this.room.mini)) this.offer = this.skills.offer(3, 4)
     }
-    if (this.isDaily || this.endless)
-      this.record(this.endless ? this.hud.wave - 1 : this.room.room - (won ? 0 : 1))
+    const cleared = this.endless ? this.hud.wave - 1 : this.room.room - (won ? 0 : 1)
+    const maxDps = this.stats.maxDps
     const reward = won ? this.expectedVictoryReward : roomVictoryReward('endless', 0, this.shardFifths)
     this.shardFifths = reward.carriedFifths
-    update((s) => {
+    const saved = await update((s) => {
+      this.recordInto(s, cleared, maxDps)
       s.gold += this.hud.gold
       s.shards += reward.shards
       s.gems += reward.gems
       if (won && !this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
-    })
-    this.stats.reward(this.hud.gold, reward.gems, reward.shards)
+    }, this.state.profile)
+    if (saved) this.stats.reward(this.hud.gold, reward.gems, reward.shards)
     audioSynth.play(won || ended ? 'victory' : 'defeat')
     this.screen(ended ? 'ended' : won ? 'won' : 'lost')
   }
@@ -964,7 +988,10 @@ export class Room {
           if (this.combat.intercept(b)) b.ttl = 0
           else if (delta > 0 && dist(b, p) < 21 * this.combat.size) {
             b.ttl = 0
-            this.hurt(this.foes.find((e) => e.slot === b.owner), b)
+            this.hurt(
+              this.foes.find((e) => e.slot === b.owner),
+              b,
+            )
             if (this.dying) return
           }
         } else {

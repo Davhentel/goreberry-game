@@ -7,9 +7,19 @@ import type { GearPassiveKind, GearStat } from '../data/equipmentTypes'
 import { enemies } from '../data/enemies'
 
 const KEY = 'verbogyo'
-export const clearSave = () => localStorage.removeItem(KEY)
+const QUARANTINE = 'verbogyo_save_quarantine'
+const GUARD = 'verbogyo_save_guard'
+const LOCK = 'verbogyo-save-write'
+const writer =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2)
+export const CURRENT_VERSION = 2
 const initial = () => ({
-  version: 2,
+  version: CURRENT_VERSION,
+  rev: 0,
+  writer: '',
+  profile: '',
   gold: 500,
   gems: 10,
   shards: 20,
@@ -64,6 +74,11 @@ export function parseSave(json: string): Save {
   )
     throw Error('Érvénytelen vagy ismeretlen mentés.')
   const s = initial()
+  if ('rev' in raw && (!Number.isSafeInteger(raw.rev) || raw.rev < 0))
+    throw Error('Érvénytelen mentési revízió.')
+  s.rev = raw.rev ?? 0
+  s.writer = typeof raw.writer === 'string' ? raw.writer : ''
+  s.profile = typeof raw.profile === 'string' ? raw.profile : ''
   for (const k of ['gold', 'gems', 'shards'] as const) s[k] = clamp(raw[k] ?? raw.currencies?.[k], s[k])
   s.characters = list(raw.characters, heroes.length, [0])
   if (!s.characters.includes(0)) s.characters.unshift(0)
@@ -108,14 +123,11 @@ export function parseSave(json: string): Save {
   s.settings.sound = clamp(p.sound, s.settings.sound, 100)
   return s
 }
-function load() {
-  try {
-    return parseSave(localStorage.getItem(KEY) ?? '')
-  } catch {
-    return initial()
-  }
-}
+type SaveStatus = { blocked: boolean; reason: string; raw: string | null; message: string }
+const emptyStatus: SaveStatus = { blocked: false, reason: '', raw: null, message: '' }
+let status = emptyStatus
 let state: Save
+let currentRaw: string | null = null
 const watchers = new Set<() => void>()
 function watch(fn: () => void) {
   watchers.add(fn)
@@ -123,21 +135,266 @@ function watch(fn: () => void) {
     watchers.delete(fn)
   }
 }
-export const getState = () => state
-export const useGame = () => useSyncExternalStore(watch, getState)
-export function write(next: Save) {
+function publish(next: Save, raw: string | null, nextStatus = status) {
   state = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    window.alert('A böngésző nem engedi a mentést. Az adatokat a Beállításokban exportálhatod.')
-  }
+  currentRaw = raw
+  status = nextStatus
   watchers.forEach((fn) => fn())
 }
-export function update(fn: (s: Save) => void) {
-  const copy = structuredClone(state)
-  fn(copy)
-  write(copy)
+function message(text: string) {
+  status = { ...status, message: text }
+  watchers.forEach((fn) => fn())
+}
+const synced = 'A mentés egy másik böngészőlapon frissült — állapot szinkronizálva.'
+function block(raw: string | null, reason: string, token = raw) {
+  // The original remains untouched even if browser storage is full or unavailable.
+  if (raw !== null) {
+    try {
+      if (localStorage.getItem(QUARANTINE) !== raw) localStorage.setItem(QUARANTINE, raw)
+    } catch {
+      /* The original can still be exported from memory. */
+    }
+  }
+  publish(state ?? initial(), token, { blocked: true, reason, raw, message: '' })
+}
+type Latest = { save: Save; raw: string | null; guard: string | null; token: string }
+function readLatest(): Latest | null {
+  let raw: string | null
+  let guard: string | null
+  try {
+    raw = localStorage.getItem(KEY)
+    guard = localStorage.getItem(GUARD)
+  } catch {
+    block(null, 'A böngésző nem engedi a mentés olvasását. Az írás zárolva van.')
+    return null
+  }
+  const token = JSON.stringify([raw, guard])
+  const invalid =
+    'A mentés sérült vagy ismeretlen verziójú. Az eredeti adat megmaradt, az írás zárolva van.'
+  let primary: Save
+  try {
+    primary = raw === null ? initial() : parseSave(raw)
+  } catch {
+    block(raw, invalid, token)
+    return null
+  }
+  let protectedSave: Save | undefined
+  try {
+    protectedSave = guard === null ? undefined : parseSave(guard)
+  } catch {
+    block(
+      guard,
+      'A mentés biztonsági példánya sérült. Az eredeti mentés megmaradt, az írás zárolva van.',
+      token,
+    )
+    return null
+  }
+  // A tab running a pre-upgrade bundle writes without revision metadata.
+  // Keep the most recent protected commit, including a reset tombstone.
+  const save = protectedSave && protectedSave.rev >= primary.rev ? protectedSave : primary
+  return { save, raw, guard, token }
+}
+function refresh() {
+  const latest = readLatest()
+  if (latest && (latest.token !== currentRaw || status.blocked))
+    publish(latest.save, latest.token, { ...emptyStatus, message: synced })
+}
+export const getState = () => state
+export const getSaveToken = () => currentRaw
+export const useGame = () => useSyncExternalStore(watch, getState)
+export const getSaveStatus = () => status
+export const useSaveStatus = () => useSyncExternalStore(watch, getSaveStatus)
+export function dismissSaveMessage() {
+  message('')
+}
+const pending = new Set<Promise<boolean>>()
+export async function flushSaves() {
+  while (pending.size) await Promise.all(pending)
+}
+function locked(fn: () => boolean): Promise<boolean> {
+  const task = transact(fn)
+  pending.add(task)
+  void task.finally(() => pending.delete(task))
+  return task
+}
+async function transact(fn: () => boolean): Promise<boolean> {
+  try {
+    // Web Locks spans tabs of the same origin. A synchronous check-and-set on
+    // localStorage alone is not an atomic transaction.
+    if (typeof navigator === 'undefined' || !navigator.locks) {
+      message('A böngésző nem támogatja a biztonságos mentést. Válts korszerű böngészőre.')
+      return false
+    }
+    return await navigator.locks.request(LOCK, fn)
+  } catch {
+    message('A mentés nem sikerült. Az utolsó mentett állás változatlan maradt.')
+    return false
+  }
+}
+function persist(next: Save, latest: Latest, notice: string) {
+  if (latest.save.rev >= Number.MAX_SAFE_INTEGER) {
+    message('A mentési revízió számlálója betelt. A mentés változatlan maradt.')
+    return false
+  }
+  next.rev = latest.save.rev + 1
+  next.writer = writer
+  const raw = JSON.stringify(next)
+  try {
+    // Defend against a pre-existing old-version tab writing outside Web Locks.
+    if (localStorage.getItem(KEY) !== latest.raw || localStorage.getItem(GUARD) !== latest.guard) {
+      refresh()
+      message('A mentés közben megváltozott. Próbáld újra a műveletet.')
+      return false
+    }
+    // Commit protected first. If the compatibility mirror fails, the data
+    // remains durably saved and the next current tab can recover it.
+    localStorage.setItem(GUARD, raw)
+  } catch {
+    message('A böngésző nem engedi a mentést. Az utolsó mentett állás változatlan maradt.')
+    return false
+  }
+  let mirror = latest.raw
+  try {
+    localStorage.setItem(KEY, raw)
+    mirror = raw
+  } catch {
+    notice = 'A mentés biztonsági példánya frissült, de az eredeti kulcs írása nem sikerült.'
+  }
+  publish(next, JSON.stringify([mirror, raw]), { ...emptyStatus, message: notice })
+  return true
+}
+export async function update(fn: (s: Save) => void, profile = state.profile): Promise<boolean> {
+  const before = currentRaw
+  return locked(() => {
+    const latest = readLatest()
+    if (!latest) return false
+    const conflict = latest.token !== before
+    if (latest.save.profile !== profile) {
+      publish(latest.save, latest.token, {
+        ...emptyStatus,
+        message:
+          'A profilt időközben lecserélték vagy törölték. A régi művelet nem került át az új profilba.',
+      })
+      return false
+    }
+    const copy = structuredClone(latest.save)
+    fn(copy)
+    if (JSON.stringify(copy) === JSON.stringify(latest.save)) {
+      if (latest.token !== currentRaw || status.blocked)
+        publish(latest.save, latest.token, { ...emptyStatus, message: synced })
+      return true
+    }
+    return persist(copy, latest, conflict ? synced : status.message)
+  })
+}
+export const updateSettings = (patch: Partial<Settings>) =>
+  update((s) => Object.assign(s.settings, patch))
+// Import is an explicit replacement, not a replayable mutation.
+export async function write(next: Save, before = currentRaw): Promise<boolean> {
+  return locked(() => {
+    const latest = readLatest()
+    if (!latest) return false
+    if (latest.token !== before) {
+      publish(latest.save, latest.token, {
+        ...emptyStatus,
+        message: synced + ' A betöltést erősítsd meg újra.',
+      })
+      return false
+    }
+    return persist(
+      { ...structuredClone(next), profile: writer + ':' + (latest.save.rev + 1) },
+      latest,
+      '',
+    )
+  })
+}
+export function exportSave(): string | null {
+  const latest = readLatest()
+  if (!latest) return null
+  return JSON.stringify(latest.save, null, 2)
+}
+export async function clearSave(before = currentRaw): Promise<boolean> {
+  return locked(() => {
+    const latest = readLatest()
+    if (!latest) return false
+    if (latest.token !== before) {
+      publish(latest.save, latest.token, {
+        ...emptyStatus,
+        message: synced + ' A törlést erősítsd meg újra.',
+      })
+      return false
+    }
+    try {
+      if (latest.save.rev >= Number.MAX_SAFE_INTEGER) return false
+      const clean = {
+        ...initial(),
+        rev: latest.save.rev + 1,
+        writer,
+        profile: writer + ':' + (latest.save.rev + 1),
+      }
+      const guard = JSON.stringify(clean)
+      // The reset marker is itself a committed clean profile. If deletion
+      // fails after the commit, restore the previous marker before reporting.
+      localStorage.setItem(GUARD, guard)
+      try {
+        localStorage.removeItem(KEY)
+      } catch {
+        if (latest.guard === null) localStorage.removeItem(GUARD)
+        else localStorage.setItem(GUARD, latest.guard)
+        throw Error('A mentési kulcs nem törölhető.')
+      }
+      publish(clean, JSON.stringify([null, guard]), emptyStatus)
+    } catch {
+      message('A mentés törlése nem sikerült. Ellenőrizd a tároló hozzáférését.')
+      return false
+    }
+    return true
+  })
+}
+export async function recoverFresh(expectedRaw: string): Promise<boolean> {
+  const before = currentRaw
+  return locked(() => {
+    let raw: string | null
+    try {
+      raw = localStorage.getItem(KEY)
+      const previousGuard = localStorage.getItem(GUARD)
+      if (
+        JSON.stringify([raw, previousGuard]) !== before ||
+        (raw !== expectedRaw && previousGuard !== expectedRaw) ||
+        !status.blocked
+      ) {
+        refresh()
+        return false
+      }
+      // The exact original is preserved before the explicit destructive recovery.
+      localStorage.setItem(QUARANTINE, expectedRaw)
+      let rev = 0
+      try {
+        rev = previousGuard ? parseSave(previousGuard).rev : 0
+      } catch {
+        /* invalid guard replaced after confirmation */
+      }
+      try {
+        if (raw) rev = Math.max(rev, parseSave(raw).rev)
+      } catch {
+        /* invalid primary replaced after confirmation */
+      }
+      if (rev >= Number.MAX_SAFE_INTEGER) return false
+      const fresh = JSON.stringify({
+        ...initial(),
+        rev: rev + 1,
+        writer,
+        profile: writer + ':' + (rev + 1),
+      })
+      localStorage.setItem(GUARD, fresh)
+      localStorage.setItem(KEY, fresh)
+    } catch {
+      message('Az új profil nem indítható biztonságosan. Az eredeti mentés megmaradt.')
+      return false
+    }
+    refresh()
+    return true
+  })
 }
 const cap = 1_000_000_000
 export const curseNames = ['Vér-Szomj', 'Tűz-Krematórium', 'Elektro-Sokk', 'Sav-Hányás', 'Fagy-Hullaház']
@@ -418,4 +675,11 @@ export function stats(s: Save, id = s.hero) {
     },
   }
 }
-state = load()
+state = initial()
+if (typeof window !== 'undefined') {
+  const latest = readLatest()
+  if (latest) publish(latest.save, latest.token, emptyStatus)
+  window.addEventListener('storage', (event) => {
+    if (event.key === KEY || event.key === GUARD || event.key === null) refresh()
+  })
+}

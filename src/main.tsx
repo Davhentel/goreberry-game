@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useModalFocus } from './components/useModalFocus'
 import { createRoot } from 'react-dom/client'
 import {
   ChevronRight,
@@ -20,7 +21,8 @@ import { Room, type Hud, type Screen } from './engine/Room'
 import { audioSynth } from './engine/AudioSynth'
 import { lowHealthStrength } from './engine/CombatFeedback'
 import { RunSummaryModal } from './components/RunSummaryModal'
-import { update, useGame, type Cheats } from './store/gameStore'
+import { SaveRecoveryModal } from './components/SaveRecoveryModal'
+import { update, useGame, getSaveStatus, type Cheats } from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
 import { SkillSystem } from './engine/SkillSystem'
@@ -32,7 +34,13 @@ import './characters.css'
 import './components/draft.css'
 import './components/worlds.css'
 
-function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode) => void }) {
+function Camp({
+  open,
+  play,
+}: {
+  open: (i: number, source?: HTMLElement) => void
+  play: (mode: RunMode) => void
+}) {
   const s = useGame()
   useEffect(() => {
     loadHero(s.hero)
@@ -60,7 +68,8 @@ function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode)
         }
         style={{ color: heroes[s.hero].color }}
         aria-label={'Karakter · ' + heroes[s.hero].name}
-        onClick={() => open(1)}
+        data-panel-source="camp-hero"
+        onClick={(e) => open(1, e.currentTarget)}
       >
         <HeroImage id={s.hero} alt={heroes[s.hero].name} />
       </button>
@@ -74,7 +83,11 @@ function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode)
             INDÍTÁSA
           </span>
         </button>
-        <button className="stage" onClick={() => open(9)}>
+        <button
+          className="stage"
+          data-panel-source="camp-stage"
+          onClick={(e) => open(9, e.currentTarget)}
+        >
           <Map />
           {s.level}. SZINT <b>·</b> {worlds[worldIndex(s.level)][0]} <ChevronRight />
         </button>
@@ -85,10 +98,32 @@ function Camp({ open, play }: { open: (i: number) => void; play: (mode: RunMode)
 
 function App() {
   const s = useGame()
-  const [page, open] = useState(0)
+  const [page, setPage] = useState(0)
+  const opener = useRef<{ element: HTMLElement; id?: string } | null>(null)
+  const restorePanel = useRef(false)
+  function open(next: number, source?: HTMLElement) {
+    if (next && source) opener.current = { element: source, id: source.dataset.panelSource }
+    if (!next && page) restorePanel.current = true
+    setPage(next)
+  }
+  useLayoutEffect(() => {
+    if (page || !restorePanel.current) return
+    restorePanel.current = false
+    const source = opener.current
+    if (source?.element.isConnected) source.element.focus({ preventScroll: true })
+    else if (source?.id)
+      document
+        .querySelector<HTMLElement>('[data-panel-source="' + source.id + '"]')
+        ?.focus({ preventScroll: true })
+    opener.current = null
+  }, [page])
   const [tip, showTip] = useState(true)
   const [run, start] = useState(0)
   const [screen, setScreen] = useState<Screen>('fight')
+  const pauseTitle = useId()
+  const pauseModal = useRef<HTMLDivElement>(null)
+  const pauseHeading = useRef<HTMLHeadingElement>(null)
+  const lastScreen = useRef<Screen>('fight')
   const [hud, showHud] = useState<Hud>()
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<Room | null>(null)
@@ -99,22 +134,33 @@ function App() {
     carry: undefined as Room['carry'] | undefined,
   }))
   const current = useRef<Run>({ mode: 'campaign', level: 1, trial: daily() })
-  function play(level: number, mode: RunMode = 'campaign', continuing = false) {
-    if (continuing && engine.current) {
-      queued.skills = engine.current.skills
-      queued.carry = engine.current.carry
-    }
-    current.current = { level, mode, trial: continuing ? current.current.trial : daily() }
+  const launching = useRef(false)
+  async function play(level: number, mode: RunMode = 'campaign', continuing = false) {
+    if (launching.current || getSaveStatus().blocked) return
+    launching.current = true
+    // Keep audio unlock inside the initiating user gesture, before the save lock waits.
     void audioSynth.unlock()
-    if (mode === 'campaign')
-      update((g) => {
-        g.level = level
-        g.unlocked = Math.max(level, g.unlocked)
-      })
-    open(0)
-    setScreen('fight')
-    showHud(undefined)
-    start((i) => i + 1)
+    try {
+      if (
+        mode === 'campaign' &&
+        !(await update((g) => {
+          g.level = level
+          g.unlocked = Math.max(level, g.unlocked)
+        }))
+      )
+        return
+      if (continuing && engine.current) {
+        queued.skills = engine.current.skills
+        queued.carry = engine.current.carry
+      }
+      current.current = { level, mode, trial: continuing ? current.current.trial : daily() }
+      open(0)
+      setScreen('fight')
+      showHud(undefined)
+      start((i) => i + 1)
+    } finally {
+      launching.current = false
+    }
   }
   function launch(mode: RunMode) {
     play(mode === 'campaign' ? s.level : mode === 'daily' ? daily().world * 10 + 1 : 1, mode)
@@ -173,11 +219,22 @@ function App() {
   }, [run, screen, hud?.world])
   useEffect(() => {
     function close(e: KeyboardEvent) {
-      if (e.key === 'Escape' && page && !document.querySelector('[role=alertdialog]')) open(0)
+      if (e.key === 'Escape' && page && !document.querySelector('[aria-modal="true"]')) {
+        e.preventDefault()
+        e.stopPropagation()
+        restorePanel.current = true
+        setPage(0)
+      }
     }
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
+    document.addEventListener('keydown', close, true)
+    return () => document.removeEventListener('keydown', close, true)
   }, [page])
+  useModalFocus(pauseModal, pauseHeading, () => engine.current?.resume(), screen + ':' + page)
+  useLayoutEffect(() => {
+    if (run && screen === 'fight' && lastScreen.current === 'pause')
+      document.querySelector<HTMLElement>('[data-fight-pause]')?.focus({ preventScroll: true })
+    lastScreen.current = screen
+  }, [screen, run])
   const h = heroes[s.hero],
     game = engine.current
   const danger = hud ? lowHealthStrength(hud.hp, hud.max) : 0
@@ -200,7 +257,11 @@ function App() {
           <div className="backdrop" style={{ backgroundImage: 'url(' + asset('ui/camp.jpg') + ')' }} />
           {page === 0 && <Camp open={open} play={launch} />}
           <div className="top">
-            <button className="profile" onClick={() => open(1)}>
+            <button
+              className="profile"
+              data-panel-source="profile"
+              onClick={(e) => open(1, e.currentTarget)}
+            >
               <div className="portrait">
                 {s.hero === 0 ? <img alt="" src={asset('ui/berry.png')} /> : <HeroImage id={s.hero} />}
               </div>
@@ -211,12 +272,21 @@ function App() {
             </button>
             <div className="currencies">
               {[s.gold, s.gems, s.shards].map((n, i) => (
-                <button key={i} onClick={() => open(5)}>
+                <button
+                  data-panel-source={'currency-' + i}
+                  key={i}
+                  onClick={(e) => open(5, e.currentTarget)}
+                >
                   <Money amount={n} currency={i} compact />
                 </button>
               ))}
             </div>
-            <button aria-label="Beállítások" className="square settings" onClick={() => open(8)}>
+            <button
+              aria-label="Beállítások"
+              className="square settings"
+              data-panel-source="settings"
+              onClick={(e) => open(8, e.currentTarget)}
+            >
               <Settings strokeWidth={3} />
             </button>
           </div>
@@ -225,7 +295,9 @@ function App() {
               <button
                 key={i}
                 className={page === i || (i === 0 && page === 9) ? 'active' : ''}
-                onClick={() => open(i)}
+                data-panel-source={'nav-' + i}
+                aria-current={page === i || (i === 0 && page === 9) ? 'page' : undefined}
+                onClick={(e) => open(i, e.currentTarget)}
               >
                 <Icon id={i} />
                 <span>{label}</span>
@@ -278,6 +350,7 @@ function App() {
                 <button
                   className="square"
                   aria-label="Szünet / Kezelőpult"
+                  data-fight-pause
                   onClick={() => engine.current?.pause()}
                 >
                   <Pause fill="currentColor" />
@@ -309,8 +382,16 @@ function App() {
               {screen === 'draft' ? (
                 engine.current && <SkillDraftModal room={engine.current} hp={hud?.hp ?? 0} />
               ) : screen === 'pause' ? (
-                <div role="dialog" aria-modal="true" aria-label="Szünet" className="dialog">
-                  <h2>Szünet</h2>
+                <div
+                  ref={pauseModal}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={pauseTitle}
+                  className="dialog"
+                >
+                  <h2 ref={pauseHeading} id={pauseTitle} tabIndex={-1}>
+                    Szünet
+                  </h2>
                   {game && <RoomInfo game={game} />}
                   <p>
                     {s.settings.twin ? 'Célzás egérrel vagy a jobb karral.' : 'Állj meg a lövéshez!'}
@@ -319,8 +400,12 @@ function App() {
                     <button className="gold" onClick={() => engine.current?.resume()}>
                       <Play /> Folytatás
                     </button>
-                    <button onClick={() => open(7)}>KEZELŐPULT</button>
-                    <button onClick={() => open(8)}>Beállítások</button>
+                    <button data-panel-source="pause-admin" onClick={(e) => open(7, e.currentTarget)}>
+                      KEZELŐPULT
+                    </button>
+                    <button data-panel-source="pause-settings" onClick={(e) => open(8, e.currentTarget)}>
+                      Beállítások
+                    </button>
                     {game?.endless && (
                       <button onClick={() => game.endEndless()}>Mészárszék lezárása</button>
                     )}
@@ -401,6 +486,7 @@ function App() {
           <X />
         </button>
       )}
+      <SaveRecoveryModal />
     </main>
   )
 }

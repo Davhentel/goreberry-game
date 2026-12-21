@@ -55,7 +55,7 @@ export function InventoryPanel() {
       setSelected((value) => value.filter((item) => item !== id))
     } else if (canSelect(id)) setSelected((value) => [...value, id])
   }
-  const bulk = () => {
+  const bulk = async () => {
     if (mode === 'equip' || (mode === 'merge' ? selected.length !== 3 : !selected.length)) return
     const action = mode === 'merge' ? 'összeolvasztod' : 'szétszeded'
     if (
@@ -64,10 +64,11 @@ export function InventoryPanel() {
       return
     let result = -1
     let salvaged = false
-    update((g) => {
+    const saved = await update((g) => {
       if (mode === 'merge') result = mergeItems(g, selected)
       else salvaged = salvageItems(g, selected)
     })
+    if (!saved) return
     setNotice(
       result >= 0
         ? 'Új tárgy: ' + items[result]

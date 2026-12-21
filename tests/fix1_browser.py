@@ -24,7 +24,7 @@ def run(browser, url):
     page.goto(url)
 
     def state():
-        return page.evaluate("JSON.parse(localStorage.verbogyo)")
+        return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.verbogyo))")
 
     def tap(text, exact=True):
         page.get_by_text(text, exact=exact).first.tap()

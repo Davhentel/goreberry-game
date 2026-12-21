@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { useId, useRef, type CSSProperties } from 'react'
+import { useModalFocus } from './useModalFocus'
 import { Droplet, RefreshCw, Sparkles, Star } from 'lucide-react'
 import { tierColors, tierNames } from '../data/skills100'
 import { bloodPrice, cards, goldPrice, type Card, type SkillSystem } from '../engine/SkillSystem'
@@ -37,9 +38,13 @@ export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
   const skills = room.skills
   const cost = goldPrice(room.draftRoom)
   const blood = bloodPrice(hp)
+  const titleId = useId()
+  const modal = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useModalFocus(modal, heading, undefined, skills.rerolled)
   return (
-    <div className="dialog draft" role="dialog" aria-label="Képességválasztás">
-      <h2>
+    <div ref={modal} className="dialog draft" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <h2 id={titleId} tabIndex={-1} ref={heading}>
         <Sparkles />
         {room.draftTitle}
         <Sparkles />

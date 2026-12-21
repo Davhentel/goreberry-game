@@ -214,6 +214,11 @@
 .gear-notice:empty {
   display: none;
 }
+.gear-exchange {
+  display: grid;
+  max-width: 100%;
+  gap: 0.2rem;
+}
 .gear-reveal {
   display: flex;
   justify-content: center;

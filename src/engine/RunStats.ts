@@ -19,6 +19,11 @@ export class RunStats {
   rewardGold = 0
   gems = 0
   shards = 0
+  drops: string[] = []
+  convertedDrops = 0
+  cappedDrops = 0
+  conversionGold = 0
+  conversionShards = 0
   blood = 0
   seconds = 0
   total = 0
@@ -50,17 +55,20 @@ export class RunStats {
     this.gems += gems
     this.shards += shards
   }
+  convertLoot(gold: number, shards: number) {
+    if (gold || shards) {
+      this.convertedDrops++
+      this.conversionGold += gold
+      this.conversionShards += shards
+      this.reward(gold, 0, shards)
+    } else this.cappedDrops++
+  }
   recordBlood(amount: number, brutality: number) {
     if (!Number.isFinite(amount) || amount <= 0) return
     const scale = brutality === 0 ? 0.25 : brutality === 2 ? 2.2 : 1
     this.blood += amount * 0.001 * scale
   }
-  hit(
-    amount: number,
-    source = 'Alaptámadás',
-    brutality = 1,
-    category: DamageCategory = 'other',
-  ) {
+  hit(amount: number, source = 'Alaptámadás', brutality = 1, category: DamageCategory = 'other') {
     if (!Number.isFinite(amount) || amount <= 0) return
     this.total += amount
     this.recordBlood(amount, brutality)

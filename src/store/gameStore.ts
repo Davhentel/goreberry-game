@@ -15,6 +15,7 @@ const writer =
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2)
 export const CURRENT_VERSION = 2
+export const MAX_CURRENCY = 1_000_000_000
 const initial = () => ({
   version: CURRENT_VERSION,
   rev: 0,
@@ -56,7 +57,7 @@ const initial = () => ({
 export type Save = ReturnType<typeof initial>
 export type Settings = Save['settings']
 export type Cheats = { god: boolean; kill: boolean; speed: number }
-const clamp = (v: unknown, base: number, max = 1_000_000_000, min = 0) =>
+const clamp = (v: unknown, base: number, max = MAX_CURRENCY, min = 0) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : base
 function list(value: unknown, length: number, fallback: number[]) {
   return Array.isArray(value)
@@ -129,7 +130,7 @@ let status = emptyStatus
 let state: Save
 let currentRaw: string | null = null
 const watchers = new Set<() => void>()
-function watch(fn: () => void) {
+export function watch(fn: () => void) {
   watchers.add(fn)
   return () => {
     watchers.delete(fn)
@@ -396,7 +397,7 @@ export async function recoverFresh(expectedRaw: string): Promise<boolean> {
     return true
   })
 }
-const cap = 1_000_000_000
+const cap = MAX_CURRENCY
 export const curseNames = ['Vér-Szomj', 'Tűz-Krematórium', 'Elektro-Sokk', 'Sav-Hányás', 'Fagy-Hullaház']
 export const curseCost = 25
 export const rerollCost = 12
@@ -601,18 +602,25 @@ export function buyDailyItem(s: Save, id: number, date = new Date()) {
   addItem(s, id)
   return true
 }
+const exchangeRules = [
+  { source: 'gems', cost: 5, target: 'gold', gain: 500 },
+  { source: 'shards', cost: 10, target: 'gems', gain: 1 },
+] as const
+export function exchangeBlocker(s: Save, kind: number): string | null {
+  const rule = exchangeRules[kind]
+  if (!rule) return 'Érvénytelen valutaváltás.'
+  if (s[rule.target] + rule.gain > MAX_CURRENCY) return 'A célvaluta elérte a plafont'
+  if (s[rule.source] < rule.cost) return 'Nincs elegendő forrásvaluta.'
+  return null
+}
 export function exchange(s: Save, kind: number) {
-  if (kind === 0 && s.gems >= 5) {
-    s.gems -= 5
-    s.gold = Math.min(cap, s.gold + 500)
-    return true
-  }
-  if (kind === 1 && s.shards >= 10) {
-    s.shards -= 10
-    s.gems = Math.min(cap, s.gems + 1)
-    return true
-  }
-  return false
+  const rule = exchangeRules[kind]
+  // Called on the freshest save inside update()'s origin-wide lock.
+  // A partially credited exchange must never charge the source currency.
+  if (!rule || exchangeBlocker(s, kind)) return false
+  s[rule.source] -= rule.cost
+  s[rule.target] += rule.gain
+  return true
 }
 export function chooseHero(id: number, payment?: keyof typeof unlockPrice) {
   if (!Number.isInteger(id) || !heroes[id]) return

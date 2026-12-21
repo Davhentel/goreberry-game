@@ -33,7 +33,7 @@ A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ
 | 9. | Az elit ellenfelek legyőzése után a Vér-Oltár Epikus vagy Legendás képességet kínál. |
 | 10. | A főellenfél fázisváltáskor körbelő. A 200. szinten Süti-Sátánnak három fázisa van; az 500. szintet a háromfázisú pokoli Süti-Sátán zárja a tróntermében. |
 
-Ha a kisfőellenfél vagy a főellenfél szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot. Az alap győzelmi jutalom 2 Lélekszilánk; a kétdarabos Csont-Király szett +20%-ot ad, és a tört rész a futam következő szobájára átvihető. A pályaválasztó új futamra, a harci szünetmenü az aktuális futamra mutatja a jóváírandó egész értéket.
+Ha a kisfőellenfél vagy a főellenfél szobájában nem veszítesz ÉP-t ellenség vagy csapda miatt, a győzelmi képernyőn megnyílik a Bűnös Kereskedő portálja. Az Ördög Alkuja Legendás vagy Ultimátum képességet ad. Az alku és az oltár ára egyaránt a maximális ÉP 25%-a a futam hátralévő részére. A **Következő szint** gombbal kihagyhatod az ajánlatot. A végső 500. kampányszint és a napi kihívás 10. szobája után nincs alku, mert a futam nem folytatható. Az alap győzelmi jutalom 2 Lélekszilánk; a kétdarabos Csont-Király szett +20%-ot ad, és a tört rész a futam következő szobájára átvihető. A pályaválasztó új futamra, a harci szünetmenü az aktuális futamra mutatja a jóváírandó egész értéket.
 
 - **Normál, 1–200. szint.** A húsz világ tízszobás fejezetekben követi egymást. A 201. és 401. szinten a világsorrend elölről indul.
 - **Rémlátomás, 201–350. szint.** Minden ellenfél robbanó halált, fagyasztó aurát vagy pajzsot kap. Az Ultimátum fegyver esélye ölésenként 2%-ról 4%-ra nő. A kártyasorsolásban is kétszeres az Ultimátum súlya.
@@ -46,7 +46,7 @@ Három másodpercen belüli újabb ölés folytatja a vérkombót. Három ölés
 ### Extra módok
 
 - **Végtelen Mészárszék.** Minden hullám után választhatsz a még fejleszthető képességekből. Tíz hullámonként változik a világ. A mentés megőrzi a legtöbb teljesített hullámot és a legjobb egy másodperc alatt kiosztott sebzést.
-- **Napi Kínzó-Kihívás.** A helyi naptári nap határozza meg a világot és a módosítót. Légy résen, mert gyorsabb ellenfelek, sűrűbb csapdák, több ellenséges ÉP vagy gyorsabb lövedékek várnak. Mind a tíz szobáért külön-külön két Vérgyémánt jár. A napi rekordot külön mentjük a kampánytól.
+- **Napi Kínzó-Kihívás.** A helyi naptári nap határozza meg a világot és a módosítót. Légy résen, mert gyorsabb ellenfelek, sűrűbb csapdák, több ellenséges ÉP vagy gyorsabb lövedékek várnak. Mind a tíz szobáért külön-külön két Vérgyémánt jár. A napi rekordot külön mentjük a kampánytól. Éjfél után a nyitva hagyott tábor kijelzése is automatikusan az új napra vált.
 
 ## A kilenc játszható hős
 
@@ -66,7 +66,9 @@ Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyém
 | Vérfarkas Vilmos | Tíz másodpercenként négy másodpercre átváltozik. Mérete 40%-kal nő, páncélja 20%-ról 30%-ra emelkedik. A földrengést körkörös karmolás követi. |
 | Pestis Pál | A találatokkal halmozódik a fertőzés. A halálos savrobbanás továbbterjeszti, a szellem-százlábú pedig átsuhan az ellenfeleken. |
 
-A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll.
+A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll. A harctér utolsó képkockája megmarad, és csak átméretezéskor, beállításváltozáskor vagy folytatáskor frissül.
+
+Ha az ingyenes feltámadások elfogytak, futamonként egyszer 15 Vérgyémántért visszatérhetsz 50% ÉP-vel és 2,5 mp sebezhetetlenséggel. Ez a lehetőség nem újul meg a következő szobában; elutasítás vagy elégtelen egyenleg esetén a Boncolási jelentés következik.
 
 ### Harci animációk
 
@@ -74,7 +76,7 @@ Figyeld a fegyvert és a talajon megjelenő jelzést. A lövész ágyúja felfú
 
 A kétfázisú ellenfelek fél életerőnél, a háromfázisúak 66 és 33 százaléknál váltanak alakot. Az átalakulás rövid idejére védettek. Az új aurával egyező színű lövedékek körben indulnak el, az átalakulás végén.
 
-Mind a kilenc hősnek saját haláljelenete van. A **Beállítások** alatt kikapcsolhatod a képernyőrázást. A legalacsonyabb brutalitási szinten az ellenfelekből színes konfetti repül ki.
+Mind a kilenc hősnek saját haláljelenete van; az azonnali futamlezárásnál a Boncolási jelentés közvetlenül megjelenik. A **Beállítások** alatt kikapcsolhatod a képernyőrázást. A legalacsonyabb brutalitási szinten az ellenfelekből színes konfetti repül ki.
 
 ## Képességek és evolúciók
 
@@ -88,7 +90,7 @@ A 100 képességből választásonként három különböző kártyát kapsz, am
 | Legendás | 8% | 9% | 10% | 3 |
 | Ultimátum | 2% | 3% | 4% | 2 |
 
-Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmány sorsolásánál is számít: szintenként az alapesély további 12%-ával növeli a Ritka, Epikus, Legendás és Ultimátum tárgyak súlyát (5. szinten 1,60×). A Gyakori súlya nem változik. Nem növeli a győzelemért járó Lélekszilánkot.
+Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmány sorsolásánál is számít: szintenként az alapesély további 12%-ával növeli a Ritka, Epikus, Legendás és Ultimátum tárgyak súlyát (5. szinten 1,60×). A Gyakori súlya nem változik. Nem növeli a győzelemért járó Lélekszilánkot. A harci zsákmány csak még átadható (999 alatti készletű) tárgyból sorsol; telt ritkaság esetén Aranyfog és Lélekszilánk jár a valuták 1 milliárdos plafonjáig. A jelentés a ténylegesen jóváírt jutalmakat mutatja. A bolti valutaváltás csak akkor von le forrásvalutát, ha a teljes célösszeg elfér a plafon alatt vagy pontosan a plafonon.
 
 - A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza.
 - Ha egy [titkos páros](src/data/evolutions15.ts) mindkét tagja elérte a legmagasabb szintet, a következő választásnál lila-arany **EVOLÚCIÓ** kártya jelenik meg. A két alap hatása megmarad. Egy evolúciót egyszer vehetsz fel.

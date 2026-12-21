@@ -1194,3 +1194,12 @@ input[type='search'] {
     font-size: 11px;
   }
 }
+
+.revive-dialog .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.revive-dialog button {
+  min-height: 44px;
+  white-space: normal;
+}

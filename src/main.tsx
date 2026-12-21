@@ -21,6 +21,7 @@ import { Room, type Hud, type Screen } from './engine/Room'
 import { audioSynth } from './engine/AudioSynth'
 import { lowHealthStrength } from './engine/CombatFeedback'
 import { RunSummaryModal } from './components/RunSummaryModal'
+import { ReviveModal } from './components/ReviveModal'
 import { SaveRecoveryModal } from './components/SaveRecoveryModal'
 import { update, useGame, getSaveStatus, type Cheats } from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
@@ -135,7 +136,7 @@ function App() {
   }))
   const current = useRef<Run>({ mode: 'campaign', level: 1, trial: daily() })
   const launching = useRef(false)
-  async function play(level: number, mode: RunMode = 'campaign', continuing = false) {
+  async function play(level: number, mode: RunMode = 'campaign', continuing = false, trial = daily()) {
     if (launching.current || getSaveStatus().blocked) return
     launching.current = true
     // Keep audio unlock inside the initiating user gesture, before the save lock waits.
@@ -153,7 +154,7 @@ function App() {
         queued.skills = engine.current.skills
         queued.carry = engine.current.carry
       }
-      current.current = { level, mode, trial: continuing ? current.current.trial : daily() }
+      current.current = { level, mode, trial: continuing ? current.current.trial : trial }
       open(0)
       setScreen('fight')
       showHud(undefined)
@@ -163,7 +164,8 @@ function App() {
     }
   }
   function launch(mode: RunMode) {
-    play(mode === 'campaign' ? s.level : mode === 'daily' ? daily().world * 10 + 1 : 1, mode)
+    const trial = daily()
+    play(mode === 'campaign' ? s.level : mode === 'daily' ? trial.world * 10 + 1 : 1, mode, false, trial)
   }
   function camp() {
     open(0)
@@ -381,6 +383,8 @@ function App() {
             <div className="veil">
               {screen === 'draft' ? (
                 engine.current && <SkillDraftModal room={engine.current} hp={hud?.hp ?? 0} />
+              ) : screen === 'revive' ? (
+                game && <ReviveModal room={game} />
               ) : screen === 'pause' ? (
                 <div
                   ref={pauseModal}

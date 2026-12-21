@@ -1,5 +1,6 @@
 import { Characters } from './Characters'
 import { compactBalance, compactBalanceAt, exactBalance } from './data/currencyFormat'
+import { matchesSearch } from './data/search'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useModalFocus } from './components/useModalFocus'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
@@ -283,7 +284,7 @@ export function Admin({
   const itemMatches = itemData.filter(
     (i) =>
       (categoryFilter < 0 || (categoryFilter === 0 ? i.slot === 0 : i.slot > 0)) &&
-      i.name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu')),
+      matchesSearch(i.name, search),
   )
   const grantItem = itemMatches.find((i) => i.id === selectedItem) ?? itemMatches[0]
   const valid = Number.isInteger(+level) && +level > 0 && +level <= 500
@@ -486,7 +487,7 @@ export function Admin({
             if (
               (type === 1 && id >= 100) ||
               (type === 2 && id < 100) ||
-              !name.toLocaleLowerCase('hu').includes(search.toLocaleLowerCase('hu'))
+              !matchesSearch(name, search)
             )
               return null
             const c = type === 0 ? undefined : cards[id]

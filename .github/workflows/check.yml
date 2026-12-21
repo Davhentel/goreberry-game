@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium webkit
-      - name: Mentésbiztonság, billentyűfókusz, grafika és gazdaság
+      - name: Mentésbiztonság, billentyűfókusz, grafika, gazdaság és reszponzív nézet
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/verbogyo-vite.log 2>&1 &
           server=$!
@@ -49,6 +49,10 @@ jobs:
           python tests/daily_finale_browser.py
           python tests/pause_render_browser.py
           python tests/phase6_browser.py
+          python tests/menu_art_browser.py
+          VISUAL_SCREENSHOTS=test-results/d-ux python tests/ux_d_browser.py
+          python tests/search_balance_browser.py
+          SCREENSHOT_DIR=test-results/d-world python tests/world-art-browser.py
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -60,5 +64,9 @@ jobs:
             test-results/currency-exchange/**/*.png
             test-results/pause-render/**/*.png
             test-results/daily-finale/**/*.png
+            test-results/menu-art/**/*.png
+            test-results/d-ux/**/*.png
+            test-results/d-search/**/*.png
+            test-results/d-world/**/*.png
           if-no-files-found: ignore
           retention-days: 1

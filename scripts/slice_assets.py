@@ -11,6 +11,7 @@ from scipy import ndimage
 
 from boss_combat_crops import main as write_boss_combat_crops
 from boss_silhouettes import write_boss_silhouettes
+from menu_webp import write_menu_webp
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/art-bible"
@@ -488,6 +489,7 @@ def menu():
     # Retain the skull pile in front of the dais.
     bg.paste(source.crop((982, 924, 1130, 1064)), (982, 924))
     bg.save(OUT / "ui/camp.jpg", quality=94)
+    write_menu_webp(OUT / "ui")
 
 
 if __name__ == "__main__":

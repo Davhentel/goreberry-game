@@ -358,3 +358,100 @@
     animation: none;
   }
 }
+
+.gear-bestiary-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #28182d;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .gear-equipped .gear-slot {
+    gap: 0.16rem;
+    padding: 0.22rem;
+  }
+  .gear-equipped .gear-slot .gear-rarity {
+    display: none;
+  }
+  .gear-equipped .gear-art {
+    --art-side: 2.4rem;
+  }
+  .gear-equipped .gear-slot h3 {
+    font-size: clamp(10px, 2.9dvh, 13px);
+    min-height: 2.2em;
+  }
+  .panel .gear-equipped .gear-slot > button:not(.square) {
+    min-height: 26px;
+    padding-block: 0.2em;
+  }
+  .gear-chest-grid > .gear-tile {
+    display: grid;
+    grid-template-columns: 3.05rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    padding: 0.28rem;
+    column-gap: 0.18rem;
+    row-gap: 0.23rem;
+  }
+  .gear-chest-grid .gear-chest {
+    width: 100%;
+    margin: 0;
+  }
+  .gear-chest-grid h3 {
+    font-size: clamp(10px, 2.8dvh, 13px);
+  }
+  .gear-chest-grid .gear-progress-label,
+  .gear-chest-grid article > b,
+  .gear-chest-grid article > button {
+    grid-column: 1 / -1;
+  }
+  .gear-chest-grid .gear-progress-label {
+    width: min(100%, 11rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.3rem;
+    font-size: 0.74rem;
+  }
+  .gear-chest-grid .gear-progress-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .gear-chest-grid .gear-progress-label progress {
+    width: 100%;
+  }
+  .gear-chest-grid article > button {
+    margin: 0;
+    max-width: 100%;
+  }
+  .gear-bestiary-tools {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0.3rem;
+    box-shadow: 0 -0.5rem #28182d;
+  }
+  .gear-bestiary-tools h3 {
+    display: none;
+  }
+  .gear-bestiary-tools label {
+    flex-wrap: nowrap;
+  }
+  .gear-bestiary-tools label:last-child {
+    flex: 0 1 52%;
+  }
+  .gear-bestiary-tools input[type='search'] {
+    width: min(100%, 10rem);
+    min-width: 0;
+  }
+  .gear-bestiary-tools > span {
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+  .gear-bestiary .gear-portrait {
+    height: 3.55rem;
+  }
+}
+
+.gear-chest-action { white-space: nowrap; }

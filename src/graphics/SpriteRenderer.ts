@@ -13,14 +13,18 @@ import type { HeroPowers } from '../engine/HeroPowers'
 import { enemyVariant } from './enemyVariants'
 
 const cache = new Map<string, HTMLImageElement>()
-export function picture(src: string) {
+export function picture(src: string, priority: 'auto' | 'low' = 'auto') {
   let image = cache.get(src)
   if (!image) {
     image = new Image()
+    image.fetchPriority = priority
     image.src = src
     cache.set(src, image)
-  }
+  } else if (priority === 'auto' && image.fetchPriority === 'low') image.fetchPriority = 'auto'
   return image
+}
+export function preloadHeroViews(id: number) {
+  views.slice(1).forEach((view) => picture(heroImage(id, view), 'low'))
 }
 export function loadHero(id: number) {
   return views.map((view) => picture(heroImage(id, view)))

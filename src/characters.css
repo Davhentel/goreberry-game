@@ -445,3 +445,10 @@
 .phase5-hero-sets strong {
   color: #ffce7e;
 }
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .panel .carousel button:not(.square) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

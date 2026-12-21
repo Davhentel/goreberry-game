@@ -10,7 +10,8 @@
 * **Tech Stack:** React + TypeScript + Vite + Tailwind CSS (UI/menük) + egyedi, moduláris HTML5 Canvas 2D játékmotor (`requestAnimationFrame` delta-time loop) + GitHub Actions automatikus deploy GitHub Pages-re (`.github/workflows/deploy.yml`).
 * **Tartós Vérréteg (`DecalCanvas.ts`):** A padlón minden szobában megmaradnak a fröccsenő vérfoltok, cukormáz-bélmaradványok, égésnyomok és kirepülő rajzfilmes csontok/szemgolyók a szoba végéig.
 * **Juice & Hang:** Squash-and-stretch animációk, 30–60 ms hitstop kritikusnál, képernyőrázás, dinamikus vér-vignette 25% ÉP alatt, Boss VS Splash-banner, Web Audio API szintetizált hangmotor (`AudioSynth.ts`) és dark-cartoon háttérzene-loop.
-* **Perzisztencia (`localStorage`):** Halálkor a futam (szoba, run-skillek, run-ÉP) nullázódik, de a megvásárolt karakterek, felszerelések, bűbájok, talentek, valuták, Bonc-Napló és feloldott pályák **megmaradnak**.
+* **Perzisztencia (`localStorage`):** A futam végleges lezárásakor a szoba, futamképességek és futam-ÉP nem vihetők tovább, de a megvásárolt karakterek, felszerelések, bűbájok, talentek, valuták, Bonc-Napló és feloldott pályák **megmaradnak**. A v2-es JSON mentés régebbi érvényes sémákkal kompatibilis, növekvő revíziószámmal (`rev`), íróazonosítóval (`writer`) és profilazonosítóval (`profile`). Azonos eredetű füleknél a `verbogyo-save-write` Web Locks zárolás alatt a motor mindig az aktuális mentést olvassa újra, azon hajtja végre a módosítást, és a `storage` eseménnyel szinkronizál. A `verbogyo_save_guard` védett biztonsági példány megakadályozza a revízió nélküli régi fül felülírását; importáláskor vagy törléskor a profilazonosító is változik. Web Locks hiányában a mentési művelet nem hajtható végre.
+* **Mentés helyreállítása:** Sérült vagy ismeretlen verziójú aktív mentés vagy biztonsági példány esetén a játék megőrzi az eredeti nyers adatot, blokkolja az írásokat és lehetőség szerint a `verbogyo_save_quarantine` kulcsban is karanténba helyezi a nyers adatot. A helyreállító ablakból az adat változatlanul exportálható; új profil csak külön megerősítéssel indítható, a karantén megőrzésével.
 
 ---
 
@@ -29,10 +30,10 @@ A főmenü (`docs/art-bible/fomenu.png` alapján) egy animált **Kínzó-Tábor*
 9. **KEZELŐPULT (a főmenüből és a szünetmenüből is elérhető):**
    * Valuta hozzáadása: `+10k / +1M Aranyfog`, `+1k / +100k Vérgyémánt`, `+1k Lélekszilánk`.
    * **Összes karakter és összes pálya (1–500) feloldása.**
-   * **Tárgy-Generátor:** Kereshető lista mind a **100 fegyverhez** és **100 felszereléshez** + „Mind a 10 Ultimátum Fegyver Hozzáadása” gyorsgomb.
+   * **Tárgy-Generátor:** Kereshető lista mind a **104 fegyverhez** és **100 felszereléshez** (204 tárgy) + „Mind a 11 Ultimátum Fegyver Hozzáadása” gyorsgomb.
    * **Pályaugró:** Ugrás bármelyik szintre (1–500) vagy azonnali Boss-szobába.
    * **Harc-Cheatek:** Halhatatlanság (God Mode), Együtéses Ölés (One-Hit Kill), 10x Sebesség, kereshető **Skill & Evolúció Spawner** (mind a 100 skill + 15 evolúció).
-   * **NAGY PIROS TÖRLŐGOMB:** Pulzáló, veszélycsíkos piros gomb a panel alján: `☢️ MINDEN TÖRLÉSE`. Dupla megerősítés után kizárólag a játék saját `verbogyo` mentési kulcsát törli, majd tisztán újraindul; az eredettár többi adata változatlan.
+   * **NAGY PIROS TÖRLŐGOMB:** Pulzáló, veszélycsíkos piros gomb a panel alján: `☢️ MINDEN TÖRLÉSE`. Dupla megerősítés után kizárólag a játék aktív `verbogyo` mentési kulcsát törli, a `verbogyo_save_guard` kulcsba új, nagyobb revíziószámú üres profilt ír, majd tisztán újraindul. A karantén, a letöltött mentésfájlok és az eredettár más alkalmazásokhoz tartozó adatai megmaradnak.
 
 **Boncolási jelentés:** külön számláló a legyőzött kisfőellenfeleknek és a főellenfeleknek. A vérliter-becslés minden eseménynél az aktuális Brutalitással számol (Cuki: 0,25×, Brutális: 1×, Polgárpukkasztó Max: 2,2×).
 
@@ -72,21 +73,26 @@ Referencia lapok: `docs/art-bible/karakterek_1.png`, `karakterek_2.png`, `karakt
 * **Vérgyémánt:** Epikus/Ultimátum Vér-Ládák, Karakterek feloldása, Enchant stat-zárolás, futamonként 1x Újraéledés (15 Vérgyémánt, 50% ÉP, 2,5 mp sebezhetetlenség az ingyenes feltámadások után).
 * **Lélekszilánk:** Enchantolás, 5 Átok-ráolvasás (*Vér-Szomj, Tűz-Krematórium, Elektro-Sokk, Sav-Hányás, Fagy-Hullaház*), affix újrasorsolás.
 
+**Fizetős újraéledés:** Ha a Halhatatlan Düh és a Második Esély már nem nyújt ingyenes feltámadást, legalább 15 Vérgyémánt esetén a harc megáll, és a játékos választhat az újraéledés vagy a halál elfogadása között. A levonás a friss mentési egyenleg ellenőrzésével, Web Locks tranzakcióban történik; csak sikeres mentés után töltődik vissza a maximális ÉP fele (felfelé kerekítve), és indul a 2,5 mp sebezhetetlenség. Az elfogadott újraéledés futamonként egyszeri, a következő szobában is felhasznált marad. Elutasításkor, illetve ha a fizetéshez nincs elegendő Vérgyémánt vagy a mentés nem sikerül, a futam lezárul.
+
 ### 4.3 A 12 Permanens Talent
 
 1. **Bőrkeményedés** (+Max ÉP) | 2. **Hentes Erő** (+Alap TÁM) | 3. **Szemkiszúrás** (+Krit Esély) | 4. **Kíméletlen Csapás** (+Krit Sebzés) | 5. **Koffein-Túladagolás** (+Támadási Sebesség) | 6. **Olajozott Talpak** (+Mozgási Sebesség) | 7. **Vámpír-Íny** (+ÉP szoba után) | 8. **Aranyásó Fogorvos** (+% Aranyfog) | 9. **Mázlista Hulla** (+% Ritka–Ultimátum drop) | 10. **Kezdő Lökés** (+1 bónusz skill futam elején) | 11. **Kínzó-Páncél** (sebzéscsökkentés) | 12. **Második Esély** (1x ingyenes halál-túlélés 30% ÉP-vel).
 
 ---
 
-# 5. A 100 EGYEDI FEGYVER (`src/data/weapons100.ts`)
+# 5. A 104 EGYEDI FEGYVER (`src/data/weapons100.ts`)
 
 Referencia lapok: `docs/art-bible/fegyverek_1.png` … `fegyverek_7.png`.
+
+A 100 alapfegyver mellett négy bónuszfegyver is a tényleges játék része. A teljes ritkasági megoszlás: 21 Gyakori, 26 Ritka, 26 Epikus, 20 Legendás és 11 Ultimátum. Az alábbi sorszámok a katalógus sorrendjét követik, a mentett azonosítók nullától indulnak.
 
 * **Gyakori (1–20):** 1. Rozsdás Hentesbárd, 2. Szöges Baseballütő, 3. Fog-Csúzli, 4. Gyufa-Pálca, 5. Törött Sörösüveg, 6. Csorba Kenyérkés, 7. Óvodás Olló, 8. Bádog Lapát, 9. Kerti Gereblye, 10. Fakéreg Íj, 11. Vízágyú (Hígítóval), 12. Repedt Sodrófa, 13. Horgászbot Horoggal, 14. Élezett Vonalzó, 15. Krumplinyomó Pöröly, 16. Drótkefe-Buzogány, 17. Gumilabda-Vető, 18. Csont-Fúvócső, 19. Füstölgő Vasaló, 20. Rozsdás Csavarhúzó.
 * **Ritka (21–45):** 21. Cukorka-Csíkos Tőr, 22. Véres Serpenyő, 23. Plüss-Bélésű Sörétes, 24. TNT Dinamit-Csokor, 25. Varázsceruza, 26. Vágóhídi Húskampó, 27. Jégcsap-Számszeríj, 28. Savas Habverő, 29. Sokkoló Zseblámpa, 30. Szöges Deszka, 31. Gumicsirke-Pöröly, 32. Mézeskalács Dobócsillag, 33. Lángoló Pizza-Lapát, 34. Fogorvosi Kézi Fúró, 35. Szögesdrót Korbi, 36. Patkány-Katapult, 37. Csont-Bumeráng, 38. Tűzijáték-Vető, 39. Zsugorfej-Parittya, 40. Tűznyelő Cső, 41. Üvegszilánk-Vető, 42. Mérges Gomba-Bot, 43. Bohóc Hangágyú, 44. Vérző Rózsa-Tőr, 45. Elektro Légycsapó.
 * **Epikus (46–70):** 46. Körfűrész-Pár, 47. Csont-Pöröly, 48. Bordakosár Számszeríj, 49. Koponya-Bot, 50. Szegecsbelövő Géppuska, 51. Vér-Láncos Sarló, 52. Fagyis-Ágyú, 53. Krematórium Lángszóró, 54. Defibrillátor-Kesztyű, 55. Porcelánbaba-Vető, 56. Hentes-Kaszapenge, 57. Savas Tűzoltókészülék, 58. Karmesteri Csontpálca, 59. Cukormázas Sörétes, 60. Villámhárító Lándzsa, 61. Óriás Sebészszike, 62. Lufi-Bomba Készlet, 63. Mágneses Ágyú, 64. Kaktusz-Buzogány, 65. Gőz-Kalapács, 66. Vámpír-Bumeráng, 67. Kényszerzubbony-Hálóvető, 68. Neon-Lézerpálca, 69. Kenyérpirító-Ágyú, 70. Gördeszka-Bárd.
 * **Legendás (71–90):** 71. Cukorkacsíkos Láncfűrész, 72. Óriás Kertészolló, 73. Izzó Koponya-Bárd, 74. Pestis-Fecskendő Lándzsa, 75. Cukor-Gépágyú, 76. Sikoltó Vudu-Bábu, 77. Télapó-Terminátor Ágyú, 78. Gép-Tehén Tőgylézer, 79. Szent Diabétesz Lándzsája, 80. Guillotine-Körfűrész Vető, 81. Karamell-Hentes Nagyszekerce, 82. Fekete Özvegy Nyílpuska, 83. Káosz-Bohóc Ágyú, 84. Agy-Hullám Pálca, 85. Vérfarkas-Karmok, 86. Szellem-Százlábú Ostor, 87. Kripta-Rakétavető, 88. Röntgen-Mesterlövész Puska, 89. Láva-Bárány Harangja, 90. Angyali Géppisztoly.
-* **Ultimátum (91–100):** 91. VÉR-KASZA, 92. HÚSDARÁLÓ JOGAR, 93. KÁOSZ-KATANA, 94. NAPALM-MUFFIN ÁGYÚ, 95. SZEMGOLYÓ-LÉZER PUSKA, 96. FEKETE LYUK BOT, 97. SÜTI-SÁTÁN LÁNGSZÓRÓJA, 98. IDŐ-GUILLOTINE PUSKA, 99. PLÜSS KARMESTERBOT, 100. MINDEN-DARÁLÓ Ω. *(+4 bónusz fegyver a 7. lapról: Véres Tégla, Síp-Gránát, Piranha Bot, Vérbogyó Gránátvető).*
+* **Ultimátum (91–100):** 91. VÉR-KASZA, 92. HÚSDARÁLÓ JOGAR, 93. KÁOSZ-KATANA, 94. NAPALM-MUFFIN ÁGYÚ, 95. SZEMGOLYÓ-LÉZER PUSKA, 96. FEKETE LYUK BOT, 97. SÜTI-SÁTÁN LÁNGSZÓRÓJA, 98. IDŐ-GUILLOTINE PUSKA, 99. PLÜSS KARMESTERBOT, 100. MINDEN-DARÁLÓ Ω.
+* **Bónuszfegyverek (101–104):** 101. Véres Tégla (Gyakori), 102. Síp-Gránát (Ritka), 103. Piranha Bot (Epikus), 104. Vérbogyó Gránátvető (Ultimátum).
 
 ---
 
@@ -112,11 +118,12 @@ Referencia lapok: `docs/art-bible/felszerelesek_1.png` … `felszerelesek_7.png`
 
 ---
 
-# 7. A 20 EGYEDI VILÁG (200 KÉZZEL TERVEZETT SZOBA + SKÁLÁZÁS 500 SZINTIG)
+# 7. A 20 EGYEDI VILÁG (200 ALAP SZOBA, 10 FIZIKAI SABLON, SKÁLÁZÁS 500 SZINTIG)
 
 Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `ellensegek_2.png`, `fobossok_1.png`, `fobossok_2.png`.
 
 * **Struktúra:** 1 világ = 10 szoba (5. szoba: Mini-Boss, 9. szoba: Elit + Vér-Oltár, 10. szoba: 2–3 fázisú Nagy Boss).
+* **Arenageometria:** A 20 világ 10-10 szobájához (összesen 200 alap szoba) a `src/data/biomes20.ts` határozza meg a sablonsorrendet, a világ saját ellenfeleit, csapdáit és harci mintáit. A fizikai akadályok elrendezése a `src/engine/Arena.ts` 10 újrahasznált sablonjára épül, nem 200 külön geometriai pályára. Az 500 kampányszint a világokat újrahasznosítva skálázódik, az 500. szint Süti-Sátán tróntermében zárul.
 * **500 szintes skálázás:** 1–200. szint: Normál | 201–350. szint: **Rémlátomás** (mutáns affixok, sötét szűrő, 2x Ultimátum drop) | 351–500. szint: **Pokoli Húsdaráló** (dupla Mini-Boss, 3 fázisú Bossok, vérvörös apokalipszis).
 * **A 20 Világ és Főbossai:**
    1. Vattacukor Mészárszék → *Karamell Hentes*
@@ -175,9 +182,9 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
 # 9. EXTRA JÁTÉKRENDSZEREK ÉS TELJESÍTMÉNY
 
 * **Vér-Kombó & Morbid Bemondó:** 3 mp-en belüli sorozatöléseknél pörgő kombó (*Fröccsen! → Húsdaráló! → Bűnügyi Helyszín! → POLGÁRPUKKASZTÓ MÉSZÁRLÁS!*, +15% Támadási Sebesség és +20% Aranyfog).
-* **Bűnös Kereskedő („Ördög Alkuja”):** Sérülés nélküli (No-Hit) Boss-harc után megnyíló portál, ahol Max ÉP-ért (-25%) garantált Legendás/Ultimátum skill vásárolható.
+* **Bűnös Kereskedő („Ördög Alkuja”):** Sérülés nélküli (No-Hit) kisfőellenfél- vagy főellenfélharc után, kizárólag folytatható futamnál megnyíló portál, ahol Max ÉP-ért (-25%) Legendás/Ultimátum skill vásárolható, ha még van megfelelő fejleszthető képesség. Az 500. kampányszint és a napi kihívás 10. szobája után nincs alku.
 * **Interaktív Szoba-Elemek:** Szétlőhető Dinamit-Vérhordó, Savtartály és ráléphető Húsdaráló Kapcsoló.
-* **Végtelen Mészárszék (Endless Arena):** 10 hullámonként biom-váltás, minden hullám után skill-választás, High Score és Max DPS mentés.
+* **Végtelen Mészárszék (Endless Arena):** 10 hullámonként biom-váltás és új akadálysablon; az adott biom tíz hulláma ugyanazt a fizikai elrendezést használja, minden hullám után skill-választás, High Score és Max DPS mentés.
 * **Napi Kínzó-Kihívások:** Napi random mutátoros 10 szobás futam dupla Vérgyémántért.
 * **Futamvégi DPS Meter:** Halálkor/győzelemkor százalékos sebzésbontás skillenként, kifolyt rajzfilmes vér literben és megölt ellenségek száma.
 * **Object Pooling (`src/engine/ObjectPool.ts`):** Előre allokált poolok (`PlayerProjectiles: 600`, `EnemyProjectiles: 600`, `Particles: 1500`, `FloatingTexts: 200`, `Pickups: 300`).

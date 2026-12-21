@@ -15,13 +15,14 @@ import {
   House,
 } from 'lucide-react'
 import { HeroImage } from './Characters'
-import { loadHero } from './graphics/SpriteRenderer'
+import { MenuArtwork, useIdleHeroPreload } from './components/MenuArtwork'
 import { asset, heroes, worldIndex, worlds } from './catalog'
 import { Room, type Hud, type Screen } from './engine/Room'
 import { audioSynth } from './engine/AudioSynth'
 import { lowHealthStrength } from './engine/CombatFeedback'
 import { RunSummaryModal } from './components/RunSummaryModal'
 import { ReviveModal } from './components/ReviveModal'
+import { CurrencyBalanceBar } from './components/CurrencyBalanceBar'
 import { SaveRecoveryModal } from './components/SaveRecoveryModal'
 import { update, useGame, getSaveStatus, type Cheats } from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
@@ -43,12 +44,10 @@ function Camp({
   play: (mode: RunMode) => void
 }) {
   const s = useGame()
-  useEffect(() => {
-    loadHero(s.hero)
-  }, [s.hero])
+  useIdleHeroPreload(s.hero)
   return (
     <div className="camp">
-      <img className="logo" src={asset('ui/title.png')} alt="VÉRBOGYÓ: Vidám Kis Mészárlás" />
+      <MenuArtwork kind="title" />
       <div className="sparks" aria-hidden>
         {Array.from({ length: 28 }, (_, i) => (
           <i
@@ -256,7 +255,9 @@ function App() {
     >
       {!run ? (
         <>
-          <div className="backdrop" style={{ backgroundImage: 'url(' + asset('ui/camp.jpg') + ')' }} />
+          <div className="backdrop">
+            <MenuArtwork kind="camp" />
+          </div>
           {page === 0 && <Camp open={open} play={launch} />}
           <div className="top">
             <button
@@ -272,17 +273,11 @@ function App() {
                 {h.name}
               </span>
             </button>
-            <div className="currencies">
-              {[s.gold, s.gems, s.shards].map((n, i) => (
-                <button
-                  data-panel-source={'currency-' + i}
-                  key={i}
-                  onClick={(e) => open(5, e.currentTarget)}
-                >
-                  <Money amount={n} currency={i} compact />
-                </button>
-              ))}
-            </div>
+            <CurrencyBalanceBar
+              balances={[s.gold, s.gems, s.shards]}
+              page={page}
+              openShop={(source) => open(5, source)}
+            />
             <button
               aria-label="Beállítások"
               className="square settings"

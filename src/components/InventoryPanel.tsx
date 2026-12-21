@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { items, ranks, rarity, slot, slots } from '../catalog'
 import { sets6 } from '../data/sets6'
 import { matchesSearch } from '../data/search'
-import { equipItem, mergeItems, salvageItems, update, useGame } from '../store/gameStore'
+import { economy, equipItem, mergeItems, salvageItems, unequipItem, useGame } from '../store/gameStore'
+import { economyNotice, type EconomyResult } from '../store/economyResult'
 import { GearDetails } from './phase5Ui'
 
 export function InventoryPanel() {
@@ -14,6 +15,32 @@ export function InventoryPanel() {
   const [mode, setMode] = useState<'equip' | 'salvage' | 'merge'>('equip')
   const [selected, setSelected] = useState<number[]>([])
   const [notice, setNotice] = useState('')
+  const pendingRef = useRef(false)
+  const [pending, setPending] = useState(false)
+  const run = async (fn: Parameters<typeof economy>[0], describe: (result: EconomyResult) => string) => {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setPending(true)
+    setNotice('')
+    try {
+      const result = await economy(fn, save.profile)
+      setNotice(describe(result))
+      return result
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
+  }
+  const equipmentAction = (id: number, takeOff: boolean) =>
+    run(
+      (s) => (takeOff ? unequipItem(s, slot(id), id) : equipItem(s, slot(id), id)),
+      (result) =>
+        result.saved && result.applied
+          ? takeOff
+            ? 'Tárgy levéve.'
+            : 'Tárgy felszerelve.'
+          : economyNotice(result),
+    )
   const changeMode = (next: typeof mode) => {
     setSelected([])
     setNotice('')
@@ -35,6 +62,7 @@ export function InventoryPanel() {
     )
   const removable = (id: number) => save.quantities[id] - Number(save.equipped.includes(id))
   const canSelect = (id: number) => {
+    if (pending) return false
     if (mode === 'equip') return true
     if (mode === 'salvage') return removable(id) > 0
     return (
@@ -46,10 +74,9 @@ export function InventoryPanel() {
     )
   }
   const act = (id: number) => {
+    if (pendingRef.current) return
     if (mode === 'equip') {
-      update((g) => {
-        equipItem(g, id)
-      })
+      void equipmentAction(id, save.equipped.includes(id))
       return
     }
     if (mode === 'salvage' && selected.includes(id)) {
@@ -57,27 +84,34 @@ export function InventoryPanel() {
     } else if (canSelect(id)) setSelected((value) => [...value, id])
   }
   const bulk = async () => {
-    if (mode === 'equip' || (mode === 'merge' ? selected.length !== 3 : !selected.length)) return
+    if (
+      pendingRef.current ||
+      mode === 'equip' ||
+      (mode === 'merge' ? selected.length !== 3 : !selected.length)
+    )
+      return
     const action = mode === 'merge' ? 'összeolvasztod' : 'szétszeded'
     if (
       !window.confirm(`Biztosan ${action} a kijelölt ${selected.length} tárgyat? Ez nem vonható vissza.`)
     )
       return
-    let result = -1
-    let salvaged = false
-    const saved = await update((g) => {
-      if (mode === 'merge') result = mergeItems(g, selected)
-      else salvaged = salvageItems(g, selected)
-    })
-    if (!saved) return
-    setNotice(
-      result >= 0
-        ? 'Új tárgy: ' + items[result]
-        : salvaged
-          ? 'Szétszedve. Az Aranyfog és a Lélekszilánk a tárcádba került.'
-          : 'A művelet nem hajtható végre ezekkel a tárgyakkal.',
+    const ids = [...selected]
+    const result = await run(
+      (s) => (mode === 'merge' ? mergeItems(s, ids) : salvageItems(s, ids)),
+      (result) => {
+        if (!result.saved || !result.applied) {
+          if (result.saved && result.reason === 'wallet_cap') {
+            return 'A teljes jóváírás nem fér be az 1 milliárdos plafon alá — a tárgy megmaradt.'
+          }
+          return economyNotice(result)
+        }
+        if (mode === 'merge') return 'Új tárgy: ' + items[result.itemId!]
+        const gold = result.credited?.gold ?? 0
+        const shards = result.credited?.shards ?? 0
+        return `Szétszedve. ${gold.toLocaleString('hu-HU')} Aranyfog és ${shards.toLocaleString('hu-HU')} Lélekszilánk került a tárcádba.`
+      },
     )
-    setSelected([])
+    if (result?.saved && result.applied) setSelected([])
   }
   return (
     <div className="phase5-panel">
@@ -95,13 +129,7 @@ export function InventoryPanel() {
               ) : (
                 <>
                   <GearDetails id={id} save={save} compact />
-                  <button
-                    onClick={() =>
-                      update((g) => {
-                        equipItem(g, id)
-                      })
-                    }
-                  >
+                  <button disabled={pending} onClick={() => void equipmentAction(id, true)}>
                     Levétel
                   </button>
                 </>
@@ -178,6 +206,7 @@ export function InventoryPanel() {
             key={value}
             aria-pressed={mode === value}
             className={mode === value ? 'selected' : ''}
+            disabled={pending}
             onClick={() => changeMode(value)}
           >
             {name}
@@ -195,12 +224,12 @@ export function InventoryPanel() {
             {selected.length}
             {mode === 'merge' && '/3'} kijelölve
           </strong>
-          <button disabled={!selected.length} onClick={() => setSelected([])}>
+          <button disabled={pending || !selected.length} onClick={() => setSelected([])}>
             Kijelölés törlése
           </button>
           <button
             className="gold"
-            disabled={mode === 'merge' ? selected.length !== 3 : !selected.length}
+            disabled={pending || (mode === 'merge' ? selected.length !== 3 : !selected.length)}
             onClick={bulk}
           >
             {mode === 'merge' ? 'Összeolvasztás' : 'Kijelöltek szétszedése'}
@@ -211,6 +240,7 @@ export function InventoryPanel() {
                 <button
                   key={i}
                   aria-label={items[id] + ' kivétele'}
+                  disabled={pending}
                   onClick={() => setSelected((value) => value.filter((_, n) => n !== i))}
                 >
                   {items[id]} ×
@@ -241,7 +271,7 @@ export function InventoryPanel() {
                   {count > 0 ? ' · ' + count + ' kijelölve' : ''}
                 </small>
                 <button
-                  disabled={!canSelect(id) && !(mode === 'salvage' && count)}
+                  disabled={pending || (!canSelect(id) && !(mode === 'salvage' && count))}
                   onClick={() => act(id)}
                 >
                   {mode === 'equip'

@@ -1,20 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { items, ranks, rarity } from '../catalog'
 import {
   affixNames,
   curseCost,
   curseNames,
-  enchantItem,
+  applyCurse,
   lockAffix,
   lockCost,
   rerollCost,
-  rerollItem,
-  update,
+  rerollAffixes,
+  unlockAffix,
+  economy,
   upgradeCost,
   upgradeItem,
   useGame,
 } from '../store/gameStore'
 import { Currency, GearDetails } from './phase5Ui'
+import { economyNotice } from '../store/economyResult'
 
 const curseHelp = [
   'A vérző találatokból életerőt nyerhetsz vissza.',
@@ -29,10 +31,22 @@ export function EnchantForge() {
   const [picked, setPicked] = useState(-1)
   const [curse, setCurse] = useState(0)
   const [notice, setNotice] = useState('')
+  const busy = useRef(false)
+  const [pending, setPending] = useState(false)
   const id = save.bag.includes(picked) ? picked : save.bag[0]
   if (id === undefined) return <p>A táskában nincs kovácsolható tárgy.</p>
-  const run = async (fn: Parameters<typeof update>[0], message: string) => {
-    if (await update(fn)) setNotice(message)
+  const run = async (fn: Parameters<typeof economy>[0], message: string) => {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    setNotice('')
+    try {
+      const outcome = await economy(fn, save.profile)
+      setNotice(outcome.saved && outcome.applied ? message : economyNotice(outcome))
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
   }
   return (
     <div className="phase5-panel">
@@ -41,6 +55,7 @@ export function EnchantForge() {
           Tárgy kiválasztása{' '}
           <select
             value={id}
+            disabled={pending}
             onChange={(e) => {
               setPicked(+e.target.value)
               setNotice('')
@@ -71,11 +86,12 @@ export function EnchantForge() {
           </p>
           <button
             className="gold"
-            disabled={save.upgrades[id] >= 20 || save.gold < upgradeCost(save, id)}
+            disabled={pending || save.upgrades[id] >= 20 || save.gold < upgradeCost(save, id)}
             onClick={() =>
-              run((s) => {
-                upgradeItem(s, id)
-              }, 'A tárgy erősebb lett.')
+              run(
+                (s) => upgradeItem(s, id, save.upgrades[id], upgradeCost(save, id)),
+                'A tárgy erősebb lett.',
+              )
             }
           >
             {save.upgrades[id] >= 20 ? (
@@ -93,7 +109,7 @@ export function EnchantForge() {
           <p>Aktív átok: {curseNames[save.curses[id]] ?? 'Nincs'}</p>
           <label>
             Átok{' '}
-            <select value={curse} onChange={(e) => setCurse(+e.target.value)}>
+            <select value={curse} disabled={pending} onChange={(e) => setCurse(+e.target.value)}>
               {curseNames.map((name, i) => (
                 <option key={name} value={i}>
                   {name}
@@ -103,11 +119,12 @@ export function EnchantForge() {
           </label>
           <p>{curseHelp[curse]}</p>
           <button
-            disabled={save.shards < curseCost || save.curses[id] === curse}
+            disabled={pending || save.shards < curseCost || save.curses[id] === curse}
             onClick={() =>
-              run((s) => {
-                enchantItem(s, id, curse)
-              }, 'Átok rávésve: ' + curseNames[curse])
+              run(
+                (s) => applyCurse(s, id, curse, save.upgrades[id], curseCost, save.curses[id]),
+                'Átok rávésve: ' + curseNames[curse],
+              )
             }
           >
             Ráolvasás · <Currency type="shards" amount={curseCost} />
@@ -126,13 +143,14 @@ export function EnchantForge() {
                     <button
                       aria-pressed={locked}
                       className={locked ? 'selected' : ''}
-                      disabled={!locked && save.gems < lockCost}
+                      disabled={pending || (!locked && save.gems < lockCost)}
                       key={index}
                       onClick={() =>
                         run(
-                          (s) => {
-                            lockAffix(s, id, index)
-                          },
+                          (s) =>
+                            locked
+                              ? unlockAffix(s, id, index, stat)
+                              : lockAffix(s, id, index, stat, lockCost),
                           locked ? 'Zárolás feloldva.' : 'Mellékstatisztika zárolva.',
                         )
                       }
@@ -151,12 +169,23 @@ export function EnchantForge() {
               <p>Egy zárolt érték érintetlen marad újrasorsoláskor.</p>
               <button
                 disabled={
-                  save.shards < rerollCost || (save.affixes[id].length === 1 && save.locks[id] >= 0)
+                  pending ||
+                  save.shards < rerollCost ||
+                  (save.affixes[id].length === 1 && save.locks[id] >= 0)
                 }
                 onClick={() =>
-                  run((s) => {
-                    rerollItem(s, id)
-                  }, 'A nem zárolt mellékstatisztikák megváltoztak.')
+                  run(
+                    (s) =>
+                      rerollAffixes(
+                        s,
+                        id,
+                        save.upgrades[id],
+                        rerollCost,
+                        save.affixes[id],
+                        save.locks[id],
+                      ),
+                    'A nem zárolt mellékstatisztikák megváltoztak.',
+                  )
                 }
               >
                 Újrasorsolás · <Currency type="shards" amount={rerollCost} />

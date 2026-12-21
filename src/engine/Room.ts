@@ -12,6 +12,9 @@ import { asset, items } from '../catalog'
 import {
   getState,
   getSaveStatus,
+  economy,
+  notifySaveMessage,
+  MAX_CURRENCY,
   checkProfile,
   stats,
   update,
@@ -19,6 +22,7 @@ import {
   type Cheats,
   type Save,
 } from '../store/gameStore'
+import { applied, rejected, economyNotice } from '../store/economyResult'
 import { picture, paintHero, loadHero, foeImage } from '../graphics/SpriteRenderer'
 import {
   ArenaRenderer,
@@ -33,7 +37,8 @@ import { Arena, type Prop, type Hazard, type Danger } from './Arena'
 import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
 import { RunStats, type DamageCategory } from './RunStats'
 import { roomVictoryReward } from './VictoryReward'
-import { creditCurrency, grantCombatLoot, type CurrencyReward, type LootReward } from './LootReward'
+import { commitRunReward, newCommitId, type PendingRunCommit } from './RunRewardCommit'
+import { grantCombatLoot, type CurrencyReward, type LootReward } from './LootReward'
 import { hitStopMilliseconds, lowHealthStrength, shotVoice } from './CombatFeedback'
 import { TouchControls } from './TouchControls'
 import { createPools, ObjectPool, type Projectile } from './ObjectPool'
@@ -109,6 +114,9 @@ export class Room {
   offer?: ReturnType<SkillSystem['offer']>
   traded = ''
   readonly drops: string[]
+  pendingCommit?: PendingRunCommit
+  commitBusy = false
+  private discardedCommit = false
   private pendingLoot = new Set<Promise<void>>()
   get endless() {
     return this.run.mode === 'endless'
@@ -445,7 +453,7 @@ export class Room {
     else if (!this.foes.length) this.spawn()
   }
   grant(id: number) {
-    if (!this.verifyProfile()) return false
+    if (!this.verifyProfile() || this.rerollPending) return false
     const drafting = this.mode === 'draft'
     const oldCap = this.combat.shieldCap
     if (!(drafting ? this.skills.choose(id) : this.skills.grant(id))) return false
@@ -463,26 +471,56 @@ export class Room {
     return true
   }
   private rerollPending = false
+  get isRerollPending() {
+    return this.rerollPending
+  }
   async reroll(blood: boolean) {
-    if (!this.verifyProfile() || this.mode !== 'draft' || this.rerollPending || !this.skills.canReroll) return
+    if (!this.verifyProfile() || this.mode !== 'draft' || this.rerollPending || !this.skills.canReroll)
+      return
     if (!blood) {
       this.rerollPending = true
-      let paid = false
+      this.onHud({ ...this.hud })
       const price = goldPrice(this.draftRoom)
-      const saved = await update((s) => {
-        if (this.active && s.gold >= price && this.mode === 'draft' && this.skills.canReroll) {
-          s.gold -= price
-          paid = true
-        }
+      const result = await economy((s) => {
+        if (
+          !this.active ||
+          this.mode !== 'draft' ||
+          !this.skills.canReroll ||
+          goldPrice(this.draftRoom) !== price ||
+          this.hud.hp <= 0
+        )
+          return rejected('stale_price')
+        if (s.gold < price) return rejected('insufficient_funds')
+        s.gold -= price
+        return applied()
       }, this.profileId)
-      this.rerollPending = false
-      if (!saved || !paid) return
-      this.whenRecovered(() => {
-        if (this.skills.reroll(false, this.draftRoom, this.hud.hp, price))
+      if (!result.saved || !result.applied) {
+        this.rerollPending = false
+        if (this.active) {
+          notifySaveMessage(economyNotice(result))
           this.onHud({ ...this.hud })
-        else void update((s) => {
-          if (this.active) s.gold += price
-        }, this.profileId)
+        }
+        return
+      }
+      // Choice and both reroll paths remain blocked until the paid reroll is
+      // applied, even if a recovery dialog temporarily suspends this room.
+      this.whenRecovered(() => {
+        const success = this.skills.reroll(false, this.draftRoom, this.hud.hp, price)
+        if (!success)
+          void economy((s) => {
+            if (!this.active) return rejected('stale_profile')
+            const refund = Math.min(price, MAX_CURRENCY - s.gold)
+            if (!refund) return rejected('currency_cap')
+            s.gold += refund
+            return applied()
+          }, this.profileId).then((refund) => {
+            if (this.active && (!refund.saved || !refund.applied || refund.credited?.gold !== price))
+              notifySaveMessage(
+                'Az újrasorsolás visszatérítése nem fért teljesen a tárcába vagy nem menthető.',
+              )
+          })
+        this.rerollPending = false
+        this.onHud({ ...this.hud })
       })
       return
     } else {
@@ -497,6 +535,8 @@ export class Room {
     const card = this.offer
     if (
       !this.continues ||
+      this.pendingCommit ||
+      this.discardedCommit ||
       this.mode !== 'won' ||
       !card ||
       this.hud.max < 2 ||
@@ -790,23 +830,25 @@ export class Room {
     audioSynth.play('death')
   }
   async payRevive() {
-    if (!this.verifyProfile() || this.mode !== 'revive' || this.revivePending || this.paidRevived) return false
+    if (!this.verifyProfile() || this.mode !== 'revive' || this.revivePending || this.paidRevived)
+      return false
     this.revivePending = true
-    let paid = false, interrupted = false
+    let interrupted = false
     // Recheck the latest profile and balance under the existing cross-tab lock.
     // Do not change combat state until the debit is durably committed.
-    const saved = await update((s) => {
+    const result = await economy((s) => {
       if (!this.active) {
         interrupted = getSaveStatus().blocked
-        return
+        return rejected('stale_profile')
       }
-      if (this.mode !== 'revive' || this.paidRevived || s.gems < REVIVE_PRICE) return
+      if (this.mode !== 'revive' || this.paidRevived) return rejected('already_applied')
+      if (s.gems < REVIVE_PRICE) return rejected('insufficient_funds')
       s.gems -= REVIVE_PRICE
-      paid = true
+      return applied()
     }, this.profileId)
     this.revivePending = false
     if (this.destroyed || getState().profile !== this.profileId) return false
-    if (!saved || !paid) {
+    if (!result.saved || !result.applied) {
       if (!interrupted && !getSaveStatus().blocked) this.acceptDeath()
       return false
     }
@@ -853,7 +895,8 @@ export class Room {
     }, this.profileId)
   }
   private async finish(won: boolean, ended = false) {
-    if (!this.verifyProfile() || this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended') return
+    if (!this.verifyProfile() || this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended')
+      return
     this.mode = ended ? 'ended' : won ? 'won' : 'lost'
     if (won) this.healRoom()
     if (won && this.continues && this.hud.max > 1) {
@@ -864,24 +907,38 @@ export class Room {
     const maxDps = this.stats.maxDps
     const reward = won ? this.expectedVictoryReward : roomVictoryReward('endless', 0, this.shardFifths)
     this.shardFifths = reward.carriedFifths
-    // A final report is a receipt: wait for every in-flight loot transaction and
-    // record only the room reward that fits in the current persisted balances.
+    this.pendingCommit = {
+      commitId: newCommitId(),
+      won,
+      ended,
+      cleared,
+      maxDps,
+      reward: { gold: this.hud.gold, gems: reward.gems, shards: reward.shards },
+    }
+    this.commitBusy = true
+    this.canvas.inert = true
+    this.controls.reset()
     await Promise.all(this.pendingLoot)
     if (this.destroyed || getState().profile !== this.profileId) return
-    if (getSaveStatus().blocked) {
-      this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
-      return
-    }
-    await this.completeFinish(won, ended, cleared, maxDps, reward)
+    await this.completeFinish(this.pendingCommit)
   }
-  private async completeFinish(
-    won: boolean, ended: boolean, cleared: number, maxDps: number,
-    reward: ReturnType<typeof roomVictoryReward>,
-  ) {
+  async retryPendingCommit() {
+    if (!this.pendingCommit || this.commitBusy || !this.verifyProfile()) return false
+    this.commitBusy = true
+    this.screen(this.mode)
+    return this.completeFinish(this.pendingCommit)
+  }
+  discardPendingCommit() {
+    if (!this.pendingCommit || this.commitBusy || !this.verifyProfile()) return false
+    this.pendingCommit = undefined
+    this.discardedCommit = true
+    return true
+  }
+  private async completeFinish(pending: PendingRunCommit): Promise<boolean> {
     if (!this.verifyProfile()) {
-      if (getSaveStatus().blocked)
-        this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
-      return
+      this.commitBusy = false
+      if (getSaveStatus().blocked) this.whenRecovered(() => void this.retryPendingCommit())
+      return false
     }
     let credited: CurrencyReward | undefined
     let interrupted = false
@@ -890,21 +947,32 @@ export class Room {
         interrupted = getSaveStatus().blocked
         return
       }
-      this.recordInto(s, cleared, maxDps)
-      credited = creditCurrency(s, { gold: this.hud.gold, gems: reward.gems, shards: reward.shards })
-      if (won && this.run.mode === 'campaign' && this.level <= s.unlocked)
-        s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
+      credited = commitRunReward(s, pending, () => {
+        this.recordInto(s, pending.cleared, pending.maxDps)
+        if (pending.won && this.run.mode === 'campaign' && this.level <= s.unlocked)
+          s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
+      })
     }, this.profileId)
-    if (this.destroyed || getState().profile !== this.profileId) return
-    if (!credited && (interrupted || (!saved && getSaveStatus().blocked))) {
-      this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
-      return
+    if (this.destroyed || getState().profile !== this.profileId || this.pendingCommit !== pending)
+      return false
+    if (!saved || !credited) {
+      this.commitBusy = false
+      // Preserve E1: a recovery gate interrupted the write; wait for explicit
+      // restoration of the same profile before attempting the same receipt.
+      if (interrupted || getSaveStatus().blocked)
+        this.whenRecovered(() => void this.retryPendingCommit())
+      else this.screen(this.mode)
+      return false
     }
     this.whenRecovered(() => {
-      if (saved && credited) this.stats.reward(credited.gold, credited.gems, credited.shards)
-      audioSynth.play(won || ended ? 'victory' : 'defeat')
-      this.screen(ended ? 'ended' : won ? 'won' : 'lost')
+      if (this.pendingCommit !== pending) return
+      this.stats.reward(credited!.gold, credited!.gems, credited!.shards)
+      this.pendingCommit = undefined
+      this.commitBusy = false
+      audioSynth.play(pending.won || pending.ended ? 'victory' : 'defeat')
+      this.screen(this.mode)
     })
+    return true
   }
   private healRoom() {
     this.healFromDamage(this.state.talents[6] * 2)

@@ -160,3 +160,10 @@ képességválasztó billentyűfókuszát. A PR-ellenőrzés Chromiumban és Web
 sikertelenségnél legfeljebb egy napig őrzi meg a szintetikus teszt képernyőképeit.
 
 **E1 vészjavítás regressziói:** `tests/e1-recovery.test.mjs`, `tests/save-validation.test.mjs` és a `tests/e1_{profile,reset,recovery,validation,modal}_browser.py` próbák elkülönített szintetikus profilokon ellenőrzik a profilhatárt, zárolás megszakítását, fault-injection visszagörgetést, kétpéldányos exportot, v2 mezővalidációt és modális harci bemeneti kaput. A PR CI Chromiumon és WebKiten futtatja ezeket.
+
+### E2 gazdasági és futamvégi védelem
+A gazdasági műveletek eredménye megkülönbözteti a mentést és a tényleges alkalmazást. A függő gombok nem indíthatók újra, elavult ár/állapot esetén új kattintás szükséges. A párhuzamos levétel és affix-feloldás nem kapcsol vissza felszerelést vagy fizetős zárolást. A kézi szétszedés és a Bonc-Napló mérföldkő csak teljes jóváíráskor fogyasztja a kijelölt tárgyat vagy jogosultságot; a plafonnál később újrapróbálható. A Bolt teljes készletet jelez, az előnézet külön mutatja az alapjutalmat és a befogadható összeget.
+
+A Kampány, Napi Kínzó-Kihívás és Végtelen Mészárszék első lépése közös zárolt tárolópróba. A futamvégi mentési hiba megtartja az eredményt a megnyitott futamban. A **Mentés újrapróbálása** gomb ugyanazt az egyedi nyugtát használja, ezért nincs dupla jutalom, a következő szint csak sikeres mentés után választható. A v2 mentés opcionális `runCommits` mezője tárolja az egyszeri jóváírásokat, régi v2 mentésnél ez üres; profilváltáskor új nyugtateret használunk. Ha a mentés még függőben van, ne zárd be a lapot: az eredmény memóriában marad, amíg újrapróbálod vagy kifejezetten elveted.
+
+A célzott E2 Node- és Chromium/WebKit-próbákat a PR CI futtatja, az E1 próbák megőrzésével.

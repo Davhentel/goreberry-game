@@ -61,7 +61,8 @@ async def good_guard(browser):
         restore = modal.get_by_role('button',name='Ép védett mentés helyreállítása')
         p.once('dialog', lambda d: d.accept())
         await restore.click()
-        await expect(modal.get_by_role('status')).to_contain_text('bájtpontosan')
+        await expect(modal.get_by_role('status').filter(has_text='bájtpontosan')).to_be_visible()
+        await expect(restore).to_be_enabled()
         assert await pair(p) == [BAD,GOOD]
         assert await p.evaluate("localStorage.getItem('other-app')") == 'kept'
         assert contains(await export_package(p,modal),BAD,GOOD)

@@ -35,6 +35,10 @@ type RunSummaryProps = {
   onContinue?: () => void
   onRetry: () => void
   onMenu: () => void
+  pendingCommit?: boolean
+  commitBusy?: boolean
+  onCommitRetry?: () => void
+  onDiscard?: () => void
 }
 
 const huInteger = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 0 })
@@ -76,6 +80,10 @@ export function RunSummaryModal({
   onContinue,
   onRetry,
   onMenu,
+  pendingCommit = false,
+  commitBusy = false,
+  onCommitRetry,
+  onDiscard,
 }: RunSummaryProps) {
   const titleId = useId(),
     detailId = useId()
@@ -118,6 +126,16 @@ export function RunSummaryModal({
         role="region"
         aria-label="Futameredmények és sebzésbontás"
       >
+        {pendingCommit && (
+          <p className="run-summary-pending" role="status">
+            {commitBusy
+              ? 'A jutalom mentése folyamatban…'
+              : won
+                ? 'Győztél, de a jutalom még nincs mentve.'
+                : 'A futam véget ért, de a jutalom még nincs mentve.'}{' '}
+            Csak a már jóváírt jutalmak szerepelnek az összesítésben.
+          </p>
+        )}
         <div className="run-summary-results">
           <dl className="run-summary-metrics">
             <Metric icon={<Clock3 />} label="Játékidő" value={duration(seconds)} />
@@ -196,18 +214,44 @@ export function RunSummaryModal({
         {children && <div className="run-summary-extra">{children}</div>}
       </div>
       <div className="run-summary-actions">
-        <button type="button" className="run-summary-menu" onClick={onMenu}>
-          <House aria-hidden="true" /> Főmenü
-        </button>
-        <button
-          type="button"
-          className={onContinue ? 'run-summary-menu' : 'run-summary-retry'}
-          onClick={onRetry}
-        >
-          <RotateCcw aria-hidden="true" /> Újra
-        </button>
+        {pendingCommit ? (
+          <>
+            <button type="button" className="run-summary-menu" disabled={commitBusy} onClick={onDiscard}>
+              Jutalom elvetése és kilépés
+            </button>
+            <button type="button" className="run-summary-menu" disabled>
+              <RotateCcw aria-hidden="true" /> Újra
+            </button>
+            <button
+              type="button"
+              className="run-summary-retry"
+              disabled={commitBusy}
+              onClick={onCommitRetry}
+            >
+              Mentés újrapróbálása
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="run-summary-menu" onClick={onMenu}>
+              <House aria-hidden="true" /> Főmenü
+            </button>
+            <button
+              type="button"
+              className={onContinue ? 'run-summary-menu' : 'run-summary-retry'}
+              onClick={onRetry}
+            >
+              <RotateCcw aria-hidden="true" /> Újra
+            </button>
+          </>
+        )}
         {onContinue && (
-          <button type="button" className="run-summary-retry" onClick={onContinue}>
+          <button
+            type="button"
+            className="run-summary-retry"
+            disabled={pendingCommit}
+            onClick={onContinue}
+          >
             Következő szint <ArrowRight aria-hidden="true" />
           </button>
         )}

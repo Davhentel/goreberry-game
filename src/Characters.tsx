@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   Axe,
   Bug,
@@ -26,6 +26,7 @@ import { heroes, unlockPrice, views, viewLabels } from './data/characters'
 import { asset, heroImage } from './catalog'
 import { sets6 } from './data/sets6'
 import { chooseHero, stats, useGame } from './store/gameStore'
+import { economyNotice } from './store/economyResult'
 import { fallbackImage, preloadHeroViews } from './graphics/SpriteRenderer'
 
 const theme = (id: number) => ({ '--aura': heroes[id].color }) as CSSProperties
@@ -56,6 +57,22 @@ export function Characters() {
   const s = useGame()
   const [id, select] = useState(s.hero)
   const [view, turn] = useState(0)
+  const busy = useRef(false)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  const selectHero = async (target: number, payment?: keyof typeof unlockPrice) => {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    setNotice('')
+    try {
+      const result = await chooseHero(target, payment, s.profile)
+      setNotice(result.saved && result.applied ? '' : economyNotice(result))
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
   useEffect(() => {
     preloadHeroViews(id)
   }, [id])
@@ -147,7 +164,7 @@ export function Characters() {
         </div>
         <div className="recruit">
           {owned ? (
-            <button className="gold" disabled={equipped} onClick={() => chooseHero(id)}>
+            <button className="gold" disabled={pending || equipped} onClick={() => void selectHero(id)}>
               {equipped ? (
                 <>
                   <Check size={18} />
@@ -165,8 +182,8 @@ export function Characters() {
                   key={method}
                   aria-label={`Feloldás ${unlockPrice[method]} ${method === 'gold' ? 'Aranyfogért' : 'Vérgyémántért'}`}
                   className={method === 'gold' ? 'gold' : 'gem-unlock'}
-                  onClick={() => chooseHero(id, method)}
-                  disabled={s[method] < unlockPrice[method]}
+                  onClick={() => void selectHero(id, method)}
+                  disabled={pending || s[method] < unlockPrice[method]}
                 >
                   <img
                     alt={method === 'gold' ? 'Aranyfog' : 'Vérgyémánt'}
@@ -178,6 +195,11 @@ export function Characters() {
             </>
           )}
         </div>
+        {notice && (
+          <p role="status" className="gear-notice">
+            {notice}
+          </p>
+        )}
       </div>
       <div className="hero-details" key={id} tabIndex={0} aria-label="Karakteradatok">
         <div className="gift">

@@ -9,17 +9,27 @@ import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './cat
 import {
   addItem,
   clearSave,
-  getState,
+  economy,
+  grantCurrency,
+  grantItems,
+  MAX_CURRENCY,
+  type Save,
   getSaveToken,
   exportSave,
   updateSettings,
   parseSave,
-  update,
   useGame,
   write,
   type Cheats,
   type Settings,
 } from './store/gameStore'
+import {
+  applied,
+  rejected,
+  economyNotice,
+  type EconomyResult,
+  type MutationResult,
+} from './store/economyResult'
 import { ItemIcon, SkillIcon } from './graphics/IconRegistry'
 import { cards, type SkillSystem } from './engine/SkillSystem'
 import { tierNames, tierColors } from './data/skills100'
@@ -266,6 +276,27 @@ export function Admin({
   const [type, category] = useState(0)
   const [search, query] = useState('')
   const [message, notify] = useState('')
+  const [grantPending, setGrantPending] = useState(false)
+  const grantBusy = useRef(false)
+  async function transact(fn: (s: Save) => MutationResult, describe: (result: EconomyResult) => string) {
+    if (grantBusy.current) return
+    grantBusy.current = true
+    setGrantPending(true)
+    notify('')
+    try {
+      const result = await economy(fn, s.profile)
+      notify(
+        result.saved && result.applied
+          ? describe(result)
+          : result.saved && result.added !== undefined && result.rejected !== undefined
+            ? economyNotice(result) + ' ' + describe(result)
+            : economyNotice(result),
+      )
+    } finally {
+      grantBusy.current = false
+      setGrantPending(false)
+    }
+  }
   const [reset, confirmReset] = useState(0)
   const resetTrigger = useRef<HTMLButtonElement>(null)
   const resetModal = useRef<HTMLDivElement>(null)
@@ -363,25 +394,42 @@ export function Admin({
         {buttons.map(([key, n, i]) => (
           <button
             key={key + n}
-            onClick={async () => {
-              if (!(await update((g) => (g[key] = Math.min(1_000_000_000, g[key] + n))))) return
-              notify(
-                'Hozzáadva · ' +
-                  getState()[key].toLocaleString('hu-HU') +
+            disabled={grantPending || s[key] >= MAX_CURRENCY}
+            onClick={() =>
+              transact(
+                (g) => grantCurrency(g, key, n),
+                (result) =>
+                  'Hozzáadva · ' +
+                  (result.added ?? 0).toLocaleString('hu-HU') +
                   ' ' +
-                  ['Aranyfog', 'Vérgyémánt', 'Lélekszilánk'][i],
+                  ['Aranyfog', 'Vérgyémánt', 'Lélekszilánk'][i] +
+                  ' · Plafon miatt elutasítva: ' +
+                  (result.rejected ?? 0).toLocaleString('hu-HU'),
               )
-            }}
+            }
           >
             <Plus size={16} />
             <Money amount={n} currency={i} />
           </button>
         ))}
       </div>
+      {buttons.some(([key]) => s[key] >= MAX_CURRENCY) && (
+        <p role="status">A célvaluta elérte a plafont.</p>
+      )}
       <div className="row">
         <button
-          disabled={s.characters.length === 9}
-          onClick={() => update((g) => (g.characters = heroes.map((_, i) => i)))}
+          disabled={grantPending || s.characters.length === 9}
+          onClick={() =>
+            transact(
+              (g) => {
+                const added = heroes.length - g.characters.length
+                if (!added) return rejected('already_applied')
+                g.characters = heroes.map((_, i) => i)
+                return applied({ added })
+              },
+              (result) => result.added + ' karakter feloldva.',
+            )
+          }
         >
           {s.characters.length === 9 ? (
             <>
@@ -391,7 +439,20 @@ export function Admin({
             'Összes karakter feloldása'
           )}
         </button>
-        <button disabled={s.unlocked === 500} onClick={() => update((g) => (g.unlocked = 500))}>
+        <button
+          disabled={grantPending || s.unlocked === 500}
+          onClick={() =>
+            transact(
+              (g) => {
+                const added = 500 - g.unlocked
+                if (!added) return rejected('already_applied')
+                g.unlocked = 500
+                return applied({ added })
+              },
+              (result) => result.added + ' pálya feloldva.',
+            )
+          }
+        >
           {s.unlocked === 500 ? (
             <>
               <Check />
@@ -401,32 +462,42 @@ export function Admin({
             'Összes pálya feloldása'
           )}
         </button>
-        <button
-          onClick={async () => {
-            if (
-              !(await update((g) => {
-                for (const i of itemData) if (i.slot === 0 && i.rarity === 4) addItem(g, i.id)
-              }))
-            )
-              return
-            notify('11 Ultimátum fegyver hozzáadva.')
-          }}
-        >
-          Mind a 11 Ultimátum Fegyver Hozzáadása
-        </button>
-        <button
-          onClick={async () => {
-            if (
-              !(await update((g) => {
-                for (const i of itemData) if (i.slot > 0 && i.rarity === 4) addItem(g, i.id)
-              }))
-            )
-              return
-            notify('Mind a 20 Ultimátum felszerelés hozzáadva.')
-          }}
-        >
-          Teljes Ultimátum Szett Hozzáadása
-        </button>
+        {[
+          {
+            label: 'Mind a 11 Ultimátum Fegyver Hozzáadása',
+            group: 'Ultimátum fegyver',
+            ids: itemData.filter((i) => i.slot === 0 && i.rarity === 4).map((i) => i.id),
+          },
+          {
+            label: 'Teljes Ultimátum Szett Hozzáadása',
+            group: 'Ultimátum felszerelés',
+            ids: itemData.filter((i) => i.slot > 0 && i.rarity === 4).map((i) => i.id),
+          },
+        ].map(({ label, group, ids }) => {
+          const full = ids.every((id) => s.quantities[id] >= 999)
+          return (
+            <button
+              key={label}
+              disabled={grantPending || full}
+              title={full ? 'Tárgykészlet megtelt.' : undefined}
+              onClick={() =>
+                transact(
+                  (g) => grantItems(g, ids),
+                  (result) =>
+                    result.added +
+                    ' ' +
+                    group +
+                    ' hozzáadva. Plafon miatt elutasítva: ' +
+                    (result.rejected ?? 0) +
+                    ' db.',
+                )
+              }
+            >
+              {label}
+              {full && <small> · Tárgykészlet megtelt</small>}
+            </button>
+          )
+        })}
       </div>
       <div className="row">
         <h3>Pályaugró</h3>
@@ -531,23 +602,32 @@ export function Admin({
             ))}
           </select>
           <button
-            disabled={!grantItem}
-            onClick={async () => {
-              if (!grantItem || !(await update((g) => addItem(g, grantItem.id)))) return
-              notify('Hozzáadva · ' + grantItem.name)
+            disabled={grantPending || !grantItem || s.quantities[grantItem.id] >= 999}
+            onClick={() => {
+              if (grantItem)
+                void transact(
+                  (g) => addItem(g, grantItem.id),
+                  (result) =>
+                    'Hozzáadva · ' +
+                    grantItem.name +
+                    ' (' +
+                    result.added +
+                    ' db) · Plafon miatt elutasítva: ' +
+                    (result.rejected ?? 0) +
+                    ' db',
+                )
             }}
           >
             Hozzáadás a Táskához
           </button>
+          {grantItem && s.quantities[grantItem.id] >= 999 && (
+            <small role="status">Tárgykészlet megtelt (999/999).</small>
+          )}
         </div>
       ) : (
         <div className="spawn">
           {names.map((name, id) => {
-            if (
-              (type === 1 && id >= 100) ||
-              (type === 2 && id < 100) ||
-              !matchesSearch(name, search)
-            )
+            if ((type === 1 && id >= 100) || (type === 2 && id < 100) || !matchesSearch(name, search))
               return null
             const c = type === 0 ? undefined : cards[id]
             const level = c ? skills.level(c.id) : 0
@@ -555,15 +635,16 @@ export function Admin({
             return (
               <button
                 key={id}
-                disabled={full}
-                onClick={async () => {
-                  if (!c) {
-                    if (!(await update((g) => addItem(g, id)))) return
-                  } else if (!grant(c.id)) return
-                  notify('Hozzáadva · ' + name + (c ? ' · ' + (level + 1) + '/' + c.max : ''))
+                disabled={grantPending || full}
+                onClick={() => {
+                  if (c && grant(c.id)) notify('Hozzáadva · ' + name + ' · ' + (level + 1) + '/' + c.max)
                 }}
               >
-                {c ? <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} /> : <ItemIcon id={id} />}
+                {c ? (
+                  <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} />
+                ) : (
+                  <ItemIcon id={id} />
+                )}
                 <span>
                   {name}
                   {c && (

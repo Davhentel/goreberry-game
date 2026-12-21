@@ -73,6 +73,18 @@ def check(browser):
           const clean = r => {r.destroy();r.canvas.remove()};
           const seed = async (gems,talent=0) => store.update(s=>{s.gems=gems;s.talents[11]=talent});
           await seed(15);
+          const hazards=make();
+          hazards.hud.hp=1; hazards.invulnerable=0; hazards.hero.evasion=0;
+          hazards.gear.loadout.effects.guard=0;
+          hazards.arena.clock=1000;
+          hazards.arena.hazards.count=0;
+          hazards.arena.add('saw',hazards.player,90,0,2);
+          hazards.arena.add('lava',hazards.player,90,.01,2);
+          let extraHazard=0;
+          hazards.arena.advance(.02,hazards.room,hazards.player,false,hazards.trapContact,()=>extraHazard++);
+          yes(hazards.mode==='revive' && extraHazard===0,'halál után ugyanabban a képkockában is futott csapda');
+          hazards.acceptDeath(); await store.flushSaves(); clean(hazards);
+          await seed(15);
           const r=make();
           lethal(r);
           yes(r.mode==='revive','pontos 15 nem kínálja fel');

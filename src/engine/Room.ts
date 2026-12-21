@@ -858,6 +858,7 @@ export class Room {
   private contact = (e?: Foe) => this.hurt(e)
   private trapContact = (kind: Danger) => {
     if (!this.gear.fireproof(kind)) this.hurt()
+    return this.mode === 'fight' && !this.dying
   }
   private detonate = (e: Foe) => {
     const detonation = resolveSelfDetonation(e)

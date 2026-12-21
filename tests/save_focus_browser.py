@@ -127,7 +127,9 @@ async def quarantine(browser, raw, name):
         await expect(modal).to_be_visible()
         assert await a.evaluate("localStorage.getItem('verbogyo')") == raw
         a.once('dialog', lambda dialog: dialog.accept())
-        await modal.get_by_role('button', name='Új tiszta profil indítása (jóváhagyva)').click()
+        async with a.expect_navigation(wait_until='load'):
+            await modal.get_by_role('button', name='Új tiszta profil indítása (jóváhagyva)').click()
+        await a.locator('.camp').wait_for()
         await expect(modal).to_have_count(0)
         await wait_state(a, 's.version === 2 && s.gold === 500')
         assert await a.evaluate("localStorage.getItem('verbogyo_save_quarantine')") == raw
@@ -195,7 +197,8 @@ async def focus(browser):
         await expect(trigger).to_be_focused()
         await trigger.click()
         await p.get_by_role('alertdialog').get_by_role('button', name='Folytatás').click()
-        await p.get_by_role('alertdialog').get_by_role('button', name='Végleges törlés').click()
+        async with p.expect_navigation(wait_until='load'):
+            await p.get_by_role('alertdialog').get_by_role('button', name='Végleges törlés').click()
         await expect(p.locator('.camp')).to_be_visible()
         assert await p.evaluate("localStorage.getItem('megtartando_idegen_kulcs')") == 'érintetlen'
         assert await p.evaluate("localStorage.getItem('verbogyo')") is None

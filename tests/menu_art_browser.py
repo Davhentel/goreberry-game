@@ -76,6 +76,8 @@ async def main():
         browser = await pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
         try:
             await check(browser, 667, 375, 2, ['camp-1360.webp', 'title-480.webp'])
+            await check(browser, 874, 402, 3, ['camp-1360.webp', 'title-480.webp'])
+            await check(browser, 390, 844, 3, ['camp-1360.webp', 'title-480.webp'])
             await check(browser, 1920, 1080, 1, ['camp-2048.webp', 'title-760.webp'], 'panel')
             await check(browser, 3440, 1440, 1, ['camp-2048.webp', 'title-760.webp'])
             await check(browser, 568, 320, 2, ['camp.jpg', 'title.png'], 'fallback')

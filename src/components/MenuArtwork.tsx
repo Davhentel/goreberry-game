@@ -30,11 +30,19 @@ export function MenuArtwork({ kind }: { kind: Art }) {
   return (
     <picture className={className}>
       {!failed && (
-        <source
-          type="image/webp"
-          srcSet={`${asset(`ui/${kind}-${small}.webp`)} ${small}w, ${asset(`ui/${kind}-${large}.webp`)} ${large}w`}
-          sizes={sizes}
-        />
+        <>
+          {/* Keep mobile transfers bounded even on a 3× Retina landscape phone. */}
+          <source
+            media="(max-width: 840px), (max-height: 520px) and (orientation: landscape)"
+            type="image/webp"
+            srcSet={asset(`ui/${kind}-${small}.webp`)}
+          />
+          <source
+            type="image/webp"
+            srcSet={`${asset(`ui/${kind}-${small}.webp`)} ${small}w, ${asset(`ui/${kind}-${large}.webp`)} ${large}w`}
+            sizes={sizes}
+          />
+        </>
       )}
       <img
         src={asset(`ui/${fallback}`)}

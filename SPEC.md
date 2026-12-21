@@ -69,7 +69,7 @@ Referencia lapok: `docs/art-bible/karakterek_1.png`, `karakterek_2.png`, `karakt
 ### 4.2 Valuták és Kínzó-Kovács
 
 * **Aranyfog:** Talentek, Item +1..+20 fejlesztés, napi Bolt, futam közbeni Skill Újrasorsolás.
-* **Vérgyémánt:** Epikus/Ultimátum Vér-Ládák, Karakterek feloldása, Enchant stat-zárolás, futamonként 1x Újraéledés.
+* **Vérgyémánt:** Epikus/Ultimátum Vér-Ládák, Karakterek feloldása, Enchant stat-zárolás, futamonként 1x Újraéledés (15 Vérgyémánt, 50% ÉP, 2,5 mp sebezhetetlenség az ingyenes feltámadások után).
 * **Lélekszilánk:** Enchantolás, 5 Átok-ráolvasás (*Vér-Szomj, Tűz-Krematórium, Elektro-Sokk, Sav-Hányás, Fagy-Hullaház*), affix újrasorsolás.
 
 ### 4.3 A 12 Permanens Talent

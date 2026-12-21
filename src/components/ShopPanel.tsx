@@ -8,6 +8,7 @@ import {
   dailyOffers,
   dailyPrice,
   exchange,
+  exchangeBlocker,
   openChest,
   update,
   useGame,
@@ -21,6 +22,7 @@ export function ShopPanel() {
   const [openedTier, setOpenedTier] = useState(-1)
   const [sequence, setSequence] = useState(0)
   const [notice, setNotice] = useState('')
+  const [exchangeNotice, setExchangeNotice] = useState('')
   const reveal = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
@@ -75,6 +77,14 @@ export function ShopPanel() {
     setNotice(
       saved && ok ? 'A táskába került: ' + items[id] + '.' : 'Az ajánlatot nem sikerült megvenni.',
     )
+  }
+  const convert = async (kind: number) => {
+    let blocker: string | null = null
+    const saved = await update((s) => {
+      blocker = exchangeBlocker(s, kind)
+      if (!blocker) exchange(s, kind)
+    })
+    setExchangeNotice(saved ? (blocker ?? 'Sikeres valutaváltás.') : 'A valutaváltás nem sikerült.')
   }
   return (
     <div className="phase5-panel">
@@ -163,26 +173,28 @@ export function ShopPanel() {
       </div>
       <div className="gear-toolbar">
         <h3>Valutaváltó</h3>
-        <button
-          disabled={save.gems < 5}
-          onClick={() =>
-            update((s) => {
-              exchange(s, 0)
-            })
-          }
-        >
-          5 Vérgyémánt → 500 Aranyfog
-        </button>
-        <button
-          disabled={save.shards < 10}
-          onClick={() =>
-            update((s) => {
-              exchange(s, 1)
-            })
-          }
-        >
-          10 Lélekszilánk → 1 Vérgyémánt
-        </button>
+        {['5 Vérgyémánt → 500 Aranyfog', '10 Lélekszilánk → 1 Vérgyémánt'].map((label, kind) => {
+          const blocker = exchangeBlocker(save, kind)
+          return (
+            <div className="gear-exchange" key={kind}>
+              <button
+                disabled={!!blocker}
+                aria-describedby={blocker ? 'exchange-blocker-' + kind : undefined}
+                onClick={() => convert(kind)}
+              >
+                {label}
+              </button>
+              {blocker && (
+                <small id={'exchange-blocker-' + kind} className="gear-notice">
+                  {blocker}
+                </small>
+              )}
+            </div>
+          )
+        })}
+        <p className="gear-notice" role="status">
+          {exchangeNotice}
+        </p>
       </div>
     </div>
   )

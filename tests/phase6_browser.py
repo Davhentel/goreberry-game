@@ -55,9 +55,12 @@ def run(browser):
         for label in ["Újra", "Főmenü"]:
             assert summary.get_by_role("button", name=label).bounding_box()["height"] >= 40
     summary.get_by_role("button", name="Következő szint").tap()
+    # Campaign launch now waits for the cross-tab save lock; do not read the old summary.
+    summary.wait_for(state="detached")
     complete(page)
     assert int(summary.get_by_text("Vérgyémánt",exact=False).first.inner_text().split()[0]) >= 2
     summary.get_by_role("button", name="Újra").tap()
+    summary.wait_for(state="detached")
     complete(page)
     summary.get_by_role("button", name="Főmenü").tap()
     page.locator(".modes .endless").tap()

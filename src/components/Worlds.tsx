@@ -8,7 +8,7 @@ import {
   Swords,
   Flame,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { asset, ranks } from '../catalog'
 import { daily, biomes, trials, difficulty, encounter, type RunMode } from '../data/biomes20'
 import { stats, useGame } from '../store/gameStore'
@@ -16,8 +16,21 @@ import { roomVictoryReward } from '../engine/VictoryReward'
 import type { Room, Hud } from '../engine/Room'
 
 export function Modes({ start }: { start: (mode: RunMode) => void }) {
-  const { records } = useGame(),
-    today = daily()
+  const { records } = useGame()
+  const [day, setDay] = useState(() => daily().day)
+  useEffect(() => {
+    const refresh = () => setDay(daily().day)
+    refresh()
+    // Hidden tabs may throttle timers; recheck immediately when they become active.
+    const timer = window.setInterval(refresh, 1000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
   return (
     <div className="modes">
       <button className="endless" onClick={() => start('endless')}>
@@ -38,7 +51,7 @@ export function Modes({ start }: { start: (mode: RunMode) => void }) {
           <br />
           Kínzó-Kihívás
         </strong>
-        <small>{today.day === records.day ? records.daily : 0}/10 • Dupla Vérgyémánt</small>
+        <small>{day === records.day ? records.daily : 0}/10 • Dupla Vérgyémánt</small>
       </button>
     </div>
   )
@@ -225,6 +238,17 @@ export function Rewards({ game, hud }: { game: Room; hud: Hud }) {
   return (
     <>
       {drops.length > 0 && <p>Zsákmány · {drops.join(' · ')}</p>}
+      {game.stats.convertedDrops > 0 && (
+        <p>
+          Tárgykészlet megtelt – átváltva ({game.stats.convertedDrops} db)
+          {game.stats.conversionGold > 0 && ' · +' + game.stats.conversionGold + ' Aranyfog'}
+          {game.stats.conversionShards > 0 && ' · +' + game.stats.conversionShards + ' Lélekszilánk'} (a
+          fenti valutákban szerepel)
+        </p>
+      )}
+      {game.stats.cappedDrops > 0 && (
+        <p>Tárgy- és valutaplafon – {game.stats.cappedDrops} zsákmány nem volt átadható.</p>
+      )}
       {game.isDaily && room.room === 10 && hud.hp > 0 && <h3>Napi kihívás teljesítve!</h3>}
       {offer && (
         <div className="portal">

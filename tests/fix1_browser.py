@@ -38,8 +38,15 @@ def run(browser, url):
             page.locator(".choices button").first.tap()
             page.locator(".choices, .run-summary").first.wait_for()
 
+    def continue_room():
+        previous = page.locator(".run-summary").element_handle()
+        tap("Következő szint")
+        # The shared E2 storage preflight runs asynchronously. Do not mistake
+        # the previous room's receipt for the next completed room.
+        page.wait_for_function("(previous) => !previous.isConnected", arg=previous)
+
     page.locator(".stage").tap()
-    page.get_by_text("Az új futam első győzelméért 1 Vérgyémánt és 2 Lélekszilánk.", exact=False).wait_for()
+    page.get_by_text("Alapjutalom: 1 Vérgyémánt és 2 Lélekszilánk (jelenleg befér: 1 / 2).", exact=False).wait_for()
     page.select_option('select[aria-label="Fejezet"]', '49')
     page.locator(".world-card strong").get_by_text("Süti-Sátán", exact=False).wait_for()
     assert page.locator(".world-card img").last.get_attribute("src").endswith("/bosses/20.png")
@@ -62,12 +69,12 @@ def run(browser, url):
 
     # With a two-piece set: 2, 2, then 3 shards including the remainder from both earlier rooms.
     assert state()["shards"] == 22
-    tap("Következő szint")
+    continue_room()
     victory()
     assert state()["shards"] == 24
-    tap("Következő szint")
+    continue_room()
     page.get_by_role("button", name="Szünet / Kezelőpult").tap()
-    page.get_by_text("Győzelemért 2 Vérgyémánt és 3 Lélekszilánk.").wait_for()
+    page.get_by_text("Alapjutalom: 2 Vérgyémánt és 3 Lélekszilánk (jelenleg befér: 2 / 3).").wait_for()
     tap("Folytatás")
     victory()
     assert state()["shards"] == 27

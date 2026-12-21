@@ -6,6 +6,7 @@ import { talents12 } from '../data/talents12'
 import type { GearPassiveKind, GearStat } from '../data/equipmentTypes'
 import { enemies } from '../data/enemies'
 import { validateV2Save } from './saveValidation'
+import { applied, rejected, type MutationResult, type EconomyResult } from './economyResult'
 
 const KEY = 'verbogyo'
 const QUARANTINE = 'verbogyo_save_quarantine'
@@ -41,6 +42,7 @@ const initial = () => ({
   pity: [0, 0, 0],
   shop: { day: 0, bought: [] as number[] },
   talents: Array<number>(talents12.length).fill(0),
+  runCommits: {} as Record<string, { gold: number; gems: number; shards: number }>,
   records: { waves: 0, maxDps: 0, day: 0, daily: 0, dailyDps: 0 },
   journal: Array<number>(enemies.length).fill(0),
   journalClaims: Array<number>(enemies.length).fill(0),
@@ -82,6 +84,7 @@ export function parseSave(json: string): Save {
   s.rev = raw.rev ?? 0
   s.writer = typeof raw.writer === 'string' ? raw.writer : ''
   s.profile = typeof raw.profile === 'string' ? raw.profile : ''
+  if (raw.version === 2 && raw.runCommits) s.runCommits = structuredClone(raw.runCommits)
   for (const k of ['gold', 'gems', 'shards'] as const) s[k] = clamp(raw[k] ?? raw.currencies?.[k], s[k])
   s.characters = list(raw.characters, heroes.length, [0])
   if (!s.characters.includes(0)) s.characters.unshift(0)
@@ -509,6 +512,82 @@ export async function update(fn: (s: Save) => void, profile = state.profile): Pr
     return persist(copy, latest, conflict ? synced : status.message)
   })
 }
+// UI economy operations run against the latest state inside E1's Web Lock.
+// A rejected intent never mutates the actual draft, even if its implementation
+// made changes before validating; only a committed outcome may be advertised.
+export async function economy(
+  fn: (s: Save) => MutationResult,
+  profile = state.profile,
+): Promise<EconomyResult> {
+  let result: MutationResult | undefined
+  const saved = await update((s) => {
+    const tentative = structuredClone(s)
+    const proposed = fn(tentative)
+    if (!proposed.applied) {
+      result = proposed
+      return
+    }
+    if (JSON.stringify(s) === JSON.stringify(tentative)) {
+      result = rejected('no_change')
+      return
+    }
+    const charged: Record<string, number> = {}
+    const credited: Record<string, number> = {}
+    for (const key of ['gold', 'gems', 'shards'] as const) {
+      const change = tentative[key] - s[key]
+      if (change < 0) charged[key] = -change
+      else if (change > 0) credited[key] = change
+    }
+    Object.assign(s, tentative)
+    result = { ...proposed, charged, credited }
+  }, profile)
+  if (!saved)
+    return {
+      saved: false,
+      applied: false,
+      reason: state.profile !== profile ? 'stale_profile' : 'save_failed',
+    }
+  return { saved: true, ...(result ?? rejected('no_change')) }
+}
+export type CurrencyKey = 'gold' | 'gems' | 'shards'
+export function fitsCredit(s: Save, credit: Partial<Record<CurrencyKey, number>>): boolean {
+  return (['gold', 'gems', 'shards'] as const).every((key) => {
+    const amount = credit[key] ?? 0
+    return Number.isSafeInteger(amount) && amount >= 0 && s[key] + amount <= MAX_CURRENCY
+  })
+}
+// All modes use this preflight, not just the campaign's level-selection save.
+// Validate actual readable state under the lock and test a disposable own key.
+export async function preflightSave(profile: string): Promise<boolean> {
+  return locked(() => {
+    const latest = readLatest()
+    if (!latest) return false
+    if (latest.save.profile !== profile) {
+      publish(latest.save, latest.token, { ...emptyStatus, message: synced })
+      return false
+    }
+    try {
+      const sample = JSON.stringify(latest.save)
+      localStorage.setItem(PROBE, sample)
+      if (localStorage.getItem(PROBE) !== sample) throw Error('probe')
+      localStorage.removeItem(PROBE)
+      if (localStorage.getItem(PROBE) !== null) throw Error('probe')
+    } catch {
+      message(
+        'A játék nem indítható: a böngésző nem engedi a biztonságos mentést. Ellenőrizd a tárolót.',
+      )
+      return false
+    }
+    if (!unchanged(latest)) {
+      refresh()
+      message('A mentés közben megváltozott. Indítsd újra a futamot.')
+      return false
+    }
+    if (latest.token !== currentRaw || status.blocked)
+      publish(latest.save, latest.token, { ...emptyStatus, message: synced })
+    return true
+  })
+}
 export const updateSettings = (patch: Partial<Settings>) =>
   update((s) => Object.assign(s.settings, patch))
 function replaceProfile(
@@ -523,6 +602,7 @@ function replaceProfile(
   next.rev = revision + 1
   next.writer = writer
   next.profile = writer + ':' + next.rev
+  next.runCommits = {}
   const encoded = JSON.stringify(next)
   const target: Pair = { raw: reset ? null : encoded, guard: encoded, marker: null }
   // Preserve both originals *before* a destructive transaction starts. The
@@ -665,7 +745,6 @@ function recover(expected: string | null, source?: CopySource): Promise<boolean>
 }
 export const recoverFresh = (expectedRaw: string | null) => recover(expectedRaw)
 export const recoverCopy = (source: CopySource, expectedRaw: string) => recover(expectedRaw, source)
-const cap = MAX_CURRENCY
 export const curseNames = ['Vér-Szomj', 'Tűz-Krematórium', 'Elektro-Sokk', 'Sav-Hányás', 'Fagy-Hullaház']
 export const curseCost = 25
 export const rerollCost = 12
@@ -698,27 +777,77 @@ const owned = (s: Save, id: number) => Number.isInteger(id) && !!itemData[id] &&
 const defaultAffixes = (id: number) =>
   Array.from({ length: rarity(id) }, (_, i) => (id * 5 + i * 2) % affixStats.length)
 export const upgradeCost = (s: Save, id: number) => (s.upgrades[id] + 1) * (20 + 10 * rarity(id))
-export function addItem(s: Save, id: number) {
-  if (!Number.isInteger(id) || !itemData[id]) return
+/** Grants report what really fit; callers must use economy() for saved status. */
+export function addItem(s: Save, id: number): MutationResult {
+  if (!Number.isInteger(id) || !itemData[id])
+    return { applied: false, reason: 'invalid', added: 0, rejected: 1 }
+  if (s.quantities[id] >= 999) return { applied: false, reason: 'inventory_full', added: 0, rejected: 1 }
   if (!owned(s, id)) {
     s.bag.push(id)
     s.affixes[id] = defaultAffixes(id)
   }
-  s.quantities[id] = Math.min(999, s.quantities[id] + 1)
+  s.quantities[id]++
+  return applied({ itemId: id, added: 1, rejected: 0 })
 }
-export function equipItem(s: Save, id: number) {
-  if (!owned(s, id)) return false
-  const i = slot(id)
-  s.equipped[i] = s.equipped[i] === id ? -1 : id
-  return true
+export function grantItems(s: Save, ids: readonly number[]): MutationResult {
+  let added = 0,
+    refused = 0
+  for (const id of ids) {
+    const result = addItem(s, id)
+    added += result.added ?? 0
+    refused += result.rejected ?? 0
+  }
+  return added
+    ? applied({ added, rejected: refused })
+    : { applied: false, added: 0, rejected: refused, reason: refused ? 'inventory_full' : 'invalid' }
 }
-function consume(s: Save, ids: number[]) {
+export function grantCurrency(s: Save, key: 'gold' | 'gems' | 'shards', amount: number): MutationResult {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return rejected('invalid')
+  const added = Math.min(amount, Math.max(0, MAX_CURRENCY - s[key]))
+  if (!added) return { applied: false, reason: 'currency_cap', added: 0, rejected: amount }
+  s[key] += added
+  return applied({ added, rejected: amount - added, credited: { [key]: added } })
+}
+export function equipItem(s: Save, slotIndex: number, itemId: number): MutationResult {
+  if (
+    !Number.isInteger(slotIndex) ||
+    slotIndex < 0 ||
+    slotIndex >= s.equipped.length ||
+    !owned(s, itemId) ||
+    slot(itemId) !== slotIndex
+  )
+    return rejected('invalid_item')
+  if (s.equipped[slotIndex] === itemId) return rejected('already_equipped')
+  s.equipped[slotIndex] = itemId
+  return applied({ itemId })
+}
+export function unequipItem(s: Save, slotIndex: number, expectedItemId: number): MutationResult {
+  if (
+    !Number.isInteger(slotIndex) ||
+    slotIndex < 0 ||
+    slotIndex >= s.equipped.length ||
+    !Number.isInteger(expectedItemId) ||
+    !itemData[expectedItemId] ||
+    slot(expectedItemId) !== slotIndex
+  )
+    return rejected('invalid_item')
+  if (s.equipped[slotIndex] === -1) return rejected('already_unequipped')
+  if (s.equipped[slotIndex] !== expectedItemId) return rejected('stale_item')
+  s.equipped[slotIndex] = -1
+  return applied({ itemId: expectedItemId })
+}
+// Validate the full request before touching a stack, including repeated IDs.
+function consumable(s: Save, ids: number[]) {
   const count = new Map<number, number>()
   for (const id of ids) count.set(id, (count.get(id) ?? 0) + 1)
   if (
+    !ids.length ||
     [...count].some(([id, n]) => !owned(s, id) || s.quantities[id] - Number(s.equipped.includes(id)) < n)
   )
-    return false
+    return null
+  return count
+}
+function consume(s: Save, count: Map<number, number>) {
   for (const [id, n] of count) {
     s.quantities[id] -= n
     if (!s.quantities[id]) {
@@ -729,53 +858,90 @@ function consume(s: Save, ids: number[]) {
       s.locks[id] = -1
     }
   }
-  return ids.length > 0
 }
-export function salvageItems(s: Save, ids: number[]) {
-  if (!consume(s, ids)) return false
+export function salvageItems(s: Save, ids: number[]): MutationResult {
+  const count = consumable(s, ids)
+  if (!count) return rejected('invalid_selection')
+  const credited = { gold: 0, shards: 0 }
   for (const id of ids) {
-    s.gold = Math.min(cap, s.gold + 12 * (rarity(id) + 1))
-    s.shards = Math.min(cap, s.shards + 3 * (rarity(id) + 1))
+    credited.gold += 12 * (rarity(id) + 1)
+    credited.shards += 3 * (rarity(id) + 1)
   }
-  return true
+  if (!fitsCredit(s, credited)) return rejected('wallet_cap')
+  consume(s, count)
+  s.gold += credited.gold
+  s.shards += credited.shards
+  return applied({ credited })
 }
-export function mergeItems(s: Save, ids: number[], rng = Math.random) {
-  if (ids.length !== 3 || ids.some((id) => !owned(s, id))) return -1
+export function mergeItems(s: Save, ids: number[], rng = Math.random): MutationResult {
+  if (ids.length !== 3 || ids.some((id) => !owned(s, id))) return rejected('invalid_selection')
   const first = ids[0],
     tier = rarity(first),
     type = slot(first)
-  if (tier === 4 || ids.some((id) => rarity(id) !== tier || slot(id) !== type)) return -1
+  if (tier === 4 || ids.some((id) => rarity(id) !== tier || slot(id) !== type))
+    return rejected('invalid_selection')
   const pool = itemData.filter(
     (i) => i.slot === type && i.rarity === tier + 1 && s.quantities[i.id] < 999,
   )
-  if (!pool.length || !consume(s, ids)) return -1
-  const id = pool[Math.floor(rng() * pool.length)].id
-  addItem(s, id)
-  return id
+  if (!pool.length) return rejected('inventory_full')
+  const count = consumable(s, ids)
+  const item = pool[Math.floor(rng() * pool.length)]
+  if (!count || !item) return rejected('invalid_selection')
+  const result = addItem(s, item.id)
+  if (!result.applied) return result
+  consume(s, count)
+  return applied({ itemId: item.id, added: 1 })
 }
-export function upgradeItem(s: Save, id: number) {
-  if (!owned(s, id) || s.upgrades[id] >= 20 || s.gold < upgradeCost(s, id)) return false
-  s.gold -= upgradeCost(s, id)
+export function upgradeItem(s: Save, id: number, expectedLevel: number, expectedPrice: number) {
+  if (!owned(s, id)) return rejected('not_owned')
+  if (s.upgrades[id] !== expectedLevel || upgradeCost(s, id) !== expectedPrice)
+    return rejected('stale_price')
+  if (s.upgrades[id] >= 20) return rejected('max_level')
+  if (s.gold < expectedPrice) return rejected('insufficient_funds')
+  s.gold -= expectedPrice
   s.upgrades[id]++
-  return true
+  return applied({ charged: { gold: expectedPrice } })
 }
-export function enchantItem(s: Save, id: number, curse: number) {
-  if (
-    !owned(s, id) ||
-    !Number.isInteger(curse) ||
-    !curseNames[curse] ||
-    s.curses[id] === curse ||
-    s.shards < curseCost
-  )
-    return false
-  s.shards -= curseCost
+export function applyCurse(
+  s: Save,
+  id: number,
+  curse: number,
+  expectedLevel: number,
+  expectedPrice: number,
+  expectedCurse: number,
+) {
+  if (!owned(s, id)) return rejected('not_owned')
+  if (!Number.isInteger(curse) || !curseNames[curse]) return rejected('invalid')
+  if (s.upgrades[id] !== expectedLevel || expectedPrice !== curseCost) return rejected('stale_price')
+  if (s.curses[id] === curse) return rejected('already_applied')
+  if (s.curses[id] !== expectedCurse) return rejected('stale_price')
+  if (s.shards < expectedPrice) return rejected('insufficient_funds')
+  s.shards -= expectedPrice
   s.curses[id] = curse
-  return true
+  return applied({ charged: { shards: expectedPrice } })
 }
-export function rerollItem(s: Save, id: number, rng = Math.random) {
-  if (!owned(s, id) || !s.affixes[id].length || s.shards < rerollCost) return false
+export function rerollAffixes(
+  s: Save,
+  id: number,
+  expectedLevel: number,
+  expectedPrice: number,
+  expectedAffixes: readonly number[],
+  expectedLock: number,
+  rng = Math.random,
+) {
+  if (!owned(s, id)) return rejected('not_owned')
   const before = s.affixes[id],
     lock = s.locks[id]
+  if (
+    s.upgrades[id] !== expectedLevel ||
+    expectedPrice !== rerollCost ||
+    lock !== expectedLock ||
+    before.length !== expectedAffixes.length ||
+    before.some((key, i) => key !== expectedAffixes[i])
+  )
+    return rejected('stale_price')
+  if (!before.length || (before.length === 1 && lock >= 0)) return rejected('no_change')
+  if (s.shards < expectedPrice) return rejected('insufficient_funds')
   const available = affixStats.map((_, i) => i).filter((i) => i !== before[lock])
   const rolled = before.map((old, i) => {
     if (i === lock) return old
@@ -784,46 +950,64 @@ export function rerollItem(s: Save, id: number, rng = Math.random) {
     available.splice(available.indexOf(next), 1)
     return next
   })
-  if (rolled.every((v, i) => v === before[i])) return false
-  s.shards -= rerollCost
+  if (rolled.every((v, i) => v === before[i])) return rejected('no_change')
+  s.shards -= expectedPrice
   s.affixes[id] = rolled
-  return true
+  return applied({ charged: { shards: expectedPrice } })
 }
-export function lockAffix(s: Save, id: number, index: number) {
-  if (!owned(s, id) || !Number.isInteger(index) || s.affixes[id][index] === undefined) return false
-  if (s.locks[id] === index) {
-    s.locks[id] = -1
-    return true
-  }
-  if (s.gems < lockCost) return false
-  s.gems -= lockCost
+export function lockAffix(
+  s: Save,
+  id: number,
+  index: number,
+  expectedAffixKey: number,
+  expectedPrice: number,
+) {
+  if (!owned(s, id)) return rejected('not_owned')
+  if (!Number.isInteger(index) || s.affixes[id][index] === undefined) return rejected('invalid')
+  if (s.affixes[id][index] !== expectedAffixKey || expectedPrice !== lockCost)
+    return rejected('stale_price')
+  if (s.locks[id] === index) return rejected('already_applied')
+  if (s.gems < expectedPrice) return rejected('insufficient_funds')
+  s.gems -= expectedPrice
   s.locks[id] = index
-  return true
+  return applied({ charged: { gems: expectedPrice } })
+}
+export function unlockAffix(s: Save, id: number, index: number, expectedAffixKey: number) {
+  if (!owned(s, id)) return rejected('not_owned')
+  if (!Number.isInteger(index) || s.affixes[id][index] === undefined) return rejected('invalid')
+  if (s.affixes[id][index] !== expectedAffixKey) return rejected('stale_price')
+  if (s.locks[id] === -1) return rejected('already_applied')
+  if (s.locks[id] !== index) return rejected('stale_price')
+  s.locks[id] = -1
+  return applied()
 }
 export const talentCost = (s: Save, id: number) => talents12[id].cost * (s.talents[id] + 1)
-export function trainTalent(s: Save, id: number) {
-  if (!talents12[id] || s.talents[id] >= talents12[id].max || s.gold < talentCost(s, id)) return false
-  s.gold -= talentCost(s, id)
+export function trainTalent(s: Save, id: number, expectedLevel: number, expectedPrice: number) {
+  if (!Number.isInteger(id) || !talents12[id]) return rejected('invalid')
+  if (s.talents[id] !== expectedLevel || talentCost(s, id) !== expectedPrice)
+    return rejected('stale_price')
+  if (s.talents[id] >= talents12[id].max) return rejected('max_level')
+  if (s.gold < expectedPrice) return rejected('insufficient_funds')
+  s.gold -= expectedPrice
   s.talents[id]++
-  return true
+  return applied({ charged: { gold: expectedPrice } })
 }
 export const milestones = (id: number) => (enemies[id]?.rank === 'normal' ? [10, 100, 500] : [1, 5, 15])
 export const journalRewards = [2, 5, 12]
 export const speciesBonus = (s: Save, id: number) =>
   s.journalClaims[id] & 4 ? 0.05 : s.journalClaims[id] & 2 ? 0.02 : 0
-export function claimJournal(s: Save, id: number, milestone: number) {
-  if (
-    !enemies[id] ||
-    !Number.isInteger(milestone) ||
-    journalRewards[milestone] === undefined ||
-    s.journal[id] < milestones(id)[milestone] ||
-    s.journalClaims[id] & (1 << milestone)
-  )
-    return false
+export function claimJournal(s: Save, id: number, milestone: number): MutationResult {
+  if (!enemies[id] || !Number.isInteger(milestone) || journalRewards[milestone] === undefined)
+    return rejected('invalid_item')
+  if (s.journal[id] < milestones(id)[milestone]) return rejected('not_unlocked')
+  if (s.journalClaims[id] & (1 << milestone)) return rejected('already_claimed')
+  const credited = { gems: journalRewards[milestone] }
+  if (!fitsCredit(s, credited)) return rejected('wallet_cap')
   s.journalClaims[id] |= 1 << milestone
-  s.gems = Math.min(cap, s.gems + journalRewards[milestone])
-  return true
+  s.gems += credited.gems
+  return applied({ credited })
 }
+export const claimJournalMilestone = claimJournal
 export const chests = [
   { name: 'Gyakori Vér-Láda', currency: 'gold', cost: 150, limit: 5 },
   { name: 'Epikus Vér-Láda', currency: 'gems', cost: 8, limit: 8 },
@@ -835,19 +1019,35 @@ const chestOdds = [
   [0, 0, 0, 83, 17],
 ]
 const guarantees = [1, 3, 4]
-export function openChest(s: Save, tier: number, rng = Math.random) {
+const chestRank = (s: Save, tier: number, rollRank: number) =>
+  s.pity[tier] + 1 >= chests[tier].limit ? Math.max(rollRank, guarantees[tier]) : rollRank
+/** Include the exact guaranteed rarity transformation, without consuming a roll. */
+export function chestInventoryFull(s: Save, tier: number): boolean {
+  if (!chests[tier]) return false
+  const ranks = new Set(
+    chestOdds[tier].flatMap((weight, rank) => (weight > 0 ? [chestRank(s, tier, rank)] : [])),
+  )
+  return !itemData.some((item) => ranks.has(item.rarity) && s.quantities[item.id] < 999)
+}
+export function openChest(s: Save, tier: number, rng = Math.random): MutationResult {
   const config = chests[tier]
-  if (!config || s[config.currency] < config.cost) return -1
+  if (!config) return rejected('invalid')
+  if (chestInventoryFull(s, tier)) return rejected('inventory_full')
+  if (s[config.currency] < config.cost) return rejected('insufficient_funds')
   let roll = rng() * 100
   const selected = chestOdds[tier].findIndex((weight) => (roll -= weight) < 0)
-  const rank = s.pity[tier] + 1 >= config.limit ? Math.max(selected, guarantees[tier]) : selected
+  if (selected < 0) return rejected('invalid')
+  const rank = chestRank(s, tier, selected)
+  // Preserve rarity odds and pity; a full rolled rarity doesn't reroll or charge.
   const pool = itemData.filter((i) => i.rarity === rank && s.quantities[i.id] < 999)
-  if (!pool.length) return -1
-  const id = pool[Math.floor(rng() * pool.length)].id
+  if (!pool.length) return rejected('inventory_full')
+  const item = pool[Math.floor(rng() * pool.length)]
+  if (!item) return rejected('invalid')
+  const result = addItem(s, item.id)
+  if (!result.applied) return result
   s[config.currency] -= config.cost
   s.pity[tier] = rank >= guarantees[tier] ? 0 : s.pity[tier] + 1
-  addItem(s, id)
-  return id
+  return { ...result, charged: { [config.currency]: config.cost } }
 }
 const shopDay = (date = new Date()) =>
   date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
@@ -856,19 +1056,17 @@ export const dailyOffers = (date = new Date()) =>
 export const dailyPrice = (id: number) => (rarity(id) + 1) * 95
 export const dailyBought = (s: Save, id: number, date = new Date()) =>
   s.shop.day === shopDay(date) && s.shop.bought.includes(id)
-export function buyDailyItem(s: Save, id: number, date = new Date()) {
-  if (
-    !dailyOffers(date).includes(id) ||
-    dailyBought(s, id, date) ||
-    s.gold < dailyPrice(id) ||
-    s.quantities[id] >= 999
-  )
-    return false
+export function buyDailyItem(s: Save, id: number, date = new Date()): MutationResult {
+  if (!dailyOffers(date).includes(id)) return rejected('stale_price')
+  if (dailyBought(s, id, date)) return rejected('already_applied')
+  if (s.quantities[id] >= 999) return rejected('inventory_full')
+  if (s.gold < dailyPrice(id)) return rejected('insufficient_funds')
+  const result = addItem(s, id)
+  if (!result.applied) return result
   if (s.shop.day !== shopDay(date)) s.shop = { day: shopDay(date), bought: [] }
   s.gold -= dailyPrice(id)
   s.shop.bought.push(id)
-  addItem(s, id)
-  return true
+  return { ...result, charged: { gold: dailyPrice(id) } }
 }
 const exchangeRules = [
   { source: 'gems', cost: 5, target: 'gold', gain: 500 },
@@ -877,29 +1075,37 @@ const exchangeRules = [
 export function exchangeBlocker(s: Save, kind: number): string | null {
   const rule = exchangeRules[kind]
   if (!rule) return 'Érvénytelen valutaváltás.'
-  if (s[rule.target] + rule.gain > MAX_CURRENCY) return 'A célvaluta elérte a plafont'
+  if (!fitsCredit(s, { [rule.target]: rule.gain })) return 'A célvaluta elérte a plafont'
   if (s[rule.source] < rule.cost) return 'Nincs elegendő forrásvaluta.'
   return null
 }
-export function exchange(s: Save, kind: number) {
+export function exchange(s: Save, kind: number): MutationResult {
   const rule = exchangeRules[kind]
-  // Called on the freshest save inside update()'s origin-wide lock.
-  // A partially credited exchange must never charge the source currency.
-  if (!rule || exchangeBlocker(s, kind)) return false
+  if (!rule) return rejected('invalid')
+  if (!fitsCredit(s, { [rule.target]: rule.gain })) return rejected('currency_cap')
+  if (s[rule.source] < rule.cost) return rejected('insufficient_funds')
   s[rule.source] -= rule.cost
   s[rule.target] += rule.gain
-  return true
+  return applied({ charged: { [rule.source]: rule.cost }, credited: { [rule.target]: rule.gain } })
 }
-export function chooseHero(id: number, payment?: keyof typeof unlockPrice) {
-  if (!Number.isInteger(id) || !heroes[id]) return
-  update((s) => {
+export function chooseHero(
+  id: number,
+  payment?: keyof typeof unlockPrice,
+  profile = state.profile,
+): Promise<EconomyResult> {
+  return economy((s) => {
+    if (!Number.isInteger(id) || !heroes[id]) return rejected('invalid')
     if (!s.characters.includes(id)) {
-      if (!payment || s[payment] < unlockPrice[payment]) return
+      if (!payment || s[payment] < unlockPrice[payment]) return rejected('insufficient_funds')
       s[payment] -= unlockPrice[payment]
       s.characters.push(id)
+      s.hero = id
+      return applied({ charged: { [payment]: unlockPrice[payment] } })
     }
+    if (s.hero === id) return rejected('already_applied')
     s.hero = id
-  })
+    return applied()
+  }, profile)
 }
 export function stats(s: Save, id = s.hero) {
   const h = heroes[id],

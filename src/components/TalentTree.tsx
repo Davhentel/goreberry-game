@@ -1,15 +1,38 @@
+import { useRef, useState } from 'react'
 import { talents12 } from '../data/talents12'
-import { talentCost, trainTalent, update, useGame } from '../store/gameStore'
+import { economy, talentCost, trainTalent, useGame } from '../store/gameStore'
 import { Currency } from './phase5Ui'
+import { economyNotice } from '../store/economyResult'
 
 export function TalentTree() {
   const save = useGame()
+  const busy = useRef(false)
+  const [pending, setPending] = useState(false)
+  const [notice, setNotice] = useState('')
+  async function train(id: number, level: number, price: number) {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    setNotice('')
+    try {
+      const outcome = await economy((s) => trainTalent(s, id, level, price), save.profile)
+      setNotice(
+        outcome.saved && outcome.applied ? talents12[id].name + ' fejlesztve.' : economyNotice(outcome),
+      )
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
   return (
     <div className="phase5-panel">
       <div className="gear-toolbar">
         <h3>Maradandó adottságok</h3>
         <Currency type="gold" amount={save.gold} />
       </div>
+      <p className="gear-notice" role="status">
+        {notice}
+      </p>
       <div className="gear-grid gear-grid-small">
         {talents12.map((talent, id) => {
           const level = save.talents[id],
@@ -29,12 +52,8 @@ export function TalentTree() {
               </label>
               <button
                 className="gold"
-                disabled={done || save.gold < price}
-                onClick={() =>
-                  update((s) => {
-                    trainTalent(s, id)
-                  })
-                }
+                disabled={pending || done || save.gold < price}
+                onClick={() => train(id, level, price)}
               >
                 {done ? (
                   'Legmagasabb szint'

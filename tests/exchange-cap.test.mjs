@@ -40,25 +40,25 @@ test('A valutaváltás csak teljes jóváírás esetén von le, mindkét irányb
     const s = fresh(gold, 10, 20),
       before = structuredClone(s)
     assert.equal(game.exchangeBlocker(s, 0), 'A célvaluta elérte a plafont')
-    assert.equal(game.exchange(s, 0), false)
+    assert.equal(game.exchange(s, 0).applied, false)
     assert.deepEqual(s, before)
   }
   const s = fresh(cap - 500, 10, 20)
   assert.equal(game.exchangeBlocker(s, 0), null)
-  assert.equal(game.exchange(s, 0), true)
+  assert.equal(game.exchange(s, 0).applied, true)
   assert.deepEqual([s.gold, s.gems], [cap, 5])
-  assert.equal(game.exchange(s, 0), false)
+  assert.equal(game.exchange(s, 0).applied, false)
   assert.equal(s.gems, 5)
   const g = fresh(500, cap - 1, 20)
-  assert.equal(game.exchange(g, 1), true)
+  assert.equal(game.exchange(g, 1).applied, true)
   assert.deepEqual([g.gems, g.shards], [cap, 10])
   const before = structuredClone(g)
   assert.equal(game.exchangeBlocker(g, 1), 'A célvaluta elérte a plafont')
-  assert.equal(game.exchange(g, 1), false)
+  assert.equal(game.exchange(g, 1).applied, false)
   assert.deepEqual(g, before)
   const poor = fresh(0, 4, 9)
   const poorBefore = structuredClone(poor)
-  for (const kind of [0, 1, -1, 2]) assert.equal(game.exchange(poor, kind), false)
+  for (const kind of [0, 1, -1, 2]) assert.equal(game.exchange(poor, kind).applied, false)
   assert.deepEqual(poor, poorBefore)
 })
 
@@ -75,12 +75,17 @@ test('Két elavult böngészőfül sem vált ugyanarra a szabad helyre kétszer'
     assert.equal(a.exchangeBlocker(a.getState(), kind), null)
     assert.equal(b.exchangeBlocker(b.getState(), kind), null)
     const results = []
-    const convert = (tab) =>
-      tab.update((latest) => {
-        results.push(tab.exchange(latest, kind))
-      })
+    const convert = async (tab) =>
+      results.push(await tab.economy((latest) => tab.exchange(latest, kind)))
     await Promise.all([convert(a), convert(b)])
-    assert.deepEqual(results, [true, false])
+    assert.deepEqual(
+      results.map((r) => [r.saved, r.applied]),
+      [
+        [true, true],
+        [true, false],
+      ],
+    )
+    assert.equal(results[1].reason, 'currency_cap')
     for (const key of ['verbogyo', 'verbogyo_save_guard']) {
       const saved = JSON.parse(origin.get(key))
       assert.deepEqual([saved.gold, saved.gems, saved.shards], expected)

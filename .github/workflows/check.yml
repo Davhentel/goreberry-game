@@ -51,6 +51,14 @@ jobs:
           BROWSER=webkit SCREENSHOT_DIR=test-results/e1-validation/webkit python tests/e1_validation_browser.py
           BROWSER=chromium SCREENSHOT_DIR=test-results/e1-modal/chromium python tests/e1_modal_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/e1-modal/webkit python tests/e1_modal_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e2-forge/chromium python tests/e2_forge_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e2-forge/webkit python tests/e2_forge_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e2-inventory/chromium python tests/e2_inventory_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e2-inventory/webkit python tests/e2_inventory_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e2-shop/chromium python tests/e2_shop_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e2-shop/webkit python tests/e2_shop_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e2-receipt/chromium python tests/e2_receipt_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e2-receipt/webkit python tests/e2_receipt_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           python tests/combat_art_browser.py
           python tests/paid_revive_browser.py
@@ -70,6 +78,7 @@ jobs:
           path: |
             test-results/save-focus/**/*.png
             test-results/e1-*/**/*.png
+            test-results/e2-*/**/*.png
             test-results/visual-b/**/*.png
             test-results/c/**/*.png
             test-results/currency-exchange/**/*.png

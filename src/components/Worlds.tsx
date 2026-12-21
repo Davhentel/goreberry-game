@@ -11,7 +11,8 @@ import {
 import { useEffect, useState } from 'react'
 import { asset, ranks } from '../catalog'
 import { daily, biomes, trials, difficulty, encounter, type RunMode } from '../data/biomes20'
-import { stats, useGame } from '../store/gameStore'
+import { stats, useGame, type Save } from '../store/gameStore'
+import { previewCurrency } from '../engine/LootReward'
 import { roomVictoryReward } from '../engine/VictoryReward'
 import type { Room, Hud } from '../engine/Room'
 
@@ -54,6 +55,18 @@ export function Modes({ start }: { start: (mode: RunMode) => void }) {
         <small>{day === records.day ? records.daily : 0}/10 • Dupla Vérgyémánt</small>
       </button>
     </div>
+  )
+}
+function RewardPreview({ save, reward }: { save: Save; reward: { gems: number; shards: number } }) {
+  const fit = previewCurrency(save, { gold: 0, gems: reward.gems, shards: reward.shards })
+  const capped = fit.gems < reward.gems || fit.shards < reward.shards
+  return (
+    <p>
+      Alapjutalom: {reward.gems} Vérgyémánt és {reward.shards} Lélekszilánk
+      {' (jelenleg befér: '}
+      {fit.gems} / {fit.shards}
+      {capped ? ' — tárca megtelt' : ''}).
+    </p>
   )
 }
 export function Levels({ play }: { play: (level: number) => void }) {
@@ -138,10 +151,8 @@ export function Levels({ play }: { play: (level: number) => void }) {
           )
         })}
       </div>
-      <p>
-        Az új futam első győzelméért {reward.gems} Vérgyémánt és {reward.shards} Lélekszilánk. A
-        kisfőellenfél után +35% ÉP és legalább Ritka képesség jár.
-      </p>
+      <RewardPreview save={s} reward={reward} />
+      <p>A kisfőellenfél után +35% ÉP és legalább Ritka képesség jár.</p>
       <div className="atlas">
         {Array.from({ length: first === 0 ? 20 : 15 }, (_, index) => {
           const n = first + index,
@@ -210,6 +221,7 @@ export function BattleInfo({ game, hud }: { game: Room; hud: Hud }) {
   )
 }
 export function RoomInfo({ game }: { game: Room }) {
+  const save = useGame()
   const { room, isDaily, endless, run, level, expectedVictoryReward: reward } = game
   return (
     <>
@@ -225,11 +237,7 @@ export function RoomInfo({ game }: { game: Room }) {
         {room.title} • {room.biome.trap}
       </p>
       {isDaily && <p>{trials[run.trial.mutator]} • Dupla Vérgyémánt</p>}
-      {!endless && (
-        <p>
-          Győzelemért {reward.gems} Vérgyémánt és {reward.shards} Lélekszilánk.
-        </p>
-      )}
+      {!endless && <RewardPreview save={save} reward={reward} />}
     </>
   )
 }

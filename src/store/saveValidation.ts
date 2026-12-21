@@ -104,6 +104,18 @@ export function validateV2Save(raw: ObjectMap, currencyCap: number) {
     pity: indexed(3, (i) => integer(0, [4, 7, 9][i])),
     shop: record({ day: counter, bought: list(6, itemId, true) }),
     talents: indexed(talents12.length, (i) => integer(0, talents12[i].max)),
+    runCommits: (value, path) => {
+      if (!objectMap(value)) return fail(path, 'objektum szükséges')
+      for (const [key, receipt] of Object.entries(value)) {
+        if (!/^room-[a-z0-9-]{8,96}$/i.test(key)) fail(path, 'érvénytelen nyugtaazonosító')
+        if (!objectMap(receipt)) {
+          fail(path, 'nyugta szükséges')
+          continue
+        }
+        for (const field of ['gold', 'gems', 'shards'])
+          currency(receipt[field], path + '.' + key + '.' + field)
+      }
+    },
     records: record({
       waves: counter,
       maxDps: nonnegativeFinite,

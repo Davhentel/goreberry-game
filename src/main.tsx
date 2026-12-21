@@ -24,7 +24,17 @@ import { RunSummaryModal } from './components/RunSummaryModal'
 import { ReviveModal } from './components/ReviveModal'
 import { CurrencyBalanceBar } from './components/CurrencyBalanceBar'
 import { SaveRecoveryModal } from './components/SaveRecoveryModal'
-import { update, useGame, getState, getSaveStatus, checkProfile, notifySaveMessage, watch, type Cheats } from './store/gameStore'
+import {
+  update,
+  useGame,
+  getState,
+  getSaveStatus,
+  checkProfile,
+  preflightSave,
+  notifySaveMessage,
+  watch,
+  type Cheats,
+} from './store/gameStore'
 import { Admin, Icon, Money, Panel, Preferences, Section, tabs } from './Panels'
 import { SkillDraftModal, ActiveSkills } from './components/SkillDraftModal'
 import { SkillSystem } from './engine/SkillSystem'
@@ -182,23 +192,36 @@ function App() {
     const profileId = expectedRoom?.profileId ?? s.profile
     if (
       launching.current ||
+      engine.current?.pendingCommit ||
       !Number.isInteger(level) ||
       level < 1 ||
       (mode !== 'endless' && level > 500) ||
       !checkProfile(profileId) ||
       (continuing && (!expectedRoom || expectedRoom !== engine.current || !expectedRoom.continues))
-    ) return
+    )
+      return
 
     const request = { profileId }
     launching.current = request
     // Keep audio unlock inside the initiating user gesture, before the save lock waits.
     void audioSynth.unlock()
     try {
+      if (
+        !(await preflightSave(profileId)) ||
+        launching.current !== request ||
+        !checkProfile(profileId) ||
+        (continuing && expectedRoom !== engine.current)
+      )
+        return
       if (mode === 'campaign') {
         let allowed = false
         const saved = await update((g) => {
-          if (launching.current !== request || getSaveStatus().blocked ||
-              (continuing && expectedRoom !== engine.current)) return
+          if (
+            launching.current !== request ||
+            getSaveStatus().blocked ||
+            (continuing && expectedRoom !== engine.current)
+          )
+            return
           if (adminJump) g.unlocked = Math.max(level, g.unlocked)
           else if (level > g.unlocked) return
           g.level = level
@@ -214,7 +237,8 @@ function App() {
         launching.current !== request ||
         !checkProfile(profileId) ||
         (continuing && expectedRoom !== engine.current)
-      ) return
+      )
+        return
 
       if (continuing && expectedRoom) {
         queued.skills = expectedRoom.skills
@@ -225,7 +249,12 @@ function App() {
           queued.skills = new SkillSystem(Math.random, profileId)
         queued.carry = undefined
       }
-      current.current = { level, mode, trial: continuing && expectedRoom ? expectedRoom.run.trial : trial, profileId }
+      current.current = {
+        level,
+        mode,
+        trial: continuing && expectedRoom ? expectedRoom.run.trial : trial,
+        profileId,
+      }
       open(0)
       setScreen('fight')
       showHud(undefined)
@@ -239,7 +268,12 @@ function App() {
   }
   function launch(mode: RunMode) {
     const trial = daily()
-    void play(mode === 'campaign' ? s.level : mode === 'daily' ? trial.world * 10 + 1 : 1, mode, false, trial)
+    void play(
+      mode === 'campaign' ? s.level : mode === 'daily' ? trial.world * 10 + 1 : 1,
+      mode,
+      false,
+      trial,
+    )
   }
   function camp() {
     launching.current = null
@@ -255,8 +289,11 @@ function App() {
   useEffect(() => {
     if (!run || !canvas.current) return
     const request = current.current
-    if (!checkProfile(request.profileId) || queued.skills.profileId !== request.profileId ||
-        (queued.carry && queued.carry.profileId !== request.profileId)) {
+    if (
+      !checkProfile(request.profileId) ||
+      queued.skills.profileId !== request.profileId ||
+      (queued.carry && queued.carry.profileId !== request.profileId)
+    ) {
       if (observedProfile.current !== getState().profile) discardProfile(getState().profile)
       else camp()
       return
@@ -539,9 +576,15 @@ function App() {
                       if (checkProfile(game.profileId) && engine.current === game) launch(game.run.mode)
                     }}
                     onMenu={camp}
+                    pendingCommit={!!game.pendingCommit}
+                    commitBusy={game.commitBusy}
+                    onCommitRetry={() => void game.retryPendingCommit()}
+                    onDiscard={() => {
+                      if (game.discardPendingCommit()) camp()
+                    }}
                   >
                     {screen === 'lost' && <p style={{ color: h.color }}>{h.epitaph}</p>}
-                    {hud && <Rewards game={game} hud={hud} />}
+                    {hud && !game.pendingCommit && <Rewards game={game} hud={hud} />}
                     <ActiveSkills skills={game.skills} />
                   </RunSummaryModal>
                 )

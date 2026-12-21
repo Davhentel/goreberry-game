@@ -1,15 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { asset } from '../catalog'
 import { behaviors, enemies, enemyAsset } from '../data/enemies'
 import {
-  claimJournal,
+  claimJournalMilestone,
+  economy,
+  fitsCredit,
   journalRewards,
   milestones,
   speciesBonus,
-  update,
   useGame,
 } from '../store/gameStore'
 import { Currency } from './phase5Ui'
+import { economyNotice } from '../store/economyResult'
 import { enemyVariant } from '../graphics/enemyVariants'
 
 // A bejegyzések sorrendje a mentésben rögzített fajazonosítókat követi.
@@ -127,6 +129,27 @@ export function BestiaryPanel() {
   const [filter, setFilter] = useState<keyof typeof categories | 'all'>('all')
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
+  const pendingRef = useRef(false)
+  const [pending, setPending] = useState(false)
+  const claim = async (id: number, milestone: number, title: string) => {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setPending(true)
+    setNotice('')
+    try {
+      const result = await economy((s) => claimJournalMilestone(s, id, milestone), save.profile)
+      setNotice(
+        result.saved && result.applied
+          ? title + ': mérföldkő jutalma átvéve.'
+          : result.saved && result.reason === 'wallet_cap'
+            ? 'A Vérgyémánt-jutalom nem fér be az 1 milliárdos plafon alá. A mérföldkő és a fajbónusz később is igényelhető.'
+            : economyNotice(result),
+      )
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
+  }
   return (
     <div className="phase5-panel">
       <div className="gear-toolbar gear-bestiary-tools">
@@ -216,18 +239,14 @@ export function BestiaryPanel() {
               <div className="gear-milestones" aria-label="Mérföldkövek">
                 {milestones(id).map((count, i) => {
                   const done = (mask & (1 << i)) !== 0
+                  const capBlocked =
+                    !done && kills >= count && !fitsCredit(save, { gems: journalRewards[i] })
                   return (
                     <button
                       key={i}
                       className={done ? 'selected' : ''}
-                      disabled={done || kills < count}
-                      onClick={async () => {
-                        let ok = false
-                        const saved = await update((s) => {
-                          ok = claimJournal(s, id, i)
-                        })
-                        if (saved && ok) setNotice(title + ': mérföldkő jutalma átvéve.')
-                      }}
+                      disabled={pending || done || kills < count}
+                      onClick={() => void claim(id, i, title)}
                     >
                       <strong>{count} ölés</strong>
                       {done ? (
@@ -236,6 +255,7 @@ export function BestiaryPanel() {
                         <Currency type="gems" amount={journalRewards[i]} />
                       )}
                       {i > 0 && <small>+{i === 1 ? 2 : 5}% fajsebzés</small>}
+                      {capBlocked && <small>Tárca megtelt — később igényelhető.</small>}
                     </button>
                   )
                 })}

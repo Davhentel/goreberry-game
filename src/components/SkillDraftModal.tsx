@@ -59,6 +59,7 @@ export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
               key={c.id}
               className={evolution ? 'evolution' : ''}
               style={artStyle(c)}
+              disabled={room.isRerollPending}
               onClick={() => room.grant(c.id)}
             >
               <b className="rarity">{evolution ? 'EVOLÚCIÓ' : tierNames[c.tier]}</b>
@@ -88,11 +89,11 @@ export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
       </div>
       {skills.canReroll ? (
         <div className="row">
-          <button disabled={gold < cost} onClick={() => room.reroll(false)}>
+          <button disabled={room.isRerollPending || gold < cost} onClick={() => room.reroll(false)}>
             <RefreshCw size={17} />
             ÚJRASORSOLÁS <Money currency={0} amount={cost} />
           </button>
-          <button disabled={hp <= blood} onClick={() => room.reroll(true)}>
+          <button disabled={room.isRerollPending || hp <= blood} onClick={() => room.reroll(true)}>
             <Droplet size={18} />
             Vér-újrasorsolás · −15% ÉP (−{blood})
           </button>

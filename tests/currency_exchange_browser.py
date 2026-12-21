@@ -1,6 +1,7 @@
 """GA-03: the visible shop blocks capped exchanges; stale clicks cannot lose currency."""
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -45,6 +46,9 @@ def balances(page):
 
 
 def capped(panel, button):
+    # E2 disables the button immediately while the lock is pending. Wait for
+    # the actual cap explanation too, not merely the temporary disabled state.
+    expect(button).to_have_attribute('aria-describedby', re.compile(r'^exchange-blocker-\d+$'))
     expect(button).to_be_disabled()
     description = button.get_attribute('aria-describedby')
     assert description

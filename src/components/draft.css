@@ -116,6 +116,7 @@
   outline: 2px solid #cf996c;
   box-shadow: 0 4px 8px #18091f;
 }
+.skill-icon .evolution-emblem,
 .skill-icon img.item-icon {
   position: absolute;
   inset: 0;

@@ -239,33 +239,45 @@
   }
 }
 .gear-chest {
-  --chest-gold: #ffd362;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  width: 4.7rem;
-  height: 3.2rem;
-  border: 2px solid var(--chest-gold);
-  border-radius: 0.7rem 0.7rem 0.35rem 0.35rem;
-  font-size: 0;
-  background: linear-gradient(#a6325a 0 44%, #e8ad4c 45% 51%, #6d183e 52%);
-  box-shadow:
-    0 0.25rem #21131a,
-    inset 0 0 0 0.24rem #551730,
-    0 0 0.65rem var(--gear-rank);
-  position: relative;
-  margin: 0.25rem 0.25rem 0.4rem;
+  display: block;
+  width: min(100%, 6.1rem);
+  height: auto;
+  margin-block: 0.1rem 0.2rem;
+  filter: drop-shadow(0 0.12rem 0.26rem var(--gear-rank));
 }
-.gear-chest::after {
-  content: '♦';
-  font-size: 1rem;
-  border-radius: 0.25rem;
-  color: #4a2133;
-  background: var(--chest-gold);
+.gear-chest-rays {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: chest-rays 0.4s ease-out both;
+}
+@keyframes chest-rays {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-chest {
+    width: min(100%, 4.8rem);
+  }
+  .gear-chest-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.gear-portrait-frame {
+  display: grid;
+  position: relative;
+  justify-items: center;
+}
+.gear-variant-badge {
   position: absolute;
-  top: 39%;
-  width: 1.15rem;
-  box-shadow: 0 0.14rem #582436;
+  top: 0.12rem;
+  right: 0.15rem;
+  height: 14px;
 }
 .gear-portrait {
   width: min(100%, 7rem);
@@ -336,7 +348,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .gear-tile.gear-prism,
-  .gear-reveal > article {
+  .gear-reveal > article,
+  .gear-chest-rays {
     animation: none;
   }
 }

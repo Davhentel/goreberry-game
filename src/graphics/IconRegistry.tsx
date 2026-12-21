@@ -1,3 +1,4 @@
+import { EvolutionEmblem } from './EvolutionEmblem'
 import { asset, itemData, items } from '../catalog'
 
 // Item IDs follow SPEC.md. Artwork on the sheets is grouped by visual theme.
@@ -51,10 +52,13 @@ export function ItemIcon({ id }: { id: number }) {
 }
 
 // Skills reuse the same label-free artwork, with their own runtime rarity styling.
-export function SkillIcon({ id }: { id: number }) {
+export function SkillIcon({ id, evolution }: { id: number; evolution?: number }) {
   return (
-    <span aria-hidden className={'skill-icon ' + (id < 104 ? 'weapon-art' : 'armor-art')}>
-      <ItemIcon id={id} />
+    <span
+      aria-hidden
+      className={'skill-icon ' + (evolution ? 'evolution-art' : id < 104 ? 'weapon-art' : 'armor-art')}
+    >
+      {evolution ? <EvolutionEmblem id={evolution} /> : <ItemIcon id={id} />}
     </span>
   )
 }

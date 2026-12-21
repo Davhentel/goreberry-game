@@ -10,6 +10,7 @@ import {
   useGame,
 } from '../store/gameStore'
 import { Currency } from './phase5Ui'
+import { enemyVariant } from '../graphics/enemyVariants'
 
 // A bejegyzések sorrendje a mentésben rögzített fajazonosítókat követi.
 const notes = [
@@ -160,20 +161,41 @@ export function BestiaryPanel() {
             mask = save.journalClaims[id],
             bonus = speciesBonus(save, id),
             portrait = enemyAsset(id),
-            bossSilhouette = rank === 'boss' && !visible
+            bossSilhouette = rank === 'boss' && !visible,
+            variant = visible ? enemyVariant(id) : undefined
           if (name && !label.toLocaleLowerCase('hu').includes(name.trim().toLocaleLowerCase('hu')))
             return null
           return (
             <article className="gear-tile gear-bestiary" key={id}>
-              <img
-                className={
-                  'gear-portrait' +
-                  (bossSilhouette ? ' gear-boss-silhouette' : visible ? '' : ' gear-silhouette')
-                }
-                loading="lazy"
-                alt=""
-                src={asset(bossSilhouette ? portrait.replace(/\.png$/, '_silhouette.png') : portrait)}
-              />
+              <div className="gear-portrait-frame">
+                <img
+                  className={
+                    'gear-portrait' +
+                    (bossSilhouette ? ' gear-boss-silhouette' : visible ? '' : ' gear-silhouette')
+                  }
+                  loading="lazy"
+                  alt=""
+                  style={variant ? { filter: variant.filter } : undefined}
+                  src={asset(bossSilhouette ? portrait.replace(/\.png$/, '_silhouette.png') : portrait)}
+                />
+                {variant?.badge && (
+                  <span
+                    className="gear-variant-badge"
+                    title="Színváltozat"
+                    aria-label="Színváltozat"
+                    role="img"
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="-7 -7 14 14">
+                      <path
+                        d="M0-5 5 0 0 5-5 0Z"
+                        fill={variant.badge}
+                        stroke="#211229"
+                        strokeWidth="1.6"
+                      />
+                    </svg>
+                  </span>
+                )}
+              </div>
               <h3>{label}</h3>
               <small>
                 {rank === 'normal'

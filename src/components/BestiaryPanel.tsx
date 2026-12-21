@@ -129,7 +129,7 @@ export function BestiaryPanel() {
   const [notice, setNotice] = useState('')
   return (
     <div className="phase5-panel">
-      <div className="gear-toolbar">
+      <div className="gear-toolbar gear-bestiary-tools">
         <h3>Bonc-napló</h3>
         <span>
           {save.journal.filter(Boolean).length}/{enemies.length} felfedezve

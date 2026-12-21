@@ -101,7 +101,7 @@ export function ShopPanel() {
             <ChestArtwork tier={i} open={last >= 0 && i === openedTier} />
             <h3>{chest.name}</h3>
             <label className="gear-progress-label">
-              Garantált zsákmány számlálója
+              <span className="gear-progress-copy">Garantált zsákmány számlálója</span>
               <progress max={chest.limit} value={save.pity[i]} />
               <strong>
                 {save.pity[i]}/{chest.limit}
@@ -113,7 +113,8 @@ export function ShopPanel() {
               disabled={save[chest.currency] < chest.cost}
               onClick={(event) => open(i, event.currentTarget)}
             >
-              Nyitás · <Currency type={chest.currency} amount={chest.cost} />
+              <span className="gear-chest-action">Nyitás ·</span>
+              <Currency type={chest.currency} amount={chest.cost} />
             </button>
           </article>
         ))}

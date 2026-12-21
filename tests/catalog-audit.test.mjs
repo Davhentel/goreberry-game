@@ -13,10 +13,30 @@ import { evolutions15 } from '../src/data/evolutions15.ts'
 import { passiveNames, statNames } from '../src/data/equipmentTypes.ts'
 
 const spec = readFileSync(new URL('../SPEC.md', import.meta.url), 'utf8')
+const agents = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8')
+const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
 const files = (path) => existsSync(new URL('../public/assets/' + path, import.meta.url))
 const unique = (values) => assert.equal(new Set(values).size, values.length)
 const items = [...weapons100, ...armors100]
 const gifts = [...skills100, ...evolutions15]
+
+test('A dokumentáció megkülönbözteti a tárgykatalógust, az alap szobákat és az akadálysablonokat', () => {
+  const ultimate = weapons100.filter((weapon) => weapon.rarity === 4).length
+  const rooms = biomes.reduce((n, world) => n + world.layouts.length, 0)
+  const templates = new Set(biomes.flatMap((world) => Array.from(world.layouts))).size
+  assert.ok(spec.includes(`A ${weapons100.length} EGYEDI FEGYVER`))
+  assert.ok(spec.includes(`Mind a ${ultimate} Ultimátum Fegyver Hozzáadása`))
+  assert.ok(agents.includes(`${weapons100.length} fegyvernek`))
+  assert.ok(readme.includes(`${weapons100.length} fegyvert és ${armors100.length} felszerelést`))
+  assert.ok(spec.includes(`${rooms} ALAP SZOBA, ${templates} FIZIKAI SABLON`))
+  assert.ok(agents.includes(`${rooms} alap szoba, ${templates} újrahasznált fizikai akadálysablon`))
+  assert.ok(readme.includes(`${rooms} alap szobából`))
+  for (const doc of [spec, agents, readme]) {
+    assert.ok(doc.includes('15 Vérgyémánt'))
+    assert.ok(doc.includes('verbogyo_save_guard') && doc.includes('verbogyo_save_quarantine'))
+    assert.ok(doc.includes('verbogyo-save-write'))
+  }
+})
 
 test('A teljes tárgyjegyzék azonosítói, ritkaságai, szettelemek és képek egyeznek', () => {
   assert.deepEqual([weapons100.length, armors100.length, sets6.length], [104, 100, 6])

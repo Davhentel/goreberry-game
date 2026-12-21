@@ -9,7 +9,8 @@
    * Minden gomb, menüpont, ritkasági szint (**Gyakori, Ritka, Epikus, Legendás, Ultimátum**), statisztika (**ÉP, TÁM, Kritikus Esély, Kritikus Sebzés, Támadási Sebesség, Mozgási Sebesség, Páncél, Kitérés, Életelszívás**), tárgy, skill, boss-név, felugró harci szöveg és leírás **KIZÁRÓLAG MAGYAR NYELVŰ** lehet. (A kódbázis változói, típusai és kommentjei lehetnek angolok.)
 3. **ZÉRÓ LUSTASÁG / ZÉRÓ TODO:**
    * Tilos `// TODO`, `// add more here`, `// placeholder` vagy rövidített adatlisták hagyása.
-   * Mind a **9 karakternek**, **100 fegyvernek**, **100 felszerelésnek**, **6 szettnek**, **100 skillnek**, **15 evolúciónak**, **12 talentnek** és **20 világnak (500 szintes skálázással)** teljes, működő adatként és valós harci logikával kell szerepelnie a kódban.
+   * Mind a **9 karakternek**, **104 fegyvernek**, **100 felszerelésnek** (összesen 204 tárgy), **6 szettnek**, **100 skillnek**, **15 evolúciónak**, **12 talentnek** és **20 világnak** (200 alap szoba, 10 újrahasznált fizikai akadálysablon, 500 szintes skálázás) teljes, működő adatként és valós harci logikával kell szerepelnie a kódban.
+   * A mentett tárgyazonosítókat és a négy bónuszfegyvert is meg kell őrizni. A futamonként egyszer igénybe vehető fizetős újraéledés ára **15 Vérgyémánt**; a szoba folytatásakor nem nullázódhat.
 4. **GRAFIKAI ASSETEK ÉS SPRITE-SZELETELÉS (`docs/art-bible/`):**
    * A `docs/art-bible/` mappában található 24 db végleges, magyar nyelvű referencia- és ikonlap:
      * `fomenu.png`
@@ -23,9 +24,10 @@
    * A `SpriteRenderer.ts` és az `IconRegistry.tsx` elsődlegesen ezeket a kivágott PNG képeket töltse be (squash-and-stretch animációval és dinamikus Canvas vér/VFX effektekkel), és csak akkor essen vissza procedurális rajzfilmes Canvas/SVG rajzolásra, ha egy adott ID-hoz nincs kivágott kép.
 5. **TELJESÍTMÉNY & KÖTELEZŐ OBJECT POOLING:**
    * Minden lövedék, részecske, lebegő sebzésszám és pickup KÖTELEZŐEN előre allokált **Object Pool**-t használjon (`src/engine/ObjectPool.ts`), hogy 500+ egyidejű objektumnál és Ultimátum skilleknél is stabil 60 FPS maradjon.
-6. **BIZTONSÁGOS MENTÉS ÉS FULL RESET:**
-   * A `localStorage` mentés verziózott JSON legyen, hibás vagy régi séma esetén migráljon/ne omoljon össze.
-   * Az Admin fül alján lévő **NAGY PIROS `☢️ MINDEN TÖRLÉSE (FULL RESET)`** gomb dupla megerősítés után minden mentett adatot végleg töröljön és tisztán indítsa újra a játékot.
+6. **BIZTONSÁGOS MENTÉS ÉS CÉLZOTT VISSZAÁLLÍTÁS:**
+   * A `localStorage` mentés maradjon v2-es, régebbi érvényes mentésekkel kompatibilis, revíziószámmal (`rev`), íróazonosítóval (`writer`) és profilazonosítóval (`profile`). Minden írás a `verbogyo-save-write` Web Locks zároláson belül, az aktuális mentés újraolvasása és ellenőrzése után történjen. A `verbogyo_save_guard` a védett biztonsági példány, a `storage` esemény szinkronizálja a füleket; Web Locks hiányában tilos a nem atomi mentés.
+   * Sérült vagy ismeretlen verziójú mentésnél az írást zárolni kell. A nyers adat a `verbogyo_save_quarantine` kulcsban megőrzendő, exportálható; az új tiszta profil csak kifejezett megerősítésre indítható. Tárolóhiba esetén az eredeti adatot nem szabad felülírni.
+   * A Kezelőpult alján lévő **NAGY PIROS `☢️ MINDEN TÖRLÉSE`** gomb dupla megerősítés után kizárólag a játék aktív `verbogyo` kulcsát törölje, és a `verbogyo_save_guard` kulcsba nagyobb revíziójú üres profilt írjon. Így régi lap nem állíthatja vissza a törölt haladást. A karantén, a letöltött mentésfájlok és más alkalmazások eredettárkulcsai érintetlenek; `localStorage.clear()` nem használható.
 7. **KÖTELEZŐ ELLENŐRZÉS PR ELŐTT:**
    * Minden módosítás végén futtasd a `npx tsc --noEmit` és `npm run build` parancsokat, és csak 0 TypeScript- és build-hibával zárd le a feladatot.
 8. **TELEFONON FEKTETETT (`LANDSCAPE`) NÉZET:** Minden képernyőnek, menünek, kártyaválasztónak (`SkillDraftModal`), táskának és a harci HUD-nak hibátlanul és kényelmesen kell működnie telefonon fektetett állásban (`100dvh` magasság, kompakt fektetett kártyák/rácsok, kétkezes bal/jobb érintővezérlés, `touch-none`).

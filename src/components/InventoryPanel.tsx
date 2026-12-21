@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { items, ranks, rarity, slot, slots } from '../catalog'
 import { sets6 } from '../data/sets6'
+import { matchesSearch } from '../data/search'
 import { equipItem, mergeItems, salvageItems, update, useGame } from '../store/gameStore'
 import { GearDetails } from './phase5Ui'
 
@@ -23,7 +24,7 @@ export function InventoryPanel() {
       (id) =>
         (filter < 0 || slot(id) === filter) &&
         (rank < 0 || rarity(id) === rank) &&
-        items[id].toLocaleLowerCase('hu').includes(query.trim().toLocaleLowerCase('hu')),
+        matchesSearch(items[id], query),
     )
     .sort((a, b) =>
       order === 'name'

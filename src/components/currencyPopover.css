@@ -1,0 +1,38 @@
+.currencies {
+  position: relative;
+}
+.balance-popover {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 1.5rem));
+  padding: 0.5rem 0.7rem;
+  border: 2px solid #d5a261;
+  border-radius: 0.65rem;
+  background: #292433;
+  box-shadow: 0 4px 12px #170b20bf;
+  color: #fff4db;
+  z-index: 6;
+  pointer-events: auto;
+  font: 800 14px/1.2 Nunito, sans-serif;
+}
+.balance-popover-value {
+  display: grid;
+  gap: 0.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.balance-popover-value strong {
+  white-space: nowrap;
+  font-size: 1.15em;
+}
+.currencies .balance-popover button {
+  min-height: 44px;
+  height: auto;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  margin-top: 0.4rem;
+  white-space: normal;
+  font-size: 0.9em;
+}

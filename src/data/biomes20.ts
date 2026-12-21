@@ -356,7 +356,8 @@ export function encounter(n: number, mode: RunMode = 'campaign') {
     biome,
     world,
     room,
-    layout: Number(biome.layouts[room - 1]),
+    // Endless carries the same props and hazards through all ten waves of a biome.
+    layout: Number(biome.layouts[endless ? 0 : room - 1]),
     nightmare,
     hell,
     mini,

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   Axe,
   Bug,
@@ -26,7 +26,7 @@ import { heroes, unlockPrice, views, viewLabels } from './data/characters'
 import { asset, heroImage } from './catalog'
 import { sets6 } from './data/sets6'
 import { chooseHero, stats, useGame } from './store/gameStore'
-import { fallbackImage } from './graphics/SpriteRenderer'
+import { fallbackImage, preloadHeroViews } from './graphics/SpriteRenderer'
 
 const theme = (id: number) => ({ '--aura': heroes[id].color }) as CSSProperties
 
@@ -56,6 +56,9 @@ export function Characters() {
   const s = useGame()
   const [id, select] = useState(s.hero)
   const [view, turn] = useState(0)
+  useEffect(() => {
+    preloadHeroViews(id)
+  }, [id])
   const [boosted, boost] = useState(false)
   const h = heroes[id],
     owned = s.characters.includes(id),

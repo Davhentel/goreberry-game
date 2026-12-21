@@ -2,6 +2,8 @@
 
 A Kínzó-Táborból 500 szintes kampány, végtelen aréna és napi kihívás indítható. A játék magyar nyelvű és a böngészőben menti a haladást.
 
+A katalógus **104 fegyvert és 100 felszerelést (204 játékbeli tárgyat)** tartalmaz. A fegyverek között 21 Gyakori, 26 Ritka, 26 Epikus, 20 Legendás és 11 Ultimátum található; a Kezelőpult gyorsgombja mind a 11 Ultimátum fegyvert hozzáadhatja a táskához.
+
 ## Indítás
 
 Node.js 24 és npm szükséges. A képek a tárolóban vannak, így az indításhoz nem kell újra előállítani őket.
@@ -17,13 +19,17 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - **Archero Automata** módban mozogj a WASD billentyűkkel, a nyilakkal vagy a képernyő bal oldalán húzva az ujjad. A karakter megálláskor a legközelebbi célpontra lő.
 - **Kétkaros** módban egérrel vagy a jobb hüvelykujjaddal célozhatsz mozgás közben is. A kitéréshez használd a szóközt vagy a jobb alsó gombot.
 - Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Kezelőpult és a Beállítások panelt.
-- A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
+- A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és végleges halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
-A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A mentés v2-es sémája a régi mentésekkel kompatibilis; a Web Locks zárolás, revíziószám és íróazonosító megakadályozza az új verziót futtató fülek egymásra írását. A `verbogyo_save_guard` biztonsági példány véd a régi, revízió nélküli verzióból érkező felülírás ellen. Az ilyen régi lapot zárd be és töltsd be az új verziót. A Kezelőpult fülön a **Minden törlése** két megerősítés után eltávolítja a játék saját `verbogyo` kulcsát, a biztonsági példányba pedig üres profilt ír, így egy régebben megnyitott lap nem hozhatja vissza a törölt haladást. Ismeretlen vagy sérült nyers mentés esetén az írás zárolva marad, a nyers adat exportálható, és a `verbogyo_save_quarantine` kulcsban megőrződik. A helyi tároló más alkalmazásokhoz tartozó kulcsaihoz nem nyúl, a korábban letöltött mentésfájl is megmarad. A mentéshez korszerű, Web Locks API-t támogató böngésző szükséges.
+A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A v2-es séma régebbi érvényes mentésekkel kompatibilis. A `verbogyo-save-write` Web Locks zárolás alatt a mentési művelet újraolvassa az aktuális állapotot, majd azt módosítja; a növekvő revíziószám (`rev`), íróazonosító (`writer`) és profilazonosító (`profile`) megakadályozza az új verziót futtató fülek egymásra írását, a `storage` esemény pedig szinkronizálja a megnyitott lapokat. A `verbogyo_save_guard` védett biztonsági példány véd a régi, revízió nélküli verzióból érkező felülírás ellen; az ilyen régi lapot zárd be és töltsd be az új verziót. A mentéshez korszerű, Web Locks API-t támogató böngésző szükséges; nélküle a mentési művelet elutasításra kerül.
+
+A Kezelőpult fülön a **Minden törlése** két megerősítés után eltávolítja a játék saját `verbogyo` kulcsát, a `verbogyo_save_guard` kulcsba pedig nagyobb revíziójú üres profilt ír, hogy a korábbi lap ne hozhassa vissza a törölt haladást. A törlés nem érinti a más alkalmazásokhoz tartozó kulcsokat, a korábban letöltött mentésfájlokat vagy a karantént. Ismeretlen vagy sérült aktív mentés vagy biztonsági példány esetén az írás zárolva marad, az eredeti nyers adat exportálható, és lehetőség szerint a `verbogyo_save_quarantine` kulcsban is megőrződik. Tiszta profil indítása csak külön jóváhagyásra történik.
 
 ## Húsz világ, ötven fejezet
 
 A szint gombjára koppintva a pályaválasztóban megjelenik az aktuális világ, a csapda és a főellenfél. A nyilak, a fejezetlista vagy a lenti képek segítségével válthatsz. A pályaképek előnézetek. A harcban a motor külön rajzolja a talajt, a vérnyomokat, az árnyékokat, a takarásban lévő szereplőket és a levegőben mozgó tárgyakat.
+
+A 20 világ egyenként 10 szobát határoz meg, vagyis 200 alap szobából épül fel a skálázott 500 szintes kampány. Az ellenféllisták, csapdák és pályajellemzők világonként változnak; az akadályok fizikai elrendezése 10 újrahasznált sablont követ, nem 200 külön geometriai pályát.
 
 | Szoba | Feladat és jutalom |
 | --- | --- |
@@ -68,7 +74,7 @@ Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyém
 
 A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll. A harctér utolsó képkockája megmarad, és csak átméretezéskor, beállításváltozáskor vagy folytatáskor frissül.
 
-Ha az ingyenes feltámadások elfogytak, futamonként egyszer 15 Vérgyémántért visszatérhetsz 50% ÉP-vel és 2,5 mp sebezhetetlenséggel. Ez a lehetőség nem újul meg a következő szobában; elutasítás vagy elégtelen egyenleg esetén a Boncolási jelentés következik.
+Ha az ingyenes feltámadások (Halhatatlan Düh, Második Esély) elfogytak vagy nem érhetők el, futamonként egyszer **15 Vérgyémántért** visszatérhetsz 50% ÉP-vel (felfelé kerekítve) és 2,5 mp sebezhetetlenséggel. A levonás a friss egyenleg ellenőrzése után történik, a harc csak sikeres mentéskor folytatódik. A lehetőség nem újul meg a következő szobában; elutasítás, elégtelen egyenleg vagy sikertelen mentés esetén a Boncolási jelentés következik.
 
 ### Harci animációk
 
@@ -108,9 +114,13 @@ npm run assets
 
 A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorrendjét követi. A specifikáció szerinti azonosítókat a `src/graphics/IconRegistry.tsx` rendeli hozzájuk.
 
-A 208 tárgyrajz 192×192 képpontos, valódi átlátszó hátterű, élsimított PNG; a kontúrmaszkok a forráslapokhoz tartoznak, nem a játékbeli tárgyazonosítókhoz. A színes kártyakeretet és a ritkaságot a felület rajzolja. Csak a tárgyképek a `python scripts/slice_assets.py --gear`, csak a menüképek a `python scripts/slice_assets.py --ui` paranccsal állíthatók elő. A Bonc-Napló eredeti főellenfél-portréi és feloldás előtti sziluettjei külön állományok a harci kivágástól. A lézersugarakat a harci motor a támadási állapot alapján rajzolja, nem a harci portré részeként.
+A 208 tárgyrajz (204 játékbeli tárgyhoz rendelt és 4 további forrásrajz) 192×192 képpontos, valódi átlátszó hátterű, élsimított PNG; a kontúrmaszkok a forráslapokhoz tartoznak, nem a játékbeli tárgyazonosítókhoz. A színes kártyakeretet és a ritkaságot a felület rajzolja. Csak a tárgyképek a `python scripts/slice_assets.py --gear`, csak a menüképek a `python scripts/slice_assets.py --ui` paranccsal állíthatók elő. A Bonc-Napló eredeti főellenfél-portréi és feloldás előtti sziluettjei külön állományok a harci kivágástól. A lézersugarakat a harci motor a támadási állapot alapján rajzolja, nem a harci portré részeként.
+
+A menü háttere aránytartó, a logó áttetsző, két-két WebP méretben érhető el (a régi JPEG/PNG tartalékként megmarad). A másik három hősnézet a nyitóképek és az elölnézet dekódolása után, üresjáratban vagy a Karakter panel megnyitásakor töltődik be. A Vidám Óvoda, a Sav-Mocsár és Süti-Sátán Trónterme külön padló- és kellékrétegeket kapott, a veszélyzónák sötét-világos kontúrral jelzik a valódi találati területet. A Végtelen Mészárszékben a biom első szobájának akadálysablonja az adott tíz hullám alatt változatlan.
 
 A három Vér-Láda nyitott és zárt rajza, valamint a tizenöt evolúció önálló emblémája SVG-ből készül. A másodlagos ellenfelek színváltozata és jelvénye a harctéren és a Bonc-Naplóban ugyanabból a meghatározásból származik.
+
+A kis fektetett mobilnézet fő vezérlői legalább 44×44 képpontosak. A valutagomb érintésre megmutatja a pontos egyenleget, a Táska és a Kezelőpult keresése ékezetfüggetlen. A 21:9-es kijelzőn a menüsor nyolc egyforma oszlopa teljes felirattal jelenik meg, a harctér magassága rögzített logikai egységben marad, a szélesség a képaránnyal nő.
 
 ## Ellenőrzés és közzététel
 

@@ -234,6 +234,67 @@ function inlays(c: Pen, room: Encounter, w: number, h: number, rand: () => numbe
   c.restore()
 }
 
+// Pure decoration: these marks have no collision and stay beneath hazard telegraphs.
+function worldInlays(c: Pen, world: number, w: number, h: number, rand: () => number) {
+  if (world === 1) {
+    const palette = ['#ef6c8a', '#76c6e4', '#ecc06b', '#88c99a']
+    for (const x of [w * 0.22, w * 0.78]) {
+      c.save()
+      c.translate(x, h * 0.53)
+      c.rotate(x < w / 2 ? -0.12 : 0.12)
+      for (let j = 0; j < 5; j++) {
+        const y = (j - 2) * 25
+        box(c, -18, y, 36, 24, '#3e244f27', 3, '#fff7cc9e', 2)
+        label(c, String(j + 1), 0, y + 12, '#fff7c8d9', 12)
+      }
+      c.restore()
+    }
+    for (let x = 28, i = 0; x < w - 20; x += 35, i++) {
+      box(c, x, 44, 29, 17, '#351d51c9', 3, '#12132c', 1)
+      box(c, x + 3, 47, 23, 10, palette[i % 4], 2, '#fff0b6', 1)
+    }
+  } else if (world === 8) {
+    for (const flip of [false, true]) {
+      c.save()
+      if (flip) {
+        c.translate(w, h)
+        c.rotate(Math.PI)
+      }
+      for (let x = 55; x < w - 35; x += 105) {
+        const y = 99 + rand() * 21
+        disc(c, x, y, 40, 12, '#092e2e72', '#c0e77338')
+        disc(c, x + 3, y + 1, 29, 8, '#2a6139b9', '#99d75d40', 1)
+        for (let j = 0; j < 3; j++) {
+          const k = x + j * 10 - 10
+          line(c, '#283f2a', 2, k - 4, y + 2, k, y - 12 - rand() * 9, k + 6, y - 18)
+        }
+        line(c, '#caef7577', 1, x - 22, y + 5, x - 13, y + 7, x + 9, y + 7)
+      }
+      c.restore()
+    }
+    for (let x = 34; x < w - 26; x += 81) {
+      box(c, x, 38, 53, 23, '#18352c', 4, '#121822', 2)
+      for (let i = 0; i < 6; i++) line(c, '#8fa070', 2, x + 6 + i * 8, 42, x + 6 + i * 8, 56)
+      line(c, '#7f9f39', 2, x + 1, 62, x + 24, 68, x + 44, 63)
+    }
+  } else if (world === 19) {
+    for (const y of [102, h - 76]) {
+      line(c, '#160d1f9b', 27, 14, y, w - 14, y)
+      line(c, '#dc79574d', 1.5, 15, y - 11, w - 15, y - 11)
+      line(c, '#dc79574d', 1.5, 15, y + 11, w - 15, y + 11)
+      for (let x = 42; x < w - 25; x += 57) {
+        line(c, '#ff977e7a', 2, x, y - 5, x + 8, y, x, y + 5, x - 8, y, x, y - 5)
+        disc(c, x + 18, y, 2, 2, '#ffd06f8c')
+      }
+    }
+    for (let x = 39; x < w - 28; x += 105) {
+      box(c, x, 34, 46, 27, '#251523', 3, '#562832', 2)
+      line(c, '#b28b63', 3, x + 8, 52, x + 14, 42, x + 23, 50, x + 32, 42, x + 38, 52)
+      disc(c, x + 23, 47, 3, 5, '#ff965f', '#752947', 1)
+    }
+  }
+}
+
 export class ArenaRenderer {
   private ground = document.createElement('canvas')
   private light = document.createElement('canvas')
@@ -252,8 +313,8 @@ export class ArenaRenderer {
       seed = (seed * 16807) % 2147483647
       return seed / 2147483647
     }
-    const tw = world === 7 || world === 9 ? 108 : 72,
-      th = world === 7 ? 30 : 49
+    const tw = world === 7 || world === 8 || world === 9 ? 108 : world === 19 ? 86 : 72,
+      th = world === 7 ? 30 : world === 8 ? 42 : 49
     c.fillStyle = b.floor
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < h / th; i++) {
@@ -261,6 +322,13 @@ export class ArenaRenderer {
         const x = (j + (i % 2) * (world % 3) * 0.25) * tw,
           y = i * th
         tile(c, x, y, tw, th, (i + j) % 2 ? '#210a2117' : '#fff3d212')
+        if (world === 8) {
+          box(c, x + 8, y + 5, tw - 17, th - 13, '#143a2b59', 10, '#cee38225', 1)
+          line(c, '#d5e49b57', 1, x + 13, y + 29, x + 29, y + 33, x + 62, y + 31)
+        } else if (world === 19) {
+          box(c, x + 5, y + 4, tw - 10, th - 10, '#23132272', 3, '#df79573b', 1)
+          line(c, '#f88c6664', 1, x + 21, y + 43, x + 31, y + 29, x + 25, y + 21)
+        }
         if (world === 1) {
           box(
             c,
@@ -340,6 +408,7 @@ export class ArenaRenderer {
           c.restore()
         }
       }
+    worldInlays(c, world, w, h, rand)
     const l = this.light.getContext('2d')!
     l.translate(32, 32)
     l.scale(w, h)
@@ -500,6 +569,18 @@ export function paintProp(c: Pen, o: Prop, room: Encounter, t: number) {
     } else for (const x of [-17, 0, 17]) disc(c, x, -h + 12, 3, 3, b.accent, ink, 1)
     if (o.hp < 4) line(c, ink, 2, 7, -h, 4, -h + 13, 11, -h + 21, 5, -h + 34)
   }
+  if (o.kind === 'wall' || o.kind === 'column' || o.kind === 'crate') {
+    if (room.world === 1) {
+      box(c, -r + 5, -h + 4, 2 * r - 10, 11, '#6bd2e8', 2, '#31324e', 1.4)
+      for (let x = -r + 9; x < r - 6; x += 9) disc(c, x, -h + 9, 2.5, 2.5, '#ffdd7b', '#562645', 0.8)
+    } else if (room.world === 8) {
+      for (let x = -r + 7; x < r - 3; x += 9)
+        line(c, '#8cbd56dc', 2, x, -h + 1, x - 2, -h + 6, x + 1, -h + 13)
+    } else if (room.world === 19) {
+      line(c, '#ffd888', 2, -r + 5, -h + 8, 0, -h + 13, r - 5, -h + 8)
+      disc(c, 0, -h + 13, 3.5, 4, '#f05268', '#412033', 1)
+    }
+  }
   c.restore()
 }
 export function paintFoe(c: Pen, e: Foe, gore: number) {
@@ -542,16 +623,26 @@ export function paintZone(c: Pen, h: Hazard, t: number) {
     warning = h.age < h.warn
   const progress = warning ? h.age / h.warn : 1
   c.save()
-  c.translate(h.x, h.y + 16)
+  c.translate(h.x, h.y)
   if (len) {
     c.rotate(h.angle)
     c.lineCap = 'round'
     line(c, warning ? '#e9003766' : k === 'current' ? '#43eff9ad' : '#ff2468bb', r * 2, 0, 0, len, 0)
     if (warning) {
-      c.setLineDash([12, 6])
-      c.lineDashOffset = -t * 35
-    }
-    for (const side of [-1, 1]) line(c, warning ? '#ff3e4a' : '#ffe289', 3, 0, r * side, len, r * side)
+      c.beginPath()
+      c.moveTo(0, -r)
+      c.lineTo(len, -r)
+      c.arc(len, 0, r, -Math.PI / 2, Math.PI / 2)
+      c.lineTo(0, r)
+      c.arc(0, 0, r, Math.PI / 2, (3 * Math.PI) / 2)
+      c.closePath()
+      c.strokeStyle = '#1a1024'
+      c.lineWidth = 7
+      c.stroke()
+      c.strokeStyle = '#fff3a6'
+      c.lineWidth = 2.6
+      c.stroke()
+    } else for (const side of [-1, 1]) line(c, '#ffe289', 3, 0, r * side, len, r * side)
     if (!warning) {
       line(c, k === 'hook' ? '#746275' : '#fffad7', 5, 0, 0, len, 0)
       for (let x = (t * 140) % 36; x < len; x += 36) {
@@ -561,8 +652,12 @@ export function paintZone(c: Pen, h: Hazard, t: number) {
       }
     }
   } else if (warning) {
-    disc(c, 0, 0, r, r, '#d1003342', '#ff2541', 3)
-    disc(c, 0, 0, r * progress, r * progress, '#ff002c5e', '#ffdf9a')
+    // The warning always keeps a dark outer ring and a pale inner ring, even at gore=0.
+    disc(c, 0, 0, r, r, '#d1003342')
+    disc(c, 0, 0, r * progress, r * progress, '#ff002c5e')
+    disc(c, 0, 0, r, r, '#0000', '#1a1024', 7)
+    const inner = Math.max(1, r - 1.25)
+    disc(c, 0, 0, inner, inner, '#0000', '#fff3a6', 2.6)
     shadow(c, 0, 0, r * progress)
     for (let i = 0; i < 4; i++) {
       c.rotate(tau / 4)
@@ -621,6 +716,7 @@ export function paintZone(c: Pen, h: Hazard, t: number) {
         }
         break
       case 'rune':
+        disc(c, 0, 0, r * 0.73, r * 0.73, '#35172872', '#ff935b', 2)
         for (let j = 0; j < 5; j++) {
           c.rotate(tau / 5)
           line(c, '#ffbfac', 3, r * 0.95, 0, -r * 0.78, r * 0.56)

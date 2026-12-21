@@ -12,6 +12,7 @@ import { asset, items } from '../catalog'
 import {
   getState,
   getSaveStatus,
+  checkProfile,
   stats,
   update,
   watch,
@@ -48,7 +49,16 @@ import { audioSynth } from './AudioSynth'
 import { HeroPowers, dist, type Target, type Point } from './HeroPowers'
 import { paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
 
-export type Run = { mode: RunMode; level: number; trial: ReturnType<typeof daily> }
+export type Run = { mode: RunMode; level: number; trial: ReturnType<typeof daily>; profileId: string }
+export class ProfileChangedError extends Error {}
+export type RunCarry = {
+  profileId: string
+  hp: number
+  revived: boolean
+  paidRevived: boolean
+  stats: RunStats
+  shardFifths: number
+}
 type Layer = Foe | Prop | Hazard | 'hero'
 export type Hud = {
   hp: number
@@ -172,6 +182,8 @@ export class Room {
   private paidRevived = false
   private revivePending = false
   private destroyed = false
+  private recoveryBlocked = false
+  private afterRecovery: Array<() => void> = []
   private nextBeat = 0
   private mode: Screen = 'fight'
   private hud: Hud = {
@@ -197,18 +209,20 @@ export class Room {
     private onScreen: (s: Screen) => void,
     skills: SkillSystem,
     readonly run: Run,
-    carry?: {
-      hp: number
-      revived: boolean
-      paidRevived?: boolean
-      stats: RunStats
-      shardFifths?: number
-    },
+    carry?: RunCarry,
   ) {
+    if (
+      !checkProfile(run.profileId) ||
+      this.state.profile !== run.profileId ||
+      skills.profileId !== run.profileId ||
+      (carry && (carry.profileId !== run.profileId || carry.stats.profileId !== run.profileId))
+    ) {
+      throw new ProfileChangedError('A futam mentési profilja megváltozott.')
+    }
     this.level = run.level
     this.room = encounter(this.level, run.mode)
     this.hud.world = this.room.world
-    this.stats = carry?.stats ?? new RunStats()
+    this.stats = carry?.stats ?? new RunStats(run.profileId)
     this.drops = this.stats.drops
     if (this.isDaily) this.trial = run.trial.mutator
     if (this.room.boss) this.hud.banner = 1.2
@@ -249,8 +263,8 @@ export class Room {
     if (carry) {
       this.hud.hp = Math.min(this.hud.max, carry.hp)
       this.revived = carry.revived
-      this.paidRevived = carry.paidRevived ?? false
-      this.shardFifths = carry.shardFifths ?? 0
+      this.paidRevived = carry.paidRevived
+      this.shardFifths = carry.shardFifths
     }
     this.canvas.inert = false
     this.ctx = canvas.getContext('2d')!
@@ -259,12 +273,13 @@ export class Room {
       () => getState().settings.twin,
       () => this.dash(),
       () => this.pause(),
+      () => !this.active,
     )
     this.loop = new GameLoop(
       (dt) => this.step(dt),
       () => this.draw(),
       () =>
-        this.mode === 'fight'
+        this.active && this.mode === 'fight'
           ? this.slow > 0 || this.dying || this.hud.banner > 0
             ? 1
             : this.cheats().speed
@@ -274,6 +289,19 @@ export class Room {
     window.addEventListener('resize', this.resize)
     let settings = getState().settings
     this.unwatchSettings = watch(() => {
+      if (getState().profile !== this.profileId) {
+        this.destroy()
+        return
+      }
+      if (getSaveStatus().blocked) {
+        this.freezeForRecovery()
+        return
+      }
+      if (this.recoveryBlocked) {
+        this.recoveryBlocked = false
+        const deferred = this.afterRecovery.splice(0)
+        for (const fn of deferred) this.whenRecovered(fn)
+      }
       const next = getState().settings
       if (
         Object.keys(next).some(
@@ -291,8 +319,38 @@ export class Room {
     if (!carry && this.state.talents[9]) this.draft()
     this.loop.start()
   }
+  get profileId() {
+    return this.run.profileId
+  }
+  private get active() {
+    return !this.destroyed && !getSaveStatus().blocked && getState().profile === this.profileId
+  }
+  private verifyProfile() {
+    return !this.destroyed && checkProfile(this.profileId) && this.active
+  }
+  // A recovery dialog is a hard simulation gate, including the death animation.
+  // Preserve draft/summary/revive dialogs underneath it and never auto-resume combat.
+  private freezeForRecovery() {
+    if (this.destroyed || this.recoveryBlocked) return
+    this.recoveryBlocked = true
+    this.aiming = false
+    this.controls.reset()
+    this.canvas.inert = true
+    if (this.mode === 'fight') this.screen('pause')
+    this.loop.invalidate()
+  }
+  private whenRecovered(fn: () => void, fresh = true) {
+    if (this.destroyed || getState().profile !== this.profileId) return
+    if (fresh ? this.verifyProfile() : this.active) fn()
+    else if (!this.destroyed && getSaveStatus().blocked && getState().profile === this.profileId)
+      this.afterRecovery.push(fn)
+  }
   destroy() {
+    if (this.destroyed) return
     this.destroyed = true
+    this.afterRecovery.length = 0
+    this.controls.reset()
+    this.canvas.inert = true
     this.controls.destroy()
     this.loop.stop()
     this.unwatchSettings()
@@ -336,10 +394,11 @@ export class Room {
     this.loop.invalidate()
   }
   private screen(mode: Screen) {
+    if (this.destroyed) return
     this.mode = mode
     if (mode === 'fight') this.loop.wake()
     else this.nextBeat = 0
-    this.canvas.inert = mode !== 'fight'
+    this.canvas.inert = mode !== 'fight' || getSaveStatus().blocked
     this.controls.reset()
     this.onHud({ ...this.hud })
     this.onScreen(mode)
@@ -348,13 +407,13 @@ export class Room {
     if (this.mode === 'fight' && !this.dying) this.screen('pause')
   }
   resume() {
-    if (this.mode === 'pause') this.screen('fight')
+    if (this.verifyProfile() && this.mode === 'pause') this.screen('fight')
   }
   endEndless() {
-    if (this.endless && this.mode === 'pause') this.finish(false, true)
+    if (this.verifyProfile() && this.endless && this.mode === 'pause') this.finish(false, true)
   }
   dash() {
-    if (this.mode !== 'fight' || this.dying || this.hud.dash > 0) return
+    if (!this.verifyProfile() || this.mode !== 'fight' || this.dying || this.hud.dash > 0) return
     this.dashTime = 0.15
     this.invulnerable = 0.32
     this.motion.cancel()
@@ -365,6 +424,7 @@ export class Room {
   }
   get carry() {
     return {
+      profileId: this.profileId,
       hp: this.hud.hp,
       revived: this.revived,
       paidRevived: this.paidRevived,
@@ -385,6 +445,7 @@ export class Room {
     else if (!this.foes.length) this.spawn()
   }
   grant(id: number) {
+    if (!this.verifyProfile()) return false
     const drafting = this.mode === 'draft'
     const oldCap = this.combat.shieldCap
     if (!(drafting ? this.skills.choose(id) : this.skills.grant(id))) return false
@@ -403,26 +464,27 @@ export class Room {
   }
   private rerollPending = false
   async reroll(blood: boolean) {
-    if (this.mode !== 'draft' || this.rerollPending || !this.skills.canReroll) return
+    if (!this.verifyProfile() || this.mode !== 'draft' || this.rerollPending || !this.skills.canReroll) return
     if (!blood) {
       this.rerollPending = true
       let paid = false
       const price = goldPrice(this.draftRoom)
       const saved = await update((s) => {
-        if (s.gold >= price && this.mode === 'draft' && this.skills.canReroll) {
+        if (this.active && s.gold >= price && this.mode === 'draft' && this.skills.canReroll) {
           s.gold -= price
           paid = true
         }
-      }, this.state.profile)
+      }, this.profileId)
       this.rerollPending = false
       if (!saved || !paid) return
-      const result = this.skills.reroll(false, this.draftRoom, this.hud.hp, price)
-      if (!result) {
-        await update((s) => {
-          s.gold += price
-        }, this.state.profile)
-        return
-      }
+      this.whenRecovered(() => {
+        if (this.skills.reroll(false, this.draftRoom, this.hud.hp, price))
+          this.onHud({ ...this.hud })
+        else void update((s) => {
+          if (this.active) s.gold += price
+        }, this.profileId)
+      })
+      return
     } else {
       const result = this.skills.reroll(true, this.draftRoom, this.hud.hp, getState().gold)
       if (!result) return
@@ -431,6 +493,7 @@ export class Room {
     this.onHud({ ...this.hud })
   }
   trade() {
+    if (!this.verifyProfile()) return
     const card = this.offer
     if (
       !this.continues ||
@@ -489,7 +552,7 @@ export class Room {
     q.vy = -65
   }
   private healFromDamage(amount: number) {
-    if (this.hud.hp <= 0) return
+    if (!this.active || this.hud.hp <= 0) return
     this.lifeFraction += amount
     const whole = Math.floor(this.lifeFraction)
     this.lifeFraction -= whole
@@ -524,7 +587,7 @@ export class Room {
     kind?: DamageKind,
     direct = false,
   ) {
-    if (e.hp <= 0) return
+    if (!this.active || e.hp <= 0) return
     const gore = getState().settings.gore
     const foe = e as Foe
     const rank = enemies[e.id].rank
@@ -594,32 +657,37 @@ export class Room {
     if (foe.affix === 0) this.arena.add('explosion', foe, 96, 0.86, 0.27)
   }
   private awardKill(e: Foe) {
+    if (!this.active) return
     const rank = enemies[e.id].rank
     this.hud.kills++
     this.stats.kill(rank)
     const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
     let loot: LootReward
     const task = update((s) => {
+      if (!this.active) return
       s.journal[e.id]++
       loot = grantCombatLoot(s, tier)
-    }, this.state.profile).then((saved) => {
+    }, this.profileId).then((saved) => {
       // A rejected save must never generate an item, currency, or UI receipt.
       if (!saved || !loot || loot.kind === 'none') return
-      if (loot.kind === 'converted') {
-        this.stats.convertLoot(loot.credit.gold, loot.credit.shards)
-        const { gold, shards } = loot.credit
-        this.text(
-          e,
-          gold || shards ? 'Tárgykészlet megtelt – átváltva' : 'Tárgy- és valutaplafon',
-          '#ffd776',
-        )
-        return
-      }
-      this.drops.push(items[loot.id])
-      if (tier >= 3) {
-        this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
-        audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
-      }
+      const reward = loot
+      this.whenRecovered(() => {
+        if (reward.kind === 'converted') {
+          this.stats.convertLoot(reward.credit.gold, reward.credit.shards)
+          const { gold, shards } = reward.credit
+          this.text(
+            e,
+            gold || shards ? 'Tárgykészlet megtelt – átváltva' : 'Tárgy- és valutaplafon',
+            '#ffd776',
+          )
+          return
+        }
+        this.drops.push(items[reward.id])
+        if (tier >= 3) {
+          this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
+          audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
+        }
+      }, false)
     })
     this.pendingLoot.add(task)
     void task.finally(() => this.pendingLoot.delete(task))
@@ -635,7 +703,7 @@ export class Room {
     }
   }
   private hurt(attacker?: Target, projectile?: Point) {
-    if (this.mode !== 'fight') return
+    if (!this.active || this.mode !== 'fight') return
     const defense = resolveProtection(
       {
         dying: this.dying > 0,
@@ -697,7 +765,7 @@ export class Room {
         !this.paidRevived &&
         getState().gems >= REVIVE_PRICE &&
         !getSaveStatus().blocked &&
-        getState().profile === this.state.profile
+        getState().profile === this.profileId
       ) {
         this.aiming = false
         this.screen('revive')
@@ -722,35 +790,44 @@ export class Room {
     audioSynth.play('death')
   }
   async payRevive() {
-    if (this.mode !== 'revive' || this.revivePending || this.paidRevived || this.destroyed) return false
+    if (!this.verifyProfile() || this.mode !== 'revive' || this.revivePending || this.paidRevived) return false
     this.revivePending = true
-    let paid = false
+    let paid = false, interrupted = false
     // Recheck the latest profile and balance under the existing cross-tab lock.
     // Do not change combat state until the debit is durably committed.
     const saved = await update((s) => {
-      if (this.destroyed || this.mode !== 'revive' || this.paidRevived || s.gems < REVIVE_PRICE) return
+      if (!this.active) {
+        interrupted = getSaveStatus().blocked
+        return
+      }
+      if (this.mode !== 'revive' || this.paidRevived || s.gems < REVIVE_PRICE) return
       s.gems -= REVIVE_PRICE
       paid = true
-    }, this.state.profile)
+    }, this.profileId)
     this.revivePending = false
-    if (this.destroyed) return false
+    if (this.destroyed || getState().profile !== this.profileId) return false
     if (!saved || !paid) {
-      this.acceptDeath()
+      if (!interrupted && !getSaveStatus().blocked) this.acceptDeath()
       return false
     }
+    // A successfully committed payment belongs to this profile only. If a
+    // recovery overlay opened during the await, apply the result only afterwards.
+    const suspended = getSaveStatus().blocked
     this.paidRevived = true
-    this.hud.hp = Math.ceil(this.hud.max * 0.5)
-    this.invulnerable = 2.5
-    this.dying = 0
-    this.motion.cancel()
-    this.dashTime = 0
-    this.text(this.player, 'Újraéledés!', '#ffd776')
-    audioSynth.play('revive')
-    this.screen('fight')
+    this.whenRecovered(() => {
+      this.hud.hp = Math.ceil(this.hud.max * 0.5)
+      this.invulnerable = 2.5
+      this.dying = 0
+      this.motion.cancel()
+      this.dashTime = 0
+      this.text(this.player, 'Újraéledés!', '#ffd776')
+      audioSynth.play('revive')
+      this.screen(suspended ? 'pause' : 'fight')
+    })
     return true
   }
   acceptDeath() {
-    if (this.mode !== 'revive' || this.revivePending || this.destroyed) return
+    if (!this.verifyProfile() || this.mode !== 'revive' || this.revivePending || this.paidRevived) return
     this.deathEffects()
     void this.finish(false)
   }
@@ -771,10 +848,12 @@ export class Room {
   }
   private record(cleared: number) {
     const maxDps = this.stats.maxDps
-    return update((s) => this.recordInto(s, cleared, maxDps), this.state.profile)
+    return update((s) => {
+      if (this.active) this.recordInto(s, cleared, maxDps)
+    }, this.profileId)
   }
   private async finish(won: boolean, ended = false) {
-    if (this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended') return
+    if (!this.verifyProfile() || this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended') return
     this.mode = ended ? 'ended' : won ? 'won' : 'lost'
     if (won) this.healRoom()
     if (won && this.continues && this.hud.max > 1) {
@@ -788,15 +867,44 @@ export class Room {
     // A final report is a receipt: wait for every in-flight loot transaction and
     // record only the room reward that fits in the current persisted balances.
     await Promise.all(this.pendingLoot)
+    if (this.destroyed || getState().profile !== this.profileId) return
+    if (getSaveStatus().blocked) {
+      this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
+      return
+    }
+    await this.completeFinish(won, ended, cleared, maxDps, reward)
+  }
+  private async completeFinish(
+    won: boolean, ended: boolean, cleared: number, maxDps: number,
+    reward: ReturnType<typeof roomVictoryReward>,
+  ) {
+    if (!this.verifyProfile()) {
+      if (getSaveStatus().blocked)
+        this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
+      return
+    }
     let credited: CurrencyReward | undefined
+    let interrupted = false
     const saved = await update((s) => {
+      if (!this.active) {
+        interrupted = getSaveStatus().blocked
+        return
+      }
       this.recordInto(s, cleared, maxDps)
       credited = creditCurrency(s, { gold: this.hud.gold, gems: reward.gems, shards: reward.shards })
-      if (won && !this.isDaily) s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
-    }, this.state.profile)
-    if (saved && credited) this.stats.reward(credited.gold, credited.gems, credited.shards)
-    audioSynth.play(won || ended ? 'victory' : 'defeat')
-    this.screen(ended ? 'ended' : won ? 'won' : 'lost')
+      if (won && this.run.mode === 'campaign' && this.level <= s.unlocked)
+        s.unlocked = Math.max(s.unlocked, Math.min(500, this.level + 1))
+    }, this.profileId)
+    if (this.destroyed || getState().profile !== this.profileId) return
+    if (!credited && (interrupted || (!saved && getSaveStatus().blocked))) {
+      this.whenRecovered(() => this.completeFinish(won, ended, cleared, maxDps, reward))
+      return
+    }
+    this.whenRecovered(() => {
+      if (saved && credited) this.stats.reward(credited.gold, credited.gems, credited.shards)
+      audioSynth.play(won || ended ? 'victory' : 'defeat')
+      this.screen(ended ? 'ended' : won ? 'won' : 'lost')
+    })
   }
   private healRoom() {
     this.healFromDamage(this.state.talents[6] * 2)
@@ -951,7 +1059,7 @@ export class Room {
     if (this.dying >= 1) this.finish(false)
   }
   private step(dt: number) {
-    if (this.mode !== 'fight') return
+    if (!this.active || this.mode !== 'fight') return
     const p = this.player,
       input = this.controls,
       settings = getState().settings
@@ -1163,12 +1271,13 @@ export class Room {
   private foot = (a: Layer) => (a === 'hero' ? this.player.y + 26 : a.y + ('slot' in a ? a.r : 20))
   private depth = (a: Layer, b: Layer) => this.foot(a) - this.foot(b)
   private draw() {
+    if (this.destroyed) return
     const c = this.ctx,
       p = this.player,
       s = getState().settings
     const ratio = this.canvas.width / this.canvas.clientWidth
     const now = performance.now()
-    if (now > this.nextHud && this.mode === 'fight') {
+    if (this.active && now > this.nextHud && this.mode === 'fight') {
       this.nextHud = now + 100
       this.hud.combo = this.stats.combo
       this.hud.label = this.stats.label
@@ -1177,7 +1286,7 @@ export class Room {
       this.onHud({ ...this.hud })
     }
     const danger = lowHealthStrength(this.hud.hp, this.hud.max)
-    if (this.mode === 'fight' && !document.hidden && danger) {
+    if (this.active && this.mode === 'fight' && !document.hidden && danger) {
       if (now >= this.nextBeat) {
         audioSynth.play('heartbeat')
         this.nextBeat = now + 1040 - danger * 430

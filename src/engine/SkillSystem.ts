@@ -34,8 +34,10 @@ export class SkillSystem {
   private weights: number[] = []
   private random: () => number
 
-  constructor(random = Math.random) {
+  readonly profileId: string
+  constructor(random = Math.random, profileId = '') {
     this.random = random
+    this.profileId = profileId
   }
   level(id: number) {
     return this.levels[id] ?? 0

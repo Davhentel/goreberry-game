@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +41,16 @@ jobs:
           curl -fsS http://127.0.0.1:4173/goreberry-game/ > /dev/null
           BROWSER=chromium SCREENSHOT_DIR=test-results/save-focus/chromium python tests/save_focus_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/save-focus/webkit python tests/save_focus_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e1-profile/chromium python tests/e1_profile_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e1-profile/webkit python tests/e1_profile_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e1-reset/chromium python tests/e1_reset_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e1-reset/webkit python tests/e1_reset_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e1-recovery/chromium python tests/e1_recovery_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e1-recovery/webkit python tests/e1_recovery_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e1-validation/chromium python tests/e1_validation_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e1-validation/webkit python tests/e1_validation_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e1-modal/chromium python tests/e1_modal_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e1-modal/webkit python tests/e1_modal_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           python tests/combat_art_browser.py
           python tests/paid_revive_browser.py
@@ -59,6 +69,7 @@ jobs:
           name: bongeszo-regresszio-hiba
           path: |
             test-results/save-focus/**/*.png
+            test-results/e1-*/**/*.png
             test-results/visual-b/**/*.png
             test-results/c/**/*.png
             test-results/currency-exchange/**/*.png

@@ -6,8 +6,10 @@ from playwright.sync_api import sync_playwright
 SIZES = [(3440, 1440), (2560, 1080), (1366, 768), (667, 375), (568, 320), (390, 844)]
 URL = os.getenv("URL", "http://127.0.0.1:4173/goreberry-game/")
 OUT = os.getenv("VISUAL_SCREENSHOTS")
+# The existing Kezdő Lökés talent opens a real draft immediately; the UX
+# assertions should not depend on random enemy movement or combat timing.
 SAVE = dict(version=1, gold=999999, bag=[0,111,129,169,179], equipped=[0,111,129,169,179],
-            settings={"sound":0, "music":0})
+            settings={"sound":0, "music":0}, talents=[0,0,0,0,0,0,0,0,0,1,0,0])
 
 
 def hitbox(control):

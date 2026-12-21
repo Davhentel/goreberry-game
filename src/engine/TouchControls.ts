@@ -9,17 +9,23 @@ export class TouchControls {
   mx = 0
   my = 0
   private events = new AbortController()
+  private captured = new Set<number>()
   constructor(
-    el: HTMLCanvasElement,
+    private el: HTMLCanvasElement,
     private twin: () => boolean,
     dash: () => void,
     pause: () => void,
+    private blocked: () => boolean = () => false,
   ) {
     const options = { signal: this.events.signal }
     el.addEventListener('contextmenu', (e) => e.preventDefault(), options)
     el.addEventListener(
       'pointerdown',
       (e) => {
+        if (this.inputBlocked()) {
+          this.reset()
+          return
+        }
         if (e.pointerType === 'mouse') {
           this.mouse = true
           this.mx = e.clientX
@@ -33,12 +39,17 @@ export class TouchControls {
           s.id = e.pointerId
         }
         el.setPointerCapture(e.pointerId)
+        this.captured.add(e.pointerId)
       },
       options,
     )
     el.addEventListener(
       'pointermove',
       (e) => {
+        if (this.inputBlocked()) {
+          this.reset()
+          return
+        }
         if (e.pointerType === 'mouse') {
           this.mouse = true
           this.mx = e.clientX
@@ -57,6 +68,7 @@ export class TouchControls {
       options,
     )
     const release = (e: PointerEvent) => {
+      this.captured.delete(e.pointerId)
       for (const s of [this.left, this.right]) if (s.id === e.pointerId) Object.assign(s, stick())
     }
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
@@ -64,6 +76,10 @@ export class TouchControls {
     window.addEventListener(
       'keydown',
       (e) => {
+        if (this.inputBlocked()) {
+          this.reset()
+          return
+        }
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
         if (e.code === 'Escape' && !e.repeat) pause()
         if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
@@ -79,7 +95,7 @@ export class TouchControls {
       'blur',
       () => {
         this.reset()
-        pause()
+        if (!this.inputBlocked()) pause()
       },
       options,
     )
@@ -88,22 +104,32 @@ export class TouchControls {
       () => {
         if (document.hidden) {
           this.reset()
-          pause()
+          if (!this.inputBlocked()) pause()
         }
       },
       options,
     )
   }
+  private inputBlocked() {
+    return this.blocked() || !!document.querySelector?.('[aria-modal="true"]')
+  }
   reset() {
+    const captured = [...this.captured]
+    this.captured.clear()
+    for (const id of captured) {
+      if (this.el.hasPointerCapture?.(id)) this.el.releasePointerCapture(id)
+    }
     Object.assign(this.left, stick())
     Object.assign(this.right, stick())
     this.mouse = false
     this.keys.clear()
   }
   destroy() {
+    this.reset()
     this.events.abort()
   }
   get x() {
+    if (this.inputBlocked()) return 0
     return (
       this.left.dx +
       Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) -
@@ -111,6 +137,7 @@ export class TouchControls {
     )
   }
   get y() {
+    if (this.inputBlocked()) return 0
     return (
       this.left.dy +
       Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) -

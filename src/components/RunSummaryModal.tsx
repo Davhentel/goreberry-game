@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
+import { useModalFocus } from './useModalFocus'
 import {
   ArrowRight,
   ChartNoAxesColumn,
@@ -90,34 +91,7 @@ export function RunSummaryModal({
   const seconds = sane(stats.seconds)
   const average = seconds > 0 ? damage / seconds : 0
 
-  useEffect(() => {
-    const previous = document.activeElement
-    heading.current?.focus({ preventScroll: true })
-    return () => {
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true })
-    }
-  }, [])
-
-  const trapTab = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Tab') return
-    const focusable = modal.current?.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]',
-    )
-    if (!focusable?.length) return
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (
-      event.shiftKey &&
-      (document.activeElement === first || document.activeElement === heading.current)
-    ) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
+  useModalFocus(modal, heading)
 
   return (
     <div
@@ -126,7 +100,6 @@ export function RunSummaryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onKeyDown={trapTab}
     >
       <div className="run-summary-header">
         <span className="run-summary-mark" aria-hidden="true">

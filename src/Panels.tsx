@@ -2,6 +2,7 @@ import { Characters } from './Characters'
 import { compactBalance, compactBalanceAt, exactBalance } from './data/currencyFormat'
 import { matchesSearch } from './data/search'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useModalFocus } from './components/useModalFocus'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
@@ -271,14 +272,72 @@ export function Admin({
   const cancelReset = useRef<HTMLButtonElement>(null)
   const resetTitle = useId()
   const resetToken = useRef<string | null>(null)
-  const resetBusy = useRef(false)
-  const closeReset = () => confirmReset(0)
+  const [resetPhase, setResetPhase] = useState<'idle' | 'waiting' | 'committing'>('idle')
+  const resetRequest = useRef<{ controller: AbortController; committing: boolean } | null>(null)
+  const resetMounted = useRef(true)
+  const closeReset = () => {
+    const request = resetRequest.current
+    // The lock may already have been granted, before React renders the new state.
+    if (request?.committing) return
+    if (request) {
+      resetRequest.current = null
+      request.controller.abort()
+    }
+    setResetPhase('idle')
+    confirmReset(0)
+  }
+  useLayoutEffect(() => {
+    resetMounted.current = true
+    return () => {
+      resetMounted.current = false
+      const request = resetRequest.current
+      if (request && !request.committing) {
+        resetRequest.current = null
+        request.controller.abort()
+      }
+    }
+  }, [])
   const wasReset = useRef(false)
   useModalFocus(resetModal, cancelReset, closeReset, reset)
   useLayoutEffect(() => {
     if (!reset && wasReset.current) resetTrigger.current?.focus({ preventScroll: true })
     wasReset.current = reset > 0
   }, [reset])
+  useLayoutEffect(() => {
+    if (resetPhase === 'waiting') cancelReset.current?.focus({ preventScroll: true })
+    else if (resetPhase === 'committing') resetModal.current?.focus({ preventScroll: true })
+  }, [resetPhase])
+  async function confirmDeletion() {
+    if (resetRequest.current) return
+    if (reset === 1) {
+      confirmReset(2)
+      return
+    }
+    const request = { controller: new AbortController(), committing: false }
+    resetRequest.current = request
+    setResetPhase('waiting')
+    let deleted = false
+    try {
+      deleted = await clearSave(resetToken.current, {
+        signal: request.controller.signal,
+        onCommit: () => {
+          // From this point on, the synchronous storage transaction cannot be canceled.
+          request.committing = true
+          if (resetMounted.current) flushSync(() => setResetPhase('committing'))
+        },
+      })
+    } finally {
+      if (resetRequest.current === request) {
+        resetRequest.current = null
+        if (deleted && !request.controller.signal.aborted) {
+          location.reload()
+        } else if (resetMounted.current) {
+          setResetPhase('idle')
+          confirmReset(0)
+        }
+      }
+    }
+  }
   const [categoryFilter, setCategoryFilter] = useState(-1)
   const [selectedItem, setSelectedItem] = useState(-1)
   const itemMatches = itemData.filter(
@@ -544,6 +603,7 @@ export function Admin({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={resetTitle}
+            tabIndex={-1}
           >
             <Trash2 size={40} />
             <h2 id={resetTitle}>{reset === 1 ? 'Minden mentést törölsz?' : 'Utolsó figyelmeztetés!'}</h2>
@@ -552,26 +612,22 @@ export function Admin({
                 ? 'Elvesznek a valuták, karakterek, felszerelések és minden haladás.'
                 : 'A Vérbogyó helyi mentése végleg törlődik, majd a játék újraindul.'}
             </p>
+            {resetPhase !== 'idle' && (
+              <p role="status">
+                {resetPhase === 'waiting'
+                  ? 'A mentési zárra várakozás – a törlés még megszakítható.'
+                  : 'Törlés folyamatban...'}
+              </p>
+            )}
             <div className="row">
-              <button ref={cancelReset} onClick={closeReset}>
+              <button ref={cancelReset} onClick={closeReset} disabled={resetPhase === 'committing'}>
                 Mégse
               </button>
               <button
                 key={reset}
                 className="danger"
-                onClick={async () => {
-                  if (resetBusy.current) return
-                  if (reset === 1) confirmReset(2)
-                  else {
-                    resetBusy.current = true
-                    try {
-                      if (await clearSave(resetToken.current)) location.reload()
-                      else closeReset()
-                    } finally {
-                      resetBusy.current = false
-                    }
-                  }
-                }}
+                disabled={resetPhase !== 'idle'}
+                onClick={confirmDeletion}
               >
                 {reset === 1 ? 'Folytatás' : 'Végleges törlés'}
               </button>

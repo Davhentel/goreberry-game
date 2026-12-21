@@ -65,3 +65,73 @@ test('A két érintőkar külön mozog, az irányítás elvesztése mindkettőt 
     delete globalThis.document
   }
 })
+
+test('Mentési és modális zárolás alatt a billentyűk, egér és mindkét érintőkar blokkolt', () => {
+  const captured = new Set()
+  const released = []
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: 640,
+    setPointerCapture: (id) => captured.add(id),
+    hasPointerCapture: (id) => captured.has(id),
+    releasePointerCapture: (id) => {
+      captured.delete(id)
+      released.push(id)
+    },
+  })
+  const window = new EventTarget()
+  let recovery = false
+  let modal = false
+  const document = Object.assign(new EventTarget(), {
+    hidden: false,
+    querySelector: () => (modal ? {} : null),
+  })
+  globalThis.window = window
+  globalThis.document = document
+  let dashes = 0,
+    pauses = 0
+  const controls = new TouchControls(
+    canvas,
+    () => true,
+    () => dashes++,
+    () => pauses++,
+    () => recovery,
+  )
+  const pointer = (type, pointerId, clientX, clientY, pointerType = 'touch') =>
+    canvas.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY, pointerType }))
+  const press = (code) =>
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code, repeat: false }))
+  try {
+    pointer('pointerdown', 1, 120, 170)
+    pointer('pointerdown', 2, 490, 170)
+    pointer('pointermove', 1, 169, 170)
+    pointer('pointermove', 2, 490, 105)
+    controls.keys.add('KeyD')
+    recovery = true
+    // Previously active movement/directions are suppressed immediately.
+    assert.deepEqual([controls.x, controls.y], [0, 0])
+    for (const code of ['KeyD', 'ArrowUp', 'Space', 'Escape']) press(code)
+    pointer('pointerdown', 3, 100, 150)
+    pointer('pointermove', 4, 500, 100, 'mouse')
+    assert.deepEqual(
+      [controls.left.id, controls.right.id, controls.mouse, controls.keys.size],
+      [-1, -1, false, 0],
+    )
+    assert.deepEqual(released, [1, 2])
+    assert.deepEqual([dashes, pauses], [0, 0])
+
+    recovery = false
+    modal = true
+    press('Space')
+    press('Escape')
+    pointer('pointerdown', 5, 490, 170)
+    assert.deepEqual([controls.right.id, dashes, pauses], [-1, 0, 0])
+    modal = false
+    pointer('pointerdown', 6, 120, 170)
+    pointer('pointermove', 6, 169, 170)
+    assert.ok(Math.abs(controls.x - 1) < 1e-12)
+  } finally {
+    controls.destroy()
+    delete globalThis.window
+    delete globalThis.document
+  }
+})

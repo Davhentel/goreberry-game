@@ -32,7 +32,11 @@ export function ReviveModal({ room }: { room: Room }) {
           disabled={pending}
           onClick={async () => {
             setPending(true)
-            await room.payRevive()
+            try {
+              await room.payRevive()
+            } finally {
+              setPending(false)
+            }
           }}
         >
           Újraéledés ({REVIVE_PRICE} Vérgyémánt)

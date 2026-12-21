@@ -9,6 +9,10 @@ export const milestones = [
 export type DamageCategory = 'weapon' | 'skill' | 'evolution' | 'other'
 
 export class RunStats {
+  readonly profileId: string
+  constructor(profileId = '') {
+    this.profileId = profileId
+  }
   combo = 0
   remaining = 0
   best = 0

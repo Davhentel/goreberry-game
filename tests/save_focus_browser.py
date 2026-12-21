@@ -202,10 +202,16 @@ async def focus(browser):
         await expect(p.locator('.camp')).to_be_visible()
         assert await p.evaluate("localStorage.getItem('megtartando_idegen_kulcs')") == 'érintetlen'
         assert await p.evaluate("localStorage.getItem('verbogyo')") is None
-        # Open an actual run, exercise draft and pause modal focus cycles.
+        # Complete a real wave before testing the draft; a fresh character
+        # starts in combat, and browser simulation speed differs.
+        await p.locator('nav button').nth(7).click()
+        for label in ['Halhatatlanság', 'Együtéses ölés']:
+            await p.get_by_role('switch', name=label).click()
+        await p.get_by_text('3×', exact=True).click()
+        await p.locator('.panel').get_by_role('button', name='Bezárás').click()
         await p.locator('.launch').click()
         draft = p.locator('.draft')
-        await expect(draft).to_be_visible()
+        await expect(draft).to_be_visible(timeout=30000)
         await expect(draft).to_have_attribute('aria-modal','true')
         assert await draft.get_attribute('aria-labelledby')
         await focus_inside(p, draft)

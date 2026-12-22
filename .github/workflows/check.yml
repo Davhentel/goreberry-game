@@ -156,6 +156,8 @@ jobs:
             BROWSER=chromium SCREENSHOT_DIR=test-results/e6-worlds/chromium python tests/worlds.py || result=1
             BROWSER=webkit SCREENSHOT_DIR=test-results/e6-worlds/webkit python tests/worlds.py || result=1
           else
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-draft-layout/chromium python tests/draft_layout_browser.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-draft-layout/webkit python tests/draft_layout_browser.py || result=1
             BROWSER=chromium SCREENSHOT_DIR=test-results/e6-loot-batch/chromium python tests/e6_loot_batch_browser.py || result=1
             BROWSER=webkit SCREENSHOT_DIR=test-results/e6-loot-batch/webkit python tests/e6_loot_batch_browser.py || result=1
             BROWSER=chromium SCREENSHOT_DIR=test-results/e6-assets/chromium python tests/e6_assets_browser.py || result=1

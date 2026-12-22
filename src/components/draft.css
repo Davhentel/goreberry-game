@@ -1,5 +1,15 @@
+/* Center within the veil's actual content box, not the viewport. On an
+   iPhone in landscape, the notch/safe-area padding can be much wider than
+   2vw. An intrinsic grid track with a 96vw child overflows to the right. */
+.veil:has(> .dialog.draft) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .dialog.draft {
-  width: min(96vw, 1000px);
+  width: min(100%, 1000px);
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
   padding: clamp(10px, 2.4vmin, 26px);
   background: radial-gradient(ellipse at top, #57314c, #25172e 80%);
   gap: 1em;
@@ -11,6 +21,23 @@
   align-items: center;
   justify-content: center;
   gap: 0.45em;
+}
+.draft h2,
+.draft .row,
+.draft .steps,
+.draft .choices h3,
+.draft .choices span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.draft .steps {
+  flex-wrap: wrap;
+}
+.draft .row button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .draft h2 svg:last-child {
   transform: scaleX(-1);

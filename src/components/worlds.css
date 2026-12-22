@@ -436,3 +436,29 @@
 .trial:has(+ .boss-hp) {
   top: 21%;
 }
+
+/* On narrow portrait screens WebKit's native select and minimum tap widths
+   must not force a five-column level grid outside its scroll pane. */
+@media (orientation: portrait) and (max-width: 360px) {
+  .worlds, .worlds .chapter, .worlds .levels, .worlds .atlas {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .worlds .chapter {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 0.3em;
+  }
+  .panel .worlds .chapter select {
+    min-width: 0;
+    width: 100%;
+  }
+  .worlds .levels {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    gap: 0.35em;
+  }
+  .worlds .world-card > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

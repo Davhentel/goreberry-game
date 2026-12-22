@@ -81,16 +81,6 @@ jobs:
           BROWSER=webkit SCREENSHOT_DIR=test-results/e5-economy/webkit python tests/e5_economy_audio_browser.py
           BROWSER=chromium SCREENSHOT_DIR=test-results/e5-skill/chromium python tests/e5_skill_audio_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/e5-skill/webkit python tests/e5_skill_audio_browser.py
-          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-worlds/chromium python tests/worlds.py
-          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-worlds/webkit python tests/worlds.py
-          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-loot-batch/chromium python tests/e6_loot_batch_browser.py
-          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-loot-batch/webkit python tests/e6_loot_batch_browser.py
-          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-assets/chromium python tests/e6_assets_browser.py
-          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-assets/webkit python tests/e6_assets_browser.py
-          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-render/chromium python tests/e6_render_browser.py
-          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-render/webkit python tests/e6_render_browser.py
-          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-locale/chromium python tests/e6_locale_browser.py
-          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-locale/webkit python tests/e6_locale_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           BROWSER=chromium python tests/combat_art_browser.py
           BROWSER=webkit python tests/combat_art_browser.py
@@ -126,5 +116,60 @@ jobs:
             test-results/d-ux/**/*.png
             test-results/d-search/**/*.png
             test-results/d-world/**/*.png
+          if-no-files-found: ignore
+          retention-days: 1
+
+  e6-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [worlds, features]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium webkit
+      - name: E6 böngészős regressziók
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/verbogyo-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/goreberry-game/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/goreberry-game/ > /dev/null
+          result=0
+          if [ "${{ matrix.suite }}" = "worlds" ]; then
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-worlds/chromium python tests/worlds.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-worlds/webkit python tests/worlds.py || result=1
+          else
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-loot-batch/chromium python tests/e6_loot_batch_browser.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-loot-batch/webkit python tests/e6_loot_batch_browser.py || result=1
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-assets/chromium python tests/e6_assets_browser.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-assets/webkit python tests/e6_assets_browser.py || result=1
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-render/chromium python tests/e6_render_browser.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-render/webkit python tests/e6_render_browser.py || result=1
+            BROWSER=chromium SCREENSHOT_DIR=test-results/e6-locale/chromium python tests/e6_locale_browser.py || result=1
+            BROWSER=webkit SCREENSHOT_DIR=test-results/e6-locale/webkit python tests/e6_locale_browser.py || result=1
+          fi
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e6-bongeszo-hiba-${{ matrix.suite }}
+          path: test-results/e6-*/**/*.png
           if-no-files-found: ignore
           retention-days: 1

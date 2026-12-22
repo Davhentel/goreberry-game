@@ -53,6 +53,10 @@ def run(page):
         assert page.locator(".levels button").count() == 10
     for w, h in [(568, 320), (320, 568), (812, 375)]:
         page.set_viewport_size(dict(width=w, height=h))
+        # WebKit may deliver the viewport event before the new media query
+        # and layout are painted. Assert after the actual new viewport.
+        page.wait_for_function("([w,h]) => innerWidth === w && innerHeight === h", arg=[w,h])
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         assert page.locator(".scroll").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,h)
     page.locator("nav button").nth(7).tap()
     for switch in ["Halhatatlanság", "Együtéses ölés"]:

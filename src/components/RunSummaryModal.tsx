@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { RunStats } from '../engine/RunStats'
 import { Currency } from './phase5Ui'
+import { AudioResumePrompt } from './AudioResumePrompt'
 import './runSummary.css'
 
 type RunSummaryStats = Pick<
@@ -126,6 +127,7 @@ export function RunSummaryModal({
         role="region"
         aria-label="Futameredmények és sebzésbontás"
       >
+        <AudioResumePrompt />
         {pendingCommit && (
           <p className="run-summary-pending" role="status">
             {commitBusy

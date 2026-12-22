@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { talents12 } from '../data/talents12'
 import { economy, talentCost, trainTalent, useGame } from '../store/gameStore'
 import { Currency } from './phase5Ui'
+import { economyAudio } from '../engine/EconomyAudio'
 import { economyNotice } from '../store/economyResult'
 import { TalentEmblem } from '../graphics/SkillEmblem'
 
@@ -17,6 +18,7 @@ export function TalentTree() {
     setNotice('')
     try {
       const outcome = await economy((s) => trainTalent(s, id, level, price), save.profile)
+      economyAudio(outcome, 'levelup')
       setNotice(
         outcome.saved && outcome.applied ? talents12[id].name + ' fejlesztve.' : economyNotice(outcome),
       )

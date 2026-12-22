@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { items, ranks, rarity } from '../catalog'
-import { audioSynth } from '../engine/AudioSynth'
+import { economyAudio } from '../engine/EconomyAudio'
 import {
   buyDailyItem,
   chests,
@@ -78,12 +78,13 @@ export function ShopPanel() {
     const result = await run((s) => openChest(s, id))
     if (!result) return
     if (!result.saved || !result.applied || result.itemId === undefined) {
+      if (!result.saved || !result.applied) economyAudio(result, 'chest')
       setNotice(economyNotice(result))
       return
     }
     const item = result.itemId
     const tier = rarity(item)
-    audioSynth.play(tier === 4 ? 'ultimatum' : tier === 3 ? 'legendary' : 'chest')
+    economyAudio(result, tier === 4 ? 'ultimatum' : tier === 3 ? 'legendary' : 'chest')
     opener.current = button
     setOpenedTier(id)
     setLast(item)
@@ -98,15 +99,19 @@ export function ShopPanel() {
       return buyDailyItem(s, id, now)
     })
     if (new Date().toDateString() !== viewedDay) setDate(new Date())
-    if (result)
+    if (result) {
+      economyAudio(result, 'purchase')
       setNotice(
         result.saved && result.applied ? 'A táskába került: ' + items[id] + '.' : economyNotice(result),
       )
+    }
   }
   const convert = async (kind: number) => {
     const result = await run((s) => exchange(s, kind))
-    if (result)
+    if (result) {
+      economyAudio(result, 'exchange')
       setExchangeNotice(result.saved && result.applied ? 'Sikeres valutaváltás.' : economyNotice(result))
+    }
   }
   return (
     <div className="phase5-panel gear-shop">

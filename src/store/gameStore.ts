@@ -55,6 +55,7 @@ const initial = () => ({
     numbers: true,
     music: 20,
     sound: 40,
+    muted: false,
   },
 })
 export type Save = ReturnType<typeof initial>
@@ -121,7 +122,7 @@ export function parseSave(json: string): Save {
   for (const key of Object.keys(s.records) as (keyof Save['records'])[])
     s.records[key] = clamp(raw.records?.[key], 0, key === 'daily' ? 10 : 1_000_000_000)
   const p = raw.settings ?? {}
-  for (const k of ['shake', 'twin', 'fps', 'numbers'] as const)
+  for (const k of ['shake', 'twin', 'fps', 'numbers', 'muted'] as const)
     if (typeof p[k] === 'boolean') s.settings[k] = p[k]
   s.settings.gore = clamp(p.gore, 1, 2)
   s.settings.shakeStrength = clamp(p.shakeStrength, s.settings.shakeStrength, 100)

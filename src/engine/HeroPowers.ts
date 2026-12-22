@@ -1,3 +1,4 @@
+import type { AudioCue } from './AudioSynth.ts'
 import { dotState, type DamageKind } from './Phase5Combat.ts'
 import type { DamagePart } from './ElementalDamage.ts'
 import { AnimationSystem } from '../graphics/AnimationSystem.ts'
@@ -50,7 +51,8 @@ type Arena = {
     parts?: readonly DamagePart[],
   ) => void
   extraPierce?: () => number
-  announce: (title: string) => void
+  announce: (title: string, cue: AudioCue) => void
+  sound?: (cue: AudioCue) => void
   wall: (p: Point) => void
 }
 const bladeRadius = 132
@@ -135,9 +137,9 @@ export class HeroPowers {
     f.radius = radius
     f.ttl = f.duration = duration
   }
-  private activate(title: string = this.arena.hero.skill) {
+  private activate(cue: AudioCue, title: string = this.arena.hero.skill) {
     // Chain kills can set off several explosions on the same frame.
-    if (this.cast === 0) this.arena.announce(title)
+    if (this.cast === 0) this.arena.announce(title, cue)
     this.cast = 0.32
   }
   private closest(from: Point, exclude?: Target) {
@@ -179,7 +181,7 @@ export class HeroPowers {
       return false
     if (!this.evaded) {
       this.flash('dodge', this.arena.player, 67)
-      this.activate('Kitérés!')
+      this.activate('ability', 'Kitérés!')
     }
     this.evaded = true
     return true
@@ -223,7 +225,8 @@ export class HeroPowers {
       this.evaded = false
     }
     if (power === 'split' && this.shots % 3 === 0) kind = 'bone'
-    if (kind !== 'normal') this.activate()
+    if (kind !== 'normal')
+      this.activate(kind === 'muffin' ? 'explosion' : kind === 'bone' ? 'bone' : 'ability')
     for (let i = 0; i < volley; i++) {
       const a = angle + (i - (volley - 1) / 2) * 0.095
       const crit = kind === 'bleed' || Math.random() * 100 < this.arena.hero.crit
@@ -264,7 +267,7 @@ export class HeroPowers {
     if (this.arena.hero.power === 'palm') {
       this.palms++
       if (this.palms % 5 === 0) {
-        this.activate()
+        this.activate('ability')
         this.flash('palm', e, 162, 0.55)
         for (const other of this.arena.foes) {
           if (other.hp <= 0 || dist(other, e) > 162 + other.r) continue
@@ -287,12 +290,12 @@ export class HeroPowers {
         bunny.x = e.x
         bunny.y = e.y
         bunny.cooldown = 0.25
-        this.activate('Csontváznyúl!')
+        this.activate('ability', 'Csontváznyúl!')
       }
       this.area(e, 128, 0.85, 'summon')
     } else if (this.arena.hero.power === 'plague' && e.stacks) {
       this.flash('acid', e, 152, 0.6)
-      this.activate()
+      this.activate('ability')
       const next = this.closest(e)
       this.launch(e, next ? Math.atan2(next.y - e.y, next.x - e.x) : 0, 'centipede')
       for (const other of this.arena.foes) {
@@ -395,7 +398,7 @@ export class HeroPowers {
           this.totem.y = e.y
           this.totem.ttl = 5
           this.flash('summon', e, this.totem.radius)
-          this.activate()
+          this.activate('ability')
         }
         break
       }
@@ -405,7 +408,7 @@ export class HeroPowers {
           this.timer = countdown(this.timer, 4)
           this.whirlwind = 1.5
           this.pulse = 0
-          this.activate('Bárdforgószél!')
+          this.activate('guillotine', 'Bárdforgószél!')
         }
         if (this.whirlwind > 0 && this.pulse <= 0) {
           this.pulse = 0.4
@@ -423,7 +426,7 @@ export class HeroPowers {
           this.pulse = 0
           this.flash('quake', this.arena.player, 220, 0.75)
           this.area(this.arena.player, 220, 1.5)
-          this.activate('Bestia!')
+          this.activate('ability', 'Bestia!')
         }
         if (this.beast > 0 && this.pulse <= 0) {
           this.pulse = 0.6

@@ -1261,6 +1261,27 @@ input[type='search'] {
   min-height: 44px;
   min-width: 44px;
 }
+button.audio-resume {
+  min-height: 44px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.25rem auto;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  opacity: 0.95;
+}
+button.audio-resume-floating {
+  position: absolute;
+  top: calc(3.75rem + env(safe-area-inset-top, 0px));
+  right: max(0.5rem, env(safe-area-inset-right, 0px));
+  margin: 0;
+  z-index: 4;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  button.audio-resume-floating {
+    top: calc(8rem + env(safe-area-inset-top, 0px));
+  }
+}
 @media (orientation: portrait) and (max-width: 760px) {
   .currencies { min-height: 50px; }
   .currencies button,

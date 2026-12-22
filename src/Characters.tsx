@@ -26,6 +26,7 @@ import { heroes, unlockPrice, views, viewLabels } from './data/characters'
 import { asset, heroImage } from './catalog'
 import { sets6 } from './data/sets6'
 import { chooseHero, stats, useGame } from './store/gameStore'
+import { economyAudio } from './engine/EconomyAudio'
 import { economyNotice } from './store/economyResult'
 import { fallbackImage, preloadHeroViews } from './graphics/SpriteRenderer'
 
@@ -67,6 +68,10 @@ export function Characters() {
     setNotice('')
     try {
       const result = await chooseHero(target, payment, s.profile)
+      economyAudio(
+        result,
+        result.charged && Object.values(result.charged).some((n) => n > 0) ? 'purchase' : 'equip',
+      )
       setNotice(result.saved && result.applied ? '' : economyNotice(result))
     } finally {
       busy.current = false

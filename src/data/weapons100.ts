@@ -1,9 +1,14 @@
 import type { GearDefinition } from './equipmentTypes'
+import type { ShotVoice } from '../engine/AudioSynth'
 
-export const weapons100: GearDefinition[] = [
+export type WeaponDefinition = GearDefinition & { slot: 0; soundFamily: ShotVoice }
+
+// A hangcsalád a tárgy állandó ID-jához tartozik, nem a megjelenített névhez.
+export const weapons100: WeaponDefinition[] = [
   {
     id: 0,
     name: 'Rozsdás Hentesbárd',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { attack: 3, critDamage: 3 },
@@ -12,6 +17,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 1,
     name: 'Szöges Baseballütő',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { attack: 4, armor: 1 },
@@ -20,6 +26,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 2,
     name: 'Fog-Csúzli',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 0,
     stats: { rate: 5, crit: 2 },
@@ -28,6 +35,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 3,
     name: 'Gyufa-Pálca',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 0,
     stats: { attack: 2, rate: 3 },
@@ -36,6 +44,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 4,
     name: 'Törött Sörösüveg',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { crit: 3, critDamage: 4 },
@@ -44,6 +53,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 5,
     name: 'Csorba Kenyérkés',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { attack: 4, rate: 2 },
@@ -52,6 +62,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 6,
     name: 'Óvodás Olló',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { crit: 2, rate: 4 },
@@ -60,6 +71,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 7,
     name: 'Bádog Lapát',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { armor: 2, attack: 3 },
@@ -68,6 +80,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 8,
     name: 'Kerti Gereblye',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 0,
     stats: { attack: 3, crit: 3 },
@@ -76,6 +89,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 9,
     name: 'Fakéreg Íj',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 0,
     stats: { crit: 4, critDamage: 4 },
@@ -84,6 +98,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 10,
     name: 'Vízágyú (Hígítóval)',
+    soundFamily: 'acid',
     slot: 0,
     rarity: 0,
     stats: { rate: 4, speed: 3 },
@@ -92,6 +107,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 11,
     name: 'Repedt Sodrófa',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { armor: 2, hp: 4 },
@@ -100,6 +116,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 12,
     name: 'Horgászbot Horoggal',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { crit: 4, speed: 2 },
@@ -108,6 +125,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 13,
     name: 'Élezett Vonalzó',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 0,
     stats: { rate: 5, critDamage: 3 },
@@ -116,6 +134,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 14,
     name: 'Krumplinyomó Pöröly',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { attack: 5, armor: 1 },
@@ -124,6 +143,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 15,
     name: 'Drótkefe-Buzogány',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { attack: 3, crit: 4 },
@@ -132,6 +152,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 16,
     name: 'Gumilabda-Vető',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 0,
     stats: { dodge: 2, rate: 5 },
@@ -140,6 +161,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 17,
     name: 'Csont-Fúvócső',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 0,
     stats: { rate: 4, crit: 3 },
@@ -148,6 +170,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 18,
     name: 'Füstölgő Vasaló',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 0,
     stats: { attack: 5, critDamage: 3 },
@@ -156,6 +179,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 19,
     name: 'Rozsdás Csavarhúzó',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 0,
     stats: { attack: 4, critDamage: 5 },
@@ -164,6 +188,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 20,
     name: 'Cukorka-Csíkos Tőr',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { attack: 6, crit: 6 },
@@ -172,6 +197,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 21,
     name: 'Véres Serpenyő',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 1,
     stats: { attack: 7, armor: 2 },
@@ -180,6 +206,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 22,
     name: 'Plüss-Bélésű Sörétes',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 1,
     stats: { attack: 6, rate: 5 },
@@ -188,6 +215,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 23,
     name: 'TNT Dinamit-Csokor',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 1,
     stats: { attack: 9, critDamage: 7 },
@@ -196,6 +224,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 24,
     name: 'Varázsceruza',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 1,
     stats: { rate: 8, crit: 5 },
@@ -204,6 +233,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 25,
     name: 'Vágóhídi Húskampó',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, leech: 2 },
@@ -212,6 +242,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 26,
     name: 'Jégcsap-Számszeríj',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 1,
     stats: { attack: 6, crit: 7 },
@@ -220,6 +251,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 27,
     name: 'Savas Habverő',
+    soundFamily: 'acid',
     slot: 0,
     rarity: 1,
     stats: { attack: 7, rate: 5 },
@@ -228,6 +260,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 28,
     name: 'Sokkoló Zseblámpa',
+    soundFamily: 'electric',
     slot: 0,
     rarity: 1,
     stats: { attack: 6, critDamage: 8 },
@@ -236,6 +269,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 29,
     name: 'Szöges Deszka',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 1,
     stats: { attack: 9, armor: 2 },
@@ -244,6 +278,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 30,
     name: 'Gumicsirke-Pöröly',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, armor: 3 },
@@ -252,6 +287,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 31,
     name: 'Mézeskalács Dobócsillag',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { crit: 7, speed: 5 },
@@ -260,6 +296,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 32,
     name: 'Lángoló Pizza-Lapát',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 1,
     stats: { attack: 9, critDamage: 8 },
@@ -268,6 +305,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 33,
     name: 'Fogorvosi Kézi Fúró',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 1,
     stats: { rate: 7, crit: 5 },
@@ -276,6 +314,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 34,
     name: 'Szögesdrót Korbi',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, crit: 5 },
@@ -284,6 +323,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 35,
     name: 'Patkány-Katapult',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 1,
     stats: { attack: 9, hp: 7 },
@@ -292,6 +332,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 36,
     name: 'Csont-Bumeráng',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { attack: 7, crit: 6 },
@@ -300,6 +341,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 37,
     name: 'Tűzijáték-Vető',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 1,
     stats: { attack: 10, rate: 5 },
@@ -308,6 +350,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 38,
     name: 'Zsugorfej-Parittya',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 1,
     stats: { rate: 9, speed: 5 },
@@ -316,6 +359,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 39,
     name: 'Tűznyelő Cső',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 1,
     stats: { attack: 10, critDamage: 9 },
@@ -324,6 +368,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 40,
     name: 'Üvegszilánk-Vető',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, crit: 8 },
@@ -332,6 +377,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 41,
     name: 'Mérges Gomba-Bot',
+    soundFamily: 'acid',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, hp: 7 },
@@ -340,6 +386,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 42,
     name: 'Bohóc Hangágyú',
+    soundFamily: 'beam',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, dodge: 3 },
@@ -348,6 +395,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 43,
     name: 'Vérző Rózsa-Tőr',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 1,
     stats: { attack: 9, leech: 3 },
@@ -356,6 +404,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 44,
     name: 'Elektro Légycsapó',
+    soundFamily: 'electric',
     slot: 0,
     rarity: 1,
     stats: { attack: 8, rate: 7 },
@@ -364,6 +413,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 45,
     name: 'Körfűrész-Pár',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 13, rate: 8 },
@@ -372,6 +422,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 46,
     name: 'Csont-Pöröly',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 2,
     stats: { attack: 14, armor: 4 },
@@ -380,6 +431,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 47,
     name: 'Bordakosár Számszeríj',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 2,
     stats: { attack: 12, crit: 10 },
@@ -388,6 +440,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 48,
     name: 'Koponya-Bot',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 2,
     stats: { attack: 13, hp: 8 },
@@ -396,6 +449,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 49,
     name: 'Szegecsbelövő Géppuska',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 2,
     stats: { rate: 13, attack: 11 },
@@ -404,6 +458,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 50,
     name: 'Vér-Láncos Sarló',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 14, leech: 4 },
@@ -412,6 +467,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 51,
     name: 'Fagyis-Ágyú',
+    soundFamily: 'ice',
     slot: 0,
     rarity: 2,
     stats: { attack: 12, crit: 9 },
@@ -420,6 +476,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 52,
     name: 'Krematórium Lángszóró',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 2,
     stats: { attack: 15, rate: 7 },
@@ -428,6 +485,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 53,
     name: 'Defibrillátor-Kesztyű',
+    soundFamily: 'electric',
     slot: 0,
     rarity: 2,
     stats: { attack: 13, critDamage: 15 },
@@ -436,6 +494,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 54,
     name: 'Porcelánbaba-Vető',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 2,
     stats: { attack: 14, hp: 10 },
@@ -444,6 +503,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 55,
     name: 'Hentes-Kaszapenge',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 16, crit: 8 },
@@ -452,6 +512,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 56,
     name: 'Savas Tűzoltókészülék',
+    soundFamily: 'acid',
     slot: 0,
     rarity: 2,
     stats: { attack: 14, armor: 4 },
@@ -460,6 +521,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 57,
     name: 'Karmesteri Csontpálca',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 2,
     stats: { armor: 5, hp: 12 },
@@ -468,6 +530,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 58,
     name: 'Cukormázas Sörétes',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 2,
     stats: { attack: 15, rate: 9 },
@@ -476,6 +539,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 59,
     name: 'Villámhárító Lándzsa',
+    soundFamily: 'electric',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, critDamage: 12 },
@@ -484,6 +548,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 60,
     name: 'Óriás Sebészszike',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 15, crit: 10 },
@@ -492,6 +557,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 61,
     name: 'Lufi-Bomba Készlet',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, dodge: 4 },
@@ -500,6 +566,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 62,
     name: 'Mágneses Ágyú',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, critDamage: 11 },
@@ -508,6 +575,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 63,
     name: 'Kaktusz-Buzogány',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 2,
     stats: { attack: 14, armor: 6 },
@@ -516,6 +584,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 64,
     name: 'Gőz-Kalapács',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 2,
     stats: { attack: 18, armor: 4 },
@@ -524,6 +593,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 65,
     name: 'Vámpír-Bumeráng',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 15, leech: 5 },
@@ -532,6 +602,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 66,
     name: 'Kényszerzubbony-Hálóvető',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 2,
     stats: { attack: 16, crit: 8 },
@@ -540,6 +611,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 67,
     name: 'Neon-Lézerpálca',
+    soundFamily: 'beam',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, rate: 11 },
@@ -548,6 +620,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 68,
     name: 'Kenyérpirító-Ágyú',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, critDamage: 13 },
@@ -556,6 +629,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 69,
     name: 'Gördeszka-Bárd',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 17, speed: 8 },
@@ -564,6 +638,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 70,
     name: 'Cukorkacsíkos Láncfűrész',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 23, rate: 12 },
@@ -572,6 +647,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 71,
     name: 'Óriás Kertészolló',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 22, crit: 15 },
@@ -580,6 +656,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 72,
     name: 'Izzó Koponya-Bárd',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, armor: 6 },
@@ -588,6 +665,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 73,
     name: 'Pestis-Fecskendő Lándzsa',
+    soundFamily: 'acid',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, critDamage: 18 },
@@ -596,6 +674,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 74,
     name: 'Cukor-Gépágyú',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 3,
     stats: { attack: 20, rate: 20 },
@@ -604,6 +683,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 75,
     name: 'Sikoltó Vudu-Bábu',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 3,
     stats: { attack: 22, hp: 15 },
@@ -612,6 +692,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 76,
     name: 'Télapó-Terminátor Ágyú',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, critDamage: 17 },
@@ -620,6 +701,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 77,
     name: 'Gép-Tehén Tőgylézer',
+    soundFamily: 'beam',
     slot: 0,
     rarity: 3,
     stats: { attack: 25, rate: 11 },
@@ -628,6 +710,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 78,
     name: 'Szent Diabétesz Lándzsája',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 3,
     stats: { attack: 26, crit: 16 },
@@ -636,6 +719,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 79,
     name: 'Guillotine-Körfűrész Vető',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 26, critDamage: 20 },
@@ -644,6 +728,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 80,
     name: 'Karamell-Hentes Nagyszekerce',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 27, leech: 6 },
@@ -652,6 +737,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 81,
     name: 'Fekete Özvegy Nyílpuska',
+    soundFamily: 'bow',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, crit: 18 },
@@ -660,6 +746,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 82,
     name: 'Káosz-Bohóc Ágyú',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 3,
     stats: { attack: 27, dodge: 6 },
@@ -668,6 +755,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 83,
     name: 'Agy-Hullám Pálca',
+    soundFamily: 'beam',
     slot: 0,
     rarity: 3,
     stats: { attack: 23, critDamage: 22 },
@@ -676,6 +764,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 84,
     name: 'Vérfarkas-Karmok',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 27, leech: 7 },
@@ -684,6 +773,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 85,
     name: 'Szellem-Százlábú Ostor',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, speed: 10 },
@@ -692,6 +782,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 86,
     name: 'Kripta-Rakétavető',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 3,
     stats: { attack: 30, critDamage: 18 },
@@ -700,6 +791,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 87,
     name: 'Röntgen-Mesterlövész Puska',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 3,
     stats: { attack: 28, crit: 21 },
@@ -708,6 +800,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 88,
     name: 'Láva-Bárány Harangja',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 3,
     stats: { attack: 29, armor: 7 },
@@ -716,6 +809,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 89,
     name: 'Angyali Géppisztoly',
+    soundFamily: 'gun',
     slot: 0,
     rarity: 3,
     stats: { attack: 24, rate: 23 },
@@ -724,6 +818,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 90,
     name: 'VÉR-KASZA',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 4,
     stats: { attack: 38, leech: 9 },
@@ -732,6 +827,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 91,
     name: 'HÚSDARÁLÓ JOGAR',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 4,
     stats: { attack: 43, rate: 17 },
@@ -740,6 +836,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 92,
     name: 'KÁOSZ-KATANA',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 4,
     stats: { attack: 37, crit: 27 },
@@ -748,6 +845,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 93,
     name: 'NAPALM-MUFFIN ÁGYÚ',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 4,
     stats: { attack: 44, critDamage: 25 },
@@ -756,6 +854,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 94,
     name: 'SZEMGOLYÓ-LÉZER PUSKA',
+    soundFamily: 'beam',
     slot: 0,
     rarity: 4,
     stats: { attack: 40, crit: 25 },
@@ -764,6 +863,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 95,
     name: 'FEKETE LYUK BOT',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 4,
     stats: { attack: 45, critDamage: 26 },
@@ -772,6 +872,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 96,
     name: 'SÜTI-SÁTÁN LÁNGSZÓRÓJA',
+    soundFamily: 'fire',
     slot: 0,
     rarity: 4,
     stats: { attack: 47, rate: 19 },
@@ -780,6 +881,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 97,
     name: 'IDŐ-GUILLOTINE PUSKA',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 4,
     stats: { attack: 42, crit: 29 },
@@ -788,6 +890,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 98,
     name: 'PLÜSS KARMESTERBOT',
+    soundFamily: 'magic',
     slot: 0,
     rarity: 4,
     stats: { attack: 39, rate: 29 },
@@ -796,6 +899,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 99,
     name: 'MINDEN-DARÁLÓ Ω',
+    soundFamily: 'metal',
     slot: 0,
     rarity: 4,
     stats: { attack: 51, critDamage: 33 },
@@ -804,6 +908,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 100,
     name: 'Véres Tégla',
+    soundFamily: 'blunt',
     slot: 0,
     rarity: 0,
     stats: { attack: 6, armor: 2 },
@@ -812,6 +917,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 101,
     name: 'Síp-Gránát',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 1,
     stats: { attack: 11, critDamage: 10 },
@@ -820,6 +926,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 102,
     name: 'Piranha Bot',
+    soundFamily: 'blade',
     slot: 0,
     rarity: 2,
     stats: { attack: 19, rate: 13 },
@@ -828,6 +935,7 @@ export const weapons100: GearDefinition[] = [
   {
     id: 103,
     name: 'Vérbogyó Gránátvető',
+    soundFamily: 'bomb',
     slot: 0,
     rarity: 4,
     stats: { attack: 49, rate: 22 },

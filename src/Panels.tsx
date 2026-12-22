@@ -4,6 +4,8 @@ import { matchesSearch } from './data/search'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useModalFocus } from './components/useModalFocus'
+import { AudioResumePrompt } from './components/AudioResumePrompt'
+import { audioSynth } from './engine/AudioSynth'
 import { Check, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { asset, heroes, items, itemData, ranks, worlds, worldIndex } from './catalog'
 import {
@@ -80,6 +82,7 @@ export function Panel({
         </button>
       </header>
       <div className="scroll" key={title}>
+        <AudioResumePrompt />
         {children}
       </div>
     </section>
@@ -232,6 +235,16 @@ export function Preferences({ inFight }: { inFight: boolean }) {
             />
           </label>
         ))}
+      </div>
+      <div className="row">
+        <Switch label="Némítás (Főhangerő)" active={s.muted} click={() => set({ muted: !s.muted })} />
+        <button
+          disabled={s.muted || s.sound === 0}
+          data-audio-silent
+          onClick={() => void audioSynth.unlock(true).then(() => audioSynth.play('click', 'magic', 0.45))}
+        >
+          Próbahang
+        </button>
       </div>
       <div className="row">
         <button onClick={download}>Mentés letöltése</button>

@@ -1,5 +1,6 @@
 import type { AnimationSystem } from '../graphics/AnimationSystem'
 import { ObjectPool } from './ObjectPool.ts'
+import { audioSynth, type AttackFamily, type TrapSoundFamily } from './AudioSynth.ts'
 import { dist, type Point } from './HeroPowers.ts'
 import type { Encounter } from '../data/biomes20.ts'
 
@@ -42,10 +43,27 @@ export type Danger =
   | 'puddle'
   | 'ray'
   | 'hook'
+// All 20 environmental hazards share six recognizable timbres.
+export const trapSoundFamilies: Record<(typeof traps)[number], TrapSoundFamily> = {
+  drain: 'liquid', bricks: 'mechanical', defib: 'electric', spores: 'organic',
+  drill: 'mechanical', hands: 'organic', balloon: 'organic', blades: 'mechanical',
+  acid: 'liquid', oven: 'thermal', ball: 'mechanical', current: 'liquid',
+  laser: 'electric', ice: 'thermal', cart: 'mechanical', sand: 'liquid',
+  grid: 'electric', lava: 'thermal', light: 'arcane', rune: 'arcane',
+}
+export type HazardAudioSink = (
+  cue: 'telegraph' | 'activation' | 'trapWarn' | 'trapActivation',
+  family: AttackFamily | TrapSoundFamily,
+  gain: number,
+) => void
+
 function hazard() {
   return {
     owner: undefined as AnimationSystem | undefined,
     sequence: 0,
+    attackSound: undefined as AttackFamily | undefined,
+    trapSound: undefined as TrapSoundFamily | undefined,
+    sounded: false,
     kind: 'drain' as Danger,
     x: 0,
     y: 0,
@@ -95,6 +113,51 @@ export class Arena {
   hazards = new ObjectPool(128, hazard)
   private clock = 0
   private cycle = 0
+  private audioClock = 0
+  private warningWindow = -Infinity
+  private activationWindow = -Infinity
+  private warningCount = 0
+  private activationCount = 0
+  private listenerX = 0
+  private listenerY = 0
+  private readonly hazardAudio: HazardAudioSink
+  private readonly propAudio: (cue: 'acidBreak' | 'crateBreak' | 'grinderSwitch') => void
+  constructor(hazardAudio: HazardAudioSink = (cue, family, gain) => {
+    audioSynth.play(cue, family, gain)
+  }, propAudio: (cue: 'acidBreak' | 'crateBreak' | 'grinderSwitch') => void = (cue) => { audioSynth.play(cue) }) {
+    this.hazardAudio = hazardAudio
+    this.propAudio = propAudio
+  }
+  attackAudio(cue: 'telegraph' | 'activation', family: AttackFamily) {
+    this.hazardAudio(cue, family, 1)
+  }
+  private trapAudio(cue: 'trapWarn' | 'trapActivation', a: Hazard) {
+    if (!a.trapSound) return
+    const dx = this.listenerX - a.x, dy = this.listenerY - a.y
+    const cos = Math.cos(a.angle), sin = Math.sin(a.angle)
+    const along = clamp(dx * cos + dy * sin, 0, a.length)
+    const distance = Math.max(0, Math.hypot(dx - along * cos, dy - along * sin) - a.r)
+    const gain = Math.max(0, 1 - distance / 430) ** 2
+    if (gain < 0.035) return
+    // Separate bounded budgets: overlapping multi-zone patterns cannot drown out
+    // the actual attack telegraphs, and warning never consumes activation budget.
+    if (cue === 'trapWarn') {
+      if (this.audioClock - this.warningWindow >= 0.12) {
+        this.warningWindow = this.audioClock
+        this.warningCount = 0
+      }
+      if (this.warningCount >= 3) return
+      this.warningCount++
+    } else {
+      if (this.audioClock - this.activationWindow >= 0.12) {
+        this.activationWindow = this.audioClock
+        this.activationCount = 0
+      }
+      if (this.activationCount >= 3) return
+      this.activationCount++
+    }
+    this.hazardAudio(cue, a.trapSound, gain)
+  }
   w = 0
   h = 0
   reset(room: Encounter, w: number, h: number) {
@@ -103,6 +166,11 @@ export class Arena {
     this.h = h
     this.props.length = 0
     this.cycle = 0
+    this.audioClock = 0
+    this.warningWindow = this.activationWindow = -Infinity
+    this.warningCount = this.activationCount = 0
+    this.listenerX = w / 2
+    this.listenerY = h / 2
     this.clock = 1.6
     const k = room.layout
     const put = (kind: Prop['kind'], x: number, y: number, r: number, height: number, hp = 1) => {
@@ -167,10 +235,14 @@ export class Arena {
     angle = 0,
     length = 0,
     owner?: AnimationSystem,
+    attackSound?: AttackFamily,
   ) {
     const h = this.hazards.take()
     if (!h) return
     h.owner = owner
+    h.attackSound = attackSound
+    h.trapSound = !owner ? trapSoundFamilies[kind as (typeof traps)[number]] : undefined
+    h.sounded = false
     h.sequence = owner?.sequence ?? 0
     h.x = p.x
     h.y = p.y
@@ -184,11 +256,15 @@ export class Arena {
     h.z = falling(kind) ? 240 : 0
     h.angle = angle
     h.length = length
+    if (h.trapSound && warn > 0) this.trapAudio('trapWarn', h)
     return h
   }
   break(prop: Prop, blast: (p: Point) => void) {
     if (!prop.hp || --prop.hp) return
-    if (prop.kind === 'acid') this.add('puddle', prop, 85, 0, 6)
+    if (prop.kind === 'acid') {
+      this.propAudio('acidBreak')
+      this.add('puddle', prop, 85, 0, 6)
+    } else if (prop.kind === 'crate') this.propAudio('crateBreak')
     if (prop.kind !== 'barrel') return
     this.add('explosion', prop, 139, 0, 0.32)
     blast(prop)
@@ -204,6 +280,8 @@ export class Arena {
     a.vy = vertical ? length / duration : 0
   }
   environment(room: Encounter, p: Point) {
+    this.listenerX = p.x
+    this.listenerY = p.y
     const kind = traps[room.world],
       vertical = ++this.cycle % 2 === 0
     switch (kind) {
@@ -272,6 +350,9 @@ export class Arena {
     friendly: (a: Hazard) => void,
   ) {
     let pace = 1
+    this.audioClock += dt
+    this.listenerX = p.x
+    this.listenerY = p.y
     this.clock -= dt
     if (this.clock <= 0) {
       this.environment(room, p)
@@ -282,6 +363,7 @@ export class Arena {
         o.cooldown -= dt
         if (o.cooldown <= 0 && dist(o, p) < o.r + 9) {
           o.cooldown = 5
+          this.propAudio('grinderSwitch')
           for (let j = 1; j <= 5; j++)
             this.cross('saw', { x: 0, y: (j * this.h) / 6 }, 42, 0.18, 1.1, false)
         }
@@ -311,6 +393,11 @@ export class Arena {
       if (a.age >= a.warn + a.duration) {
         this.hazards.release(i)
         continue
+      }
+      if (!a.sounded) {
+        a.sounded = true
+        if (a.attackSound) this.attackAudio('activation', a.attackSound)
+        else if (a.trapSound) this.trapAudio('trapActivation', a)
       }
       if (moving(k)) {
         a.length = 0

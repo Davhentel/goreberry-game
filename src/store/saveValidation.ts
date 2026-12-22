@@ -134,6 +134,7 @@ export function validateV2Save(raw: ObjectMap, currencyCap: number) {
       shakeStrength: integer(0, 100),
       music: integer(0, 100),
       sound: integer(0, 100),
+      muted: bool,
     }),
   })
 

@@ -4,6 +4,7 @@ import type { Encounter } from '../data/biomes20.ts'
 import { ailments, dist, type Point } from './HeroPowers.ts'
 import { Arena } from './Arena.ts'
 import type { Pools } from './ObjectPool.ts'
+import type { AttackFamily } from './AudioSynth.ts'
 
 export const affixes = ['Robbanó halál', 'Fagyasztó aura', 'Pajzsos']
 export function createFoe(
@@ -61,6 +62,9 @@ export function phaseAt(e: Foe, room: Encounter) {
   return room.phases === 2 && e.hp <= e.max * 0.5 ? 2 : 1
 }
 const tau = 2 * Math.PI
+// The additional flood pattern is a staggered ground-zone attack, like rain.
+const attackSound = (action: Motion): AttackFamily =>
+  action === 'flood' ? 'rain' : action === 'shoot' ? 'fan' : action === 'shift' ? 'ring' : action
 export class EnemyAI {
   arena: Arena
   shots: Pools['EnemyProjectiles']
@@ -70,9 +74,11 @@ export class EnemyAI {
   }
   private volley(e: Foe, a: number, ring: boolean, large: boolean) {
     const n = ring ? 7 + e.phase * 3 : large ? 3 + e.phase * 2 : e.elite ? 3 : 1
+    let fired = false
     for (let i = 0; i < n; i++) {
       const b = this.shots.take()
-      if (!b) return
+      if (!b) break
+      fired = true
       if (enemies[e.id].skin === 30) e.muzzleFlashRemaining = .1
       const dir = a + (ring ? (i * tau) / n : (i - (n - 1) / 2) * 0.23),
         speed = 132 + e.phase * 22
@@ -86,6 +92,7 @@ export class EnemyAI {
       b.phase = e.phase
       b.owner = e.slot
     }
+    return fired
   }
   private attack(e: Foe, p: Point, action: Motion, large: boolean) {
     const a = Math.atan2(p.y - e.y, p.x - e.x),
@@ -103,6 +110,7 @@ export class EnemyAI {
     const follow = action === 'leap' ? 0.68 : action === 'dig' ? 1.02 : action === 'charge' ? 0.36 : 0.29
     const m = e.anim
     m.begin(action, wind, follow, a)
+    this.arena.attackAudio('telegraph', attackSound(action))
     e.origin.x = e.x
     e.origin.y = e.y
     e.goal.x = p.x
@@ -123,14 +131,15 @@ export class EnemyAI {
           0,
           0,
           m,
+          attackSound(action),
         )
         break
       case 'charge':
-        this.arena.add('ray', e, e.r * 0.83, wind, follow, a, dist(e, p), m)
+        this.arena.add('ray', e, e.r * 0.83, wind, follow, a, dist(e, p), m, attackSound(action))
         break
       case 'beam':
       case 'pull':
-        this.arena.add(action === 'pull' ? 'hook' : 'ray', e, large ? 19 : 11, wind, 0.35, a, len, m)
+        this.arena.add(action === 'pull' ? 'hook' : 'ray', e, large ? 19 : 11, wind, 0.35, a, len, m, attackSound(action))
         if (e.phase >= 2)
           for (const d of [-0.47, 0.47]) this.arena.add('ray', e, 13, wind + 0.26, 0.33, a + d, len, m)
         break
@@ -148,6 +157,7 @@ export class EnemyAI {
             0,
             0,
             m,
+            j === 0 ? attackSound(action) : undefined,
           )
         }
         break
@@ -166,11 +176,14 @@ export class EnemyAI {
     const { gesture, aim } = e.anim
     if (gesture === 'leap' || gesture === 'dig' || gesture === 'flood') e.anim.special()
     if (gesture === 'burst') {
+      this.arena.attackAudio('activation', 'burst')
       detonate(e)
       return
     }
-    if (gesture === 'fan' || gesture === 'ring' || gesture === 'shift')
-      this.volley(e, gesture === 'shift' ? t : aim, gesture !== 'fan', large)
+    if (gesture === 'fan' || gesture === 'ring' || gesture === 'shift') {
+      const fired = this.volley(e, gesture === 'shift' ? t : aim, gesture !== 'fan', large)
+      if (fired && gesture !== 'shift') this.arena.attackAudio('activation', attackSound(gesture))
+    }
     if (large && e.phase >= 2 && gesture !== 'ring' && gesture !== 'shift')
       this.volley(e, aim + t, true, true)
     if (e.phase >= 3) this.arena.environment(room, p)

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { REVIVE_PRICE, type Room } from '../engine/Room'
 import { useModalFocus } from './useModalFocus'
+import { AudioResumePrompt } from './AudioResumePrompt'
 
 export function ReviveModal({ room }: { room: Room }) {
   const title = useId(),
@@ -22,6 +23,7 @@ export function ReviveModal({ room }: { room: Room }) {
       <h2 ref={heading} id={title} tabIndex={-1}>
         VISSZATÉRÉS A HÚSDARÁLÓBA?
       </h2>
+      <AudioResumePrompt />
       <p id={description}>
         {REVIVE_PRICE} Vérgyémántért 50% ÉP-vel és 2,5 mp sebezhetetlenséggel folytathatod (futamonként
         1×).

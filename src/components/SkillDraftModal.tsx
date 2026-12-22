@@ -1,5 +1,6 @@
 import { useId, useRef, type CSSProperties } from 'react'
 import { useModalFocus } from './useModalFocus'
+import { AudioResumePrompt } from './AudioResumePrompt'
 import { Droplet, RefreshCw, Sparkles, Star } from 'lucide-react'
 import { tierColors, tierNames } from '../data/skills100'
 import { bloodPrice, cards, goldPrice, type Card, type SkillSystem } from '../engine/SkillSystem'
@@ -49,6 +50,7 @@ export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
         {room.draftTitle}
         <Sparkles />
       </h2>
+      <AudioResumePrompt />
       <div className="choices" style={{ '--columns': skills.choices.length } as CSSProperties}>
         {skills.choices.map((c) => {
           const owned = skills.level(c.id)

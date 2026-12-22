@@ -4,6 +4,8 @@ import { sets6 } from '../data/sets6'
 import { matchesSearch } from '../data/search'
 import { economy, equipItem, mergeItems, salvageItems, unequipItem, useGame } from '../store/gameStore'
 import { economyNotice, type EconomyResult } from '../store/economyResult'
+import { economyAudio } from '../engine/EconomyAudio'
+import type { AudioCue } from '../engine/AudioSynth'
 import { GearDetails } from './phase5Ui'
 
 export function InventoryPanel() {
@@ -17,13 +19,18 @@ export function InventoryPanel() {
   const [notice, setNotice] = useState('')
   const pendingRef = useRef(false)
   const [pending, setPending] = useState(false)
-  const run = async (fn: Parameters<typeof economy>[0], describe: (result: EconomyResult) => string) => {
+  const run = async (
+    fn: Parameters<typeof economy>[0],
+    describe: (result: EconomyResult) => string,
+    cue: AudioCue,
+  ) => {
     if (pendingRef.current) return
     pendingRef.current = true
     setPending(true)
     setNotice('')
     try {
       const result = await economy(fn, save.profile)
+      economyAudio(result, cue)
       setNotice(describe(result))
       return result
     } finally {
@@ -40,6 +47,7 @@ export function InventoryPanel() {
             ? 'Tárgy levéve.'
             : 'Tárgy felszerelve.'
           : economyNotice(result),
+      takeOff ? 'unequip' : 'equip',
     )
   const changeMode = (next: typeof mode) => {
     setSelected([])
@@ -110,6 +118,7 @@ export function InventoryPanel() {
         const shards = result.credited?.shards ?? 0
         return `Szétszedve. ${gold.toLocaleString('hu-HU')} Aranyfog és ${shards.toLocaleString('hu-HU')} Lélekszilánk került a tárcádba.`
       },
+      mode === 'merge' ? 'merge' : 'salvage',
     )
     if (result?.saved && result.applied) setSelected([])
   }

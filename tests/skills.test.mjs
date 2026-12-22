@@ -138,7 +138,7 @@ function fight(...ids) {
   }
   const sources = () =>
     [pools.PlayerProjectiles, pools.SkillEffects, pools.Satellites].flatMap((pool) =>
-      pool.entries.slice(0, pool.count).map((x) => x.source),
+      pool.entries.slice(0, pool.count).map((x) => x.sourceKey ?? x.source),
     )
   return { m, pools, hud, foes, hero, tick, shoot, sources, player }
 }
@@ -386,7 +386,8 @@ test('Együtt működik a 115 hatás, az előre lefoglalt tárolók a határon t
   assert.ok(foes.some((e) => e.hp < e.max))
   m.arena.pools.PlayerProjectiles.count = 0
   const [shot] = shoot()
-  assert.equal(shot.source, '')
+  assert.equal(shot.sourceKey, '')
+  assert.equal(shot.behavior, '')
   assert.equal(shot.visited.size, 0)
 })
 

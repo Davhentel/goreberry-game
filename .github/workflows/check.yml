@@ -59,6 +59,12 @@ jobs:
           BROWSER=webkit SCREENSHOT_DIR=test-results/e2-shop/webkit python tests/e2_shop_browser.py
           BROWSER=chromium SCREENSHOT_DIR=test-results/e2-receipt/chromium python tests/e2_receipt_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/e2-receipt/webkit python tests/e2_receipt_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e3-drone/chromium python tests/e3_drone_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e3-drone/webkit python tests/e3_drone_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e3-elements/chromium python tests/e3_elements_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e3-elements/webkit python tests/e3_elements_browser.py
+          BROWSER=chromium python tests/combat_fix_browser.py
+          BROWSER=webkit python tests/combat_fix_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           python tests/combat_art_browser.py
           python tests/paid_revive_browser.py
@@ -79,6 +85,7 @@ jobs:
             test-results/save-focus/**/*.png
             test-results/e1-*/**/*.png
             test-results/e2-*/**/*.png
+            test-results/e3-*/**/*.png
             test-results/visual-b/**/*.png
             test-results/c/**/*.png
             test-results/currency-exchange/**/*.png

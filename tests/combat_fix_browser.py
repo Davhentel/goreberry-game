@@ -1,15 +1,14 @@
 """Exact-engine projectile ordering and self-detonation checks (run with Vite dev)."""
 
 import os
-import shutil
 from playwright.sync_api import sync_playwright
 
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium")
-        )
+        kind = os.getenv("BROWSER", "chromium")
+        options = {"executable_path": os.getenv("CHROMIUM_PATH")} if kind == "chromium" and os.getenv("CHROMIUM_PATH") else {}
+        browser = getattr(pw, kind).launch(**options)
         page = browser.new_page(viewport={"width": 1024, "height": 650})
         page.goto(os.getenv("URL", "http://127.0.0.1:4173/goreberry-game/"))
         result = page.evaluate(

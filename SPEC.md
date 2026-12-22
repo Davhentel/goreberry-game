@@ -157,6 +157,7 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
 
 * **Sorsolási esélyek:** Gyakori `44%` (Max Lv 5) | Ritka `30%` (Max Lv 5) | Epikus `16%` (Max Lv 3) | Legendás `8%` (Max Lv 3) | Ultimátum `2%` (Max Lv 2).
 * **Újrasorsolás (1x / választás):** Aranyfog (`100 × aktuális szoba`) VAGY **Vér-Újrasorsolás** (`15% aktuális ÉP feláldozása`).
+* **Harci szinergiák:** A Sorozatlövés minden leadott alap-sortűzhöz önálló, előre lefoglalt, 75 ms-os szimulációs időközű utólövéseket ütemez. Szünet és hitstop nem lépteti az ütemezést, halál és szobaváltás törli. Az elemi időszakos sebzés egyetlen ÉP-tranzakcióban, de tűz/méreg/vérzés típusonként eltérő szettszorzóval és külön naplósorral számolódik. Az erősebb aktív lassítás és a hosszabb kábítás nem írható felül gyengébb hatással.
 * **Gyakori (1–30):** 1. Élesebb Penge, 2. Gyorsabb Rángatózás, 3. Kövér Szív, 4. Koffein-Lövés, 5. Szemre Célzás, 6. Brutális Krit, 7. Vastagabb Bőr, 8. Elsősegély-Nyalka, 9. Hosszabb Lövedék, 10. Szikra-Lövedék, 11. Jégkocka-Lövedék, 12. Puki-Méreg, 13. Statikus Csípés, 14. Hátralökő Fülest, 15. Vér-Mágnes, 16. Aranyfog-Éhség, 17. Gyorsabb Kitérés, 18. Nagyobb Kaliber, 19. Összetört Csontok, 20. Első Vér, 21. Tüskés Bőr, 22. Hulla-Nasi, 23. Kisebb Célpont, 24. Üres Tár Düh, 25. Futó-Adrenalin, 26. Pajzs-Törő, 27. Főellenfél-Alázó, 28. Részecske-Fröccs, 29. Szellem-Lépés, 30. Tanulékony Mészáros.
 * **Ritka (31–55):** 31. Dupla Cső, 32. Átlós Szórás, 33. Oldalsó Lövedékek, 34. Hátbalövő, 35. Pattogó Golyók, 36. Fal-Pattogás, 37. Átszúró Nyíl, 38. Keringő Bárdok, 39. Keringő Tűzgömbök, 40. Keringő Jégcsapok, 41. Keringő Áramgömbök, 42. Rázó Lövedék, 43. Vérző Sebek, 44. Öngyilkos Plüss-Pók, 45. Kritikus Robbanás, 46. Szent Védőburok, 47. Fagyos Föld, 48. Lángoló Talpak, 49. Vámpír-Harapás, 50. Szilánk-Halál, 51. Célkövető Szemgolyók, 52. Óriás-Gyilkos, 53. Fúró-Körfűrész, 54. Pestis-Tócsa, 55. Dühös Visszacsapás.
 * **Epikus (56–75):** 56. Sorozatlövés, 57. Láncvillám-Vihar, 58. Vér-Szökőkút, 59. Meteor-Muffin, 60. Fekete Lyuk Gránát, 61. Tükörkép-Klón, 62. Láncfűrész-Bumeráng, 63. Fagyasztó Széttörés, 64. Tűznóva Gyűrű, 65. Hentes-Kampó, 66. Savas Eső, 67. Pajzs-Pörgettyű, 68. Kivégző-Guillotine, 69. Mérgező Csapda-Vonal, 70. Őrjöngő Szívverés, 71. Kacagó Átok, 72. Túlterhelt Lézer, 73. Csont-Ketrec, 74. Adrenalin-Golyóidő, 75. Szárnyas Mini-Kísérő.
@@ -180,6 +181,8 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
 13. Szent Védőburok + Pajzs-Pörgettyű → **ÁTTÖRHETETLEN KOPONYA-BUNKER**
 14. Tükörkép-Klón + Sorozatlövés → **SKIZOFRÉN SORTŰZ**
 15. Kacagó Átok + Nekro-Hadsereg → **ŐRÜLT ZOMBI-SZEKTA**
+
+A PLÜSS-DRÓN RAJ célkövető, robbanó plüsspók-lövedékeinek sebzése az evolúció saját sorára kerül. A Mesterlövész-Átütés előre kilőtt lövedékei minden ellenfélen áthatolnak (`+40% / +80% / +120%`), de az oszlopok továbbra is fedezéket adnak.
 
 ---
 

@@ -1,5 +1,6 @@
 import { shardMultiplier } from './VictoryReward.ts'
 import { dist, type Point, type Target } from './HeroPowers.ts'
+import { applySlow, applyStun } from './StatusEffects.ts'
 import type { Danger } from './Arena.ts'
 
 export type Phase5Effect =
@@ -13,7 +14,7 @@ export type Phase5Loadout = {
   glow?: boolean
 }
 
-export type DamageKind = 'bleed' | 'burn' | 'shock' | 'poison' | 'blast' | 'summon' | 'hazard'
+export type DamageKind = 'bleed' | 'fire' | 'burn' | 'shock' | 'poison' | 'blast' | 'summon' | 'hazard'
 type Dot = 'loadoutBleed' | 'loadoutBurn' | 'loadoutPoison'
 type Source = { label: string; kind: DamageKind }
 type Host = {
@@ -43,6 +44,7 @@ const blastAttacks = new Set([
   'critBurst',
   'splash',
   'spider',
+  'drones',
   'fountain',
   'shatter',
   'nuke',
@@ -178,7 +180,8 @@ export class Phase5Combat {
     if (this.pieces(2, 2) && (kind === 'summon' || (source && summons.has(source)))) total *= 1.15
     if (
       this.pieces(3, 2) &&
-      (kind === 'burn' ||
+      (kind === 'fire' ||
+        kind === 'burn' ||
         kind === 'blast' ||
         (source && (fireAttacks.has(source) || blastAttacks.has(source))))
     )
@@ -280,12 +283,11 @@ export class Phase5Combat {
         }
         const freeze = this.gear('freeze') + this.curse(4)
         if (freeze) {
-          if (this.curse(4) && e.slow > 0 && e.slowFactor >= 35 && e.stun <= 0) {
-            e.stun = 0.55
+          const shatter = this.curse(4) && e.slow > 0 && e.slowFactor >= 35 && e.stun <= 0
+          applySlow(e, Math.min(80, freeze + (this.curse(4) ? 25 : 0)), 2)
+          if (shatter) {
+            applyStun(e, 0.55)
             this.strike(e, this.curse(4), frostCurse)
-          } else {
-            e.slow = Math.max(2, e.slow)
-            e.slowFactor = Math.min(80, Math.max(e.slowFactor, freeze + (this.curse(4) ? 25 : 0)))
           }
         }
       }
@@ -294,7 +296,7 @@ export class Phase5Combat {
     const shock = this.gear('shock') + this.curse(2)
     if (shock && this.shockCooldown <= 0 && Math.random() * 100 < Math.min(100, shock)) {
       this.shockCooldown = 0.35
-      e.stun = Math.max(0.65, e.stun)
+      applyStun(e, 0.65)
       const next = this.closest(e, e, 220)
       this.host.drawEffect(e, this.curse(2) ? shockCurse.label : shockGear.label, '#94ecff')
       if (next) this.strike(next, 30 + shock, this.curse(2) ? shockCurse : shockGear)

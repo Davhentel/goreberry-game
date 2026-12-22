@@ -90,9 +90,9 @@ export function paintSkillShot(c: Pen, b: Projectile, t: number) {
   c.save()
   c.translate(b.x, b.y)
   c.rotate(Math.atan2(b.vy, b.vx))
-  const hue = b.source === 'prism' ? 'hsl(' + Math.floor(230 * t + b.vx) + ' 100% 65%)' : color(b.source)
+  const hue = b.behavior === 'prism' ? 'hsl(' + Math.floor(230 * t + b.vx) + ' 100% 65%)' : color(b.behavior)
   shape(c, hue, -19, -3, 6, 0, -19, 3)
-  switch (b.source) {
+  switch (b.behavior) {
     case 'boomerang':
     case 'saw':
     case 'mill':
@@ -128,7 +128,7 @@ export function paintSkillShot(c: Pen, b: Projectile, t: number) {
       c.fillRect(-6, -6, 12, 12)
       break
     default:
-      oval(c, 0, 0, 9, 5, b.source === 'lord' ? '#ff466e' : hue)
+      oval(c, 0, 0, 9, 5, b.behavior === 'lord' ? '#ff466e' : hue)
       oval(c, 1, -1, 5, 2, '#fff6bd', 0)
   }
   c.restore()

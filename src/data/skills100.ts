@@ -357,7 +357,7 @@ export const skills100 = [
     'Mesterlövész-Átütés',
     90,
     40,
-    'Az előre kilőtt lövedékek mindenen áthatolnak és +#%-ot sebeznek.',
+    'Az előre kilőtt lövedékek minden ellenfélen áthatolnak és +#%-ot sebeznek.',
   ),
   skill(88, 'undead', 'Nekro-Hadsereg', 49, 2, 'A hullákból legfeljebb # támadó csontváz kel fel.'),
   skill(

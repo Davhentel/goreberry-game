@@ -1,4 +1,5 @@
 import { dotState, type DamageKind } from './Phase5Combat.ts'
+import type { DamagePart } from './ElementalDamage.ts'
 import { AnimationSystem } from '../graphics/AnimationSystem.ts'
 import type { stats } from '../store/gameStore'
 import type { Flash, Pools, Projectile, Shot } from './ObjectPool'
@@ -46,6 +47,7 @@ type Arena = {
     source?: string,
     kind?: DamageKind,
     direct?: boolean,
+    parts?: readonly DamagePart[],
   ) => void
   extraPierce?: () => number
   announce: (title: string) => void
@@ -195,7 +197,7 @@ export class HeroPowers {
     b.ttl = 2.7
     b.crit = critical
     b.kind = kind
-    b.source = ''
+    b.sourceKey = b.behavior = ''
     b.setBomb = false
     b.walls = b.ricochets = 0
     b.owner = -1
@@ -336,7 +338,16 @@ export class HeroPowers {
       }
       if (e.tick <= epsilon) {
         e.tick += 0.5
-        this.strike(e, 0.25 * e.stacks, this.arena.hero.power === 'plague' ? 'poison' : undefined)
+        const power = this.arena.hero.power
+        this.strike(
+          e,
+          0.25 * e.stacks,
+          power === 'plague' || power === 'totem'
+            ? 'poison'
+            : power === 'napalm'
+              ? 'fire'
+              : undefined,
+        )
       }
     }
   }

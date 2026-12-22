@@ -47,7 +47,9 @@ import { GameLoop } from './GameLoop'
 import { SkillSystem, cards, goldPrice } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
 import { resolveProtection, resolveSelfDetonation } from './CombatResolution'
+import { applyStun } from './StatusEffects'
 import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
+import { distributeDamage, resolvedPartsAmount, weightDamageParts, type DamagePart } from './ElementalDamage'
 import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
 import { audioSynth } from './AudioSynth'
 
@@ -155,8 +157,8 @@ export class Room {
     player: this.player,
     foes: this.foes,
     pools: this.pools,
-    damage: (enemy, amount, crit, source, kind, direct) =>
-      this.hit(enemy, amount, crit, source || undefined, kind, direct),
+    damage: (enemy, amount, crit, source, kind, direct, parts) =>
+      this.hit(enemy, amount, crit, source || undefined, kind, direct, parts),
     extraPierce: () => this.gear.penetration(),
     announce: (title) => {
       this.motion.special()
@@ -356,6 +358,7 @@ export class Room {
   destroy() {
     if (this.destroyed) return
     this.destroyed = true
+    this.combat.cancelBurst()
     this.afterRecovery.length = 0
     this.controls.reset()
     this.canvas.inert = true
@@ -619,31 +622,7 @@ export class Room {
     b.setBomb = false
     this.areaDamage(b, 82, b.damage, 'Kritikus lufi-bomba', true)
   }
-  private hit(
-    e: Target,
-    damage: number,
-    crit: boolean,
-    source?: string,
-    kind?: DamageKind,
-    direct = false,
-  ) {
-    if (!this.active || e.hp <= 0) return
-    const gore = getState().settings.gore
-    const foe = e as Foe
-    const rank = enemies[e.id].rank
-    damage *= this.gear.multiplier(e, rank !== 'normal', source, kind)
-    damage = this.combat.amplify(e, foe.acid > 0 ? damage * 1.5 : damage)
-    if (foe.shield > 0 && !this.cheats().kill) {
-      const blocked = Math.min(foe.shield, damage)
-      foe.shield -= blocked
-      damage -= blocked
-      this.text(e, 'Pajzs −' + blocked, '#94ecff')
-      if (!damage) return
-    }
-    const instant = this.cheats().kill
-    const cap = phaseFloor(foe, this.room)
-    const dealt = instant ? e.hp : Math.min(damage, e.hp - cap)
-    if (dealt <= 0) return
+  private recordDamage(dealt: number, gore: number, source?: string, direct = false) {
     const card = source ? damageCards.get(source) : undefined
     const innate = source === this.hero.skill || (!source && !direct)
     const name = card?.name ?? source ?? (direct ? this.weapon : this.hero.skill)
@@ -657,6 +636,41 @@ export class Room {
           ? 'weapon'
           : 'other'
     this.stats.hit(dealt, name, gore, category)
+  }
+  private hit(
+    e: Target,
+    damage: number,
+    crit: boolean,
+    source?: string,
+    kind?: DamageKind,
+    direct = false,
+    parts?: readonly DamagePart[],
+  ) {
+    if (!this.active || e.hp <= 0) return
+    const gore = getState().settings.gore
+    const foe = e as Foe
+    const rank = enemies[e.id].rank
+    const weighted = parts
+      ? weightDamageParts(parts, (part) => this.gear.multiplier(e, rank !== 'normal', part.source, part.kind))
+      : undefined
+    damage = weighted && parts
+      ? resolvedPartsAmount(parts, weighted)
+      : damage * this.gear.multiplier(e, rank !== 'normal', source, kind)
+    damage = this.combat.amplify(e, foe.acid > 0 ? damage * 1.5 : damage)
+    if (foe.shield > 0 && !this.cheats().kill) {
+      const blocked = Math.min(foe.shield, damage)
+      foe.shield -= blocked
+      damage -= blocked
+      this.text(e, 'Pajzs −' + blocked, '#94ecff')
+      if (!damage) return
+    }
+    const instant = this.cheats().kill
+    const cap = phaseFloor(foe, this.room)
+    const dealt = instant ? e.hp : Math.min(damage, e.hp - cap)
+    if (dealt <= 0) return
+    if (weighted)
+      distributeDamage(weighted, dealt, (key, amount) => this.recordDamage(amount, gore, key))
+    else this.recordDamage(dealt, gore, source, direct)
     foe.hitByPlayer = true
     e.hp -= dealt
     if (this.room.boss) this.hud.bossHp = e.hp / e.max
@@ -791,6 +805,7 @@ export class Room {
     audioSynth.play('hurt')
     if (this.hud.hp) this.combat.retaliate(attacker)
     if (!this.hud.hp) {
+      this.combat.cancelBurst()
       if (this.combat.revive()) {
         audioSynth.play('revive')
         return
@@ -897,6 +912,7 @@ export class Room {
   private async finish(won: boolean, ended = false) {
     if (!this.verifyProfile() || this.mode === 'won' || this.mode === 'lost' || this.mode === 'ended')
       return
+    this.combat.cancelBurst()
     this.mode = ended ? 'ended' : won ? 'won' : 'lost'
     if (won) this.healRoom()
     if (won && this.continues && this.hud.max > 1) {
@@ -978,6 +994,7 @@ export class Room {
     this.healFromDamage(this.state.talents[6] * 2)
   }
   private advanceWave() {
+    this.combat.cancelBurst()
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.combat.v.firstAid)
     if (this.room.mini) {
       this.hud.hp = Math.min(this.hud.max, this.hud.hp + Math.ceil(this.hud.max * 0.35))
@@ -1014,7 +1031,7 @@ export class Room {
     this.burst(p, '#ffb526', 32)
     for (const e of this.foes)
       if (dist(p, e) <= 139 + e.r) {
-        e.stun = 1.5
+        applyStun(e, 1.5)
         this.hit(e, Math.round(this.hero.attack * 3.5), false, 'Dinamit-Vérhordó', 'blast')
       }
   }
@@ -1534,7 +1551,7 @@ export class Room {
             c.ellipse(b.x, b.y, 11, 13, 0, 0, tau)
             c.fill()
             c.stroke()
-          } else if (b.source) paintSkillShot(c, b, this.time)
+          } else if (b.sourceKey) paintSkillShot(c, b, this.time)
           else paintShot(c, b, this.hero.power, this.hero.color, this.time)
           c.restore()
           continue

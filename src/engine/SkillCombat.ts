@@ -1,4 +1,7 @@
 import { dist, type HeroPowers, type Point, type Target } from './HeroPowers.ts'
+import { totalDamageParts, type DamagePart } from './ElementalDamage.ts'
+import { applySlow, applyStun } from './StatusEffects.ts'
+import { ObjectPool } from './ObjectPool.ts'
 import type { Projectile, Shape, SkillEffect, Satellite } from './ObjectPool'
 import type { Ability, SkillSystem } from './SkillSystem'
 
@@ -47,9 +50,10 @@ export class SkillCombat {
   private army = 0
   private running = 0
   private time = 0
-  private burstLeft = 0
-  private burstAngle = 0
-  private burstDelay = 0
+  // At most one base volley per simulation step. Three follow-ups take
+  // 225 ms; even the room's 0.45× slow-motion step needs only 30 slots.
+  // Keep the volley angle and its own deadline in preallocated storage.
+  private readonly bursts = new ObjectPool(32, () => ({ angle: 0, left: 0, due: 0 }))
   private bulletTime = 0
   private width = 1
   private height = 1
@@ -95,8 +99,12 @@ export class SkillCombat {
     this.refreshSatellites()
   }
   startWave() {
+    this.cancelBurst()
     this.shields = this.shieldCap
     this.arena.pools.SkillEffects.count = 0
+  }
+  cancelBurst() {
+    this.bursts.count = 0
   }
   get shieldCap() {
     return this.v.bubble + this.v.bunker * 3
@@ -227,18 +235,20 @@ export class SkillCombat {
         this.strike(e, percent, source)
     }
   }
-  private shot(source: Ability, p: Point, a: number, percent: number, speed = 480) {
+  private shot(source: Ability, p: Point, a: number, percent: number, speed = 480, behavior = source) {
     const b = this.powers.launch(p, a, 'normal')
     if (!b) return
-    b.source = source
+    // The effect's movement/impact may be inherited, but its damage belongs to its own card.
+    b.sourceKey = source
+    b.behavior = behavior
     b.damage = Math.round((b.damage * percent) / 100)
     b.vx = speed * Math.cos(a)
     b.vy = speed * Math.sin(a)
-    if (source === 'saw' || source === 'arsenal' || bouncing.has(source)) {
+    if (behavior === 'saw' || behavior === 'arsenal' || bouncing.has(behavior)) {
       b.pierce = Infinity
       b.radius = 16
     }
-    if (source === 'tesla') b.ricochets = 5
+    if (behavior === 'tesla') b.ricochets = 5
     return b
   }
   private circle(source: Ability, p: Point, n: number, percent: number, offset = this.time) {
@@ -271,6 +281,7 @@ export class SkillCombat {
     const shots = pools.PlayerProjectiles
     const start = shots.count
     this.powers.fire(a, 1 + v.double, nearest)
+    const baseFired = shots.count > start
     for (let i = start; i < shots.count; i++) this.configure(shots.entries[i], true)
     const extra = (direction: number) => {
       const b = this.powers.launch(p, direction, 'normal', Math.random() * 100 < hero.crit)
@@ -289,9 +300,14 @@ export class SkillCombat {
     if (this.powers.shots % 3 === 0)
       for (let i = 0; i < v.saw; i++) this.shot('saw', p, a + (i - (v.saw - 1) / 2) * 0.2, 110)
     if (v.tesla) for (const d of [-0.12, 0.12]) this.shot('tesla', p, a + d, 90)
-    this.burstAngle = a
-    this.burstLeft = v.burst
-    this.burstDelay = 0.075
+    if (v.burst && baseFired) {
+      const burst = this.bursts.take()
+      if (burst) {
+        burst.angle = a
+        burst.left = v.burst
+        burst.due = this.time + 0.075
+      }
+    }
     const sats = pools.Satellites
     for (let i = 0; i < sats.count; i++) {
       const s = sats.entries[i]
@@ -302,11 +318,11 @@ export class SkillCombat {
     }
   }
   beforeMove(b: Projectile) {
-    if (homing.has(b.source)) {
+    if (homing.has(b.behavior)) {
       const target = this.closest(b)
       if (target) this.moveToward(b, target, Math.hypot(b.vx, b.vy))
     }
-    if (bouncing.has(b.source)) {
+    if (bouncing.has(b.behavior)) {
       if (
         !b.returning &&
         (b.ttl < 2.1 || b.x < 10 || b.x > this.width - 10 || b.y < 10 || b.y > this.height - 10)
@@ -347,7 +363,7 @@ export class SkillCombat {
       return
     }
     const ttl = b.ttl
-    if (!b.source) {
+    if (!b.sourceKey) {
       const damage = b.damage
       b.damage += Math.round((v.giant * e.max) / 100)
       this.powers.impact(b, e)
@@ -357,9 +373,9 @@ export class SkillCombat {
       b.visited.add(e.slot)
       if (b.pierce > 0) b.pierce--
       else b.ttl = 0
-      this.arena.damage(e, b.damage, false, b.source)
-      if (b.source === 'cookie' || b.source === 'spider') this.blast(b.source, e, 110, 125)
-      if (b.source === 'tesla') this.chain(e, 3, 80, 'tesla')
+      this.arena.damage(e, b.damage, false, b.sourceKey)
+      if (b.behavior === 'cookie' || b.behavior === 'spider') this.blast(b.sourceKey, e, 110, 125)
+      if (b.behavior === 'tesla') this.chain(e, 3, 80, b.sourceKey)
     }
     if (b.ricochets > 0) {
       const next = this.closest(e, e, b.visited) ?? (v.pinball ? this.closest(e, e) : undefined)
@@ -372,7 +388,7 @@ export class SkillCombat {
         this.moveToward(b, next, Math.hypot(b.vx, b.vy))
         b.ttl = ttl
         this.fx(v.pinball ? 'pinball' : 'bounce', e, 28)
-      } else if (v.pinball && !b.source) b.ttl = ttl
+      } else if (v.pinball && !b.sourceKey) b.ttl = ttl
     }
   }
   private onShotHit(b: Projectile, e: Target) {
@@ -381,12 +397,9 @@ export class SkillCombat {
       if (v.spark || v.fusion) e.burn = 2.05
       if (v.gas) e.poison = 3.05
       if (v.bleed) e.bleeding = 3.05
-      if (v.ice || v.fusion) {
-        e.slow = 2
-        e.slowFactor = Math.max(v.ice, v.fusion ? 20 : 0)
-      }
+      if (v.ice || v.fusion) applySlow(e, Math.max(v.ice, v.fusion ? 20 : 0), 2)
       if (v.shock && Math.random() * 100 < v.shock) {
-        e.stun = 0.5
+        applyStun(e, 0.5)
         this.fx('shock', e, 40)
       }
       if (v.push) {
@@ -399,10 +412,7 @@ export class SkillCombat {
       if (v.swamp) e.poison = 3.05
       if (v.shatter) {
         if (e.slow > 0 || e.stun > 0 || this.freeze > 0) this.blast('shatter', e, 94, v.shatter)
-        else {
-          e.slow = 1.5
-          e.slowFactor = 25
-        }
+        else applySlow(e, 25, 1.5)
       }
       if (e.hp > 0 && e.hp / e.max < Math.max(v.execute / 100, v.scaffold / 3)) {
         this.fx('execute', e, 54)
@@ -535,7 +545,7 @@ export class SkillCombat {
     e.curseTick -= dt
     if (e.curse > 0 && e.curseTick <= 0) {
       e.curseTick = 1
-      e.stun = Math.max(e.stun, this.v.sect ? 0.5 : this.v.curse / 10)
+      applyStun(e, this.v.sect ? 0.5 : this.v.curse / 10)
       this.fx('curse', e, 32)
     }
     e.damageTick -= dt
@@ -545,23 +555,30 @@ export class SkillCombat {
     const burn = e.burn > 0 ? Math.max(v.spark, v.fusion ? 20 : 0, v.fireballs ? 24 : 0) : 0
     const poison = e.poison > 0 ? Math.max(v.gas, v.swamp ? 40 : 0) : 0
     const bleed = e.bleeding > 0 ? Math.max(v.bleed, v.crown ? 60 : 0) : 0
-    this.strike(
-      e,
-      (burn + poison) * factor(v.fusion) + bleed,
-      v.fusion && (burn || poison)
-        ? 'fusion'
-        : bleed > Math.max(burn, poison)
-          ? v.crown
-            ? 'crown'
-            : 'bleed'
-          : burn >= poison
-            ? v.fireballs
-              ? 'fireballs'
-              : 'spark'
-            : v.swamp
-              ? 'swamp'
-              : 'gas',
-    )
+    if (!burn && !poison && !bleed) return
+    const parts: DamagePart[] = []
+    const attack = this.arena.hero.attack / 100
+    if (burn)
+      parts.push({
+        source: v.spark === burn ? 'spark' : v.fireballs && burn === 24 ? 'fireballs' : 'fusion',
+        kind: 'fire',
+        amount: burn * factor(v.fusion) * attack,
+      })
+    if (poison)
+      parts.push({
+        source: v.gas === poison ? 'gas' : 'swamp',
+        kind: 'poison',
+        amount: poison * factor(v.fusion) * attack,
+      })
+    if (bleed)
+      parts.push({
+        source: v.bleed === bleed ? 'bleed' : 'crown',
+        kind: 'bleed',
+        amount: bleed * attack,
+      })
+    // Keep this a single health transaction even when all three effects tick.
+    // The individual kinds, weights and accounting keys travel with the hit.
+    this.arena.damage(e, Math.max(1, Math.round(totalDamageParts(parts))), false, undefined, undefined, false, parts)
   }
   private refreshSatellites() {
     const {
@@ -637,7 +654,7 @@ export class SkillCombat {
       return
     }
     if (key === 'wing' || key === 'clones' || key === 'arsenal' || key === 'drones') {
-      this.shot(key === 'drones' ? 'spider' : key, s, angle(s, target), key === 'wing' ? 55 : 85)
+      this.shot(key, s, angle(s, target), key === 'wing' ? 55 : 85, 480, key === 'drones' ? 'spider' : key)
       s.timer = key === 'drones' ? 1.45 : key === 'wing' ? 0.7 : 0.45
       return
     }
@@ -645,7 +662,7 @@ export class SkillCombat {
     s.timer = melee ? 0.6 : 0.24
     if (key === 'orbs') this.chain(target, 2, 55, 'orbs')
     if (key === 'fireballs') target.burn = 2.05
-    if (key === 'icicles') target.stun = 0.65
+    if (key === 'icicles') applyStun(target, 0.65)
     if (key === 'crown') target.bleeding = 3.05
     if (key === 'sect') {
       s.anim.special()
@@ -694,10 +711,7 @@ export class SkillCombat {
         e.x += (f.x - e.x) * n
         e.y += (f.y - e.y) * n
       }
-      if (f.source === 'frost') {
-        e.slow = 0.5
-        e.slowFactor = v.frost
-      }
+      if (f.source === 'frost') applySlow(e, v.frost, 0.5)
       if (f.source === 'swamp') e.poison = 3.05
       if (hit) {
         if (f.source === 'vortex') this.heal(2)
@@ -743,13 +757,13 @@ export class SkillCombat {
     if (this.ready('god', 6, dt)) this.divine = v.god
     if (this.ready('glitch', 4, dt)) {
       this.glitch = v.glitch
-      for (const e of foes) e.stun = Math.max(e.stun, v.glitch)
+      for (const e of foes) applyStun(e, v.glitch)
       this.fx('glitch', p, 500, 'ring', 0.7)
     }
     if (this.ready('morgue', 2, dt))
       for (const e of foes) {
         if (e.hp <= 0) continue
-        e.stun = 1
+        applyStun(e, 1)
         this.blast('morgue', e, 85, 155)
       }
     if (this.ready('spider', 3, dt)) this.circle('spider', p, v.spider, 55)
@@ -787,7 +801,7 @@ export class SkillCombat {
     if (this.ready('zeus', 3, dt))
       for (const e of foes) {
         if (e.hp <= 0) continue
-        e.stun = 0.75
+        applyStun(e, 0.75)
         this.link('zeus', { x: e.x, y: 0 }, e, v.zeus)
       }
     if (this.ready('vortex', 3, dt)) this.fx('vortex', p, 156, 'field', 2.8, v.vortex)
@@ -827,10 +841,19 @@ export class SkillCombat {
     frame.hp = this.hud.hp
     this.historyIndex = (this.historyIndex + 1) % this.history.length
     for (const e of this.arena.foes) if (e.hp > 0) this.status(e, dt)
-    if (this.burstLeft && (this.burstDelay -= dt) <= 0) {
-      this.burstLeft--
-      this.burstDelay = 0.075
-      this.shot('burst', this.p, this.burstAngle, 90, 620)
+    if (this.hud.hp <= 0) this.cancelBurst()
+    // Absolute simulation deadlines retain sub-frame remainder and pause
+    // naturally with the rest of the combat clock. A later volley never
+    // replaces an earlier one. At pool saturation, keep the pending shot
+    // for a later step instead of allocating or exceeding capacity.
+    for (let i = this.bursts.count - 1; i >= 0; i--) {
+      const burst = this.bursts.entries[i]
+      while (burst.left > 0 && burst.due <= this.time + 1e-9) {
+        if (!this.shot('burst', this.p, burst.angle, 90, 620)) break
+        burst.left--
+        burst.due += 0.075
+      }
+      if (!burst.left) this.bursts.release(i)
     }
     const target = this.closest(this.p)
     if (target) this.periodic(dt, target, moving, firing)

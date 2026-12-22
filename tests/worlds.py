@@ -57,7 +57,21 @@ def run(page):
         # and layout are painted. Assert after the actual new viewport.
         page.wait_for_function("([w,h]) => innerWidth === w && innerHeight === h", arg=[w,h])
         page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-        assert page.locator(".scroll").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,h)
+        scroll = page.locator(".scroll")
+        fits = scroll.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if not fits:
+            print("World panel geometry:", scroll.evaluate("""e => {
+              const root = e.getBoundingClientRect();
+              return {client:e.clientWidth, scroll:e.scrollWidth, viewport:innerWidth,
+                root:[root.left,root.right], children:[...e.querySelectorAll("*")]
+                 .map(x=>{const r=x.getBoundingClientRect();return {
+                  tag:x.tagName,cls:typeof x.className==="string"?x.className:"",
+                  text:x.textContent?.trim().slice(0,45),left:r.left,right:r.right,width:r.width,
+                  client:x.clientWidth,scroll:x.scrollWidth
+                 }}).filter(x=>x.right>root.left+e.clientWidth+1 || x.scroll>x.client+2)
+                 .sort((a,b)=>b.right-a.right).slice(0,20)}
+            }"""), flush=True)
+        assert fits, (w,h)
     page.locator("nav button").nth(7).tap()
     for switch in ["Halhatatlanság", "Együtéses ölés"]:
         page.get_by_role("switch", name=switch).tap()

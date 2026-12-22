@@ -76,7 +76,8 @@ with sync_playwright() as pw:
             assert snap["input"] == first["input"], result
             assert all(abs(n) > 0.1 for n in snap["input"]), snap
             assert snap["dimensions"] == [round(n * snap["dpr"] * snap["scale"]) for n in snap["css"]], snap
-            assert all(abs(a - d / c) < 1e-8 for a, d, c in zip(snap["transform"], snap["dimensions"], snap["css"])), snap
+            # The Canvas backing transform may be stored as float32 by Chromium.
+            assert all(abs(a - d / c) < 1e-6 for a, d, c in zip(snap["transform"], snap["dimensions"], snap["css"])), snap
         print(f"{kind}: 1×/0,8×/0,6× backing store, azonos aréna, találat és két érintőkar rendben.")
     except Exception:
         out = Path(os.getenv("SCREENSHOT_DIR", "test-results/e6-render"))

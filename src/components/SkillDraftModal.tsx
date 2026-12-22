@@ -20,7 +20,7 @@ export function ActiveSkills({ skills }: { skills: SkillSystem }) {
       <summary>Futam képességei · {active.length}</summary>
       {active.map((c) => (
         <div key={c.id} style={artStyle(c)}>
-          <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} />
+          <SkillIcon id={c.icon} skill={c.id} evolution={'parents' in c ? c.id : undefined} />
           <div>
             <strong>
               {c.name} · {skills.level(c.id)}/{c.max}
@@ -64,7 +64,7 @@ export function SkillDraftModal({ room, hp }: { room: Room; hp: number }) {
             >
               <b className="rarity">{evolution ? 'EVOLÚCIÓ' : tierNames[c.tier]}</b>
               <div className="skill-art">
-                <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} />
+                <SkillIcon id={c.icon} skill={c.id} evolution={'parents' in c ? c.id : undefined} />
               </div>
               <h3>{c.name}</h3>
               <div className="steps">

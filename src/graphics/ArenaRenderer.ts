@@ -91,6 +91,95 @@ function tile(c: Pen, x: number, y: number, w: number, h: number, fill: string) 
   box(c, x + 3, y + 1, w - 7, h - 8, '#ffffff0d', 5, '#fff7ea33', 2)
   line(c, '#ffffff47', 2, x + 7, y + 3, x + w * 0.52, y + 3)
 }
+function polygon(c: Pen, pts: readonly (readonly [number, number])[], fill: string, edge: string, weight = 2) {
+  c.beginPath()
+  pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y))
+  c.closePath()
+  c.fillStyle = fill
+  c.fill()
+  c.strokeStyle = edge
+  c.lineWidth = weight
+  c.stroke()
+}
+// A floor texture layer, not a collision or damage layer. All dangerous zones
+// retain the same independent high-contrast telegraphs above these materials.
+function worldTerrain(c: Pen, world: number, w: number, h: number, rand: () => number) {
+  if (world === 11) {
+    // Brickwork, inset stormwater lanes and the muted rainbow effluent in the preview.
+    c.fillStyle = '#473b39'
+    c.fillRect(0, 0, w, h)
+    for (let y = -2, row = 0; y < h; y += 34, row++)
+      for (let x = -67 + row % 2 * 33; x < w; x += 67) {
+        const colors = ['#71594d', '#65514c', '#765d51', '#604d4b']
+        box(c, x + 1, y + 1, 64, 31, colors[Math.floor(rand() * colors.length)], 4, '#362c32', 2)
+        line(c, '#ba997751', 1.6, x + 5, y + 4, x + 53, y + 4)
+      }
+    const channel = (path: number[]) => {
+      c.save()
+      c.lineJoin = 'round'
+      c.lineCap = 'round'
+      line(c, '#201926', 64, ...path)
+      line(c, '#897460', 57, ...path)
+      line(c, '#323c48', 49, ...path)
+      // Coloured flow within a clearly bordered ornamental channel.
+      const palette = ['#a65b94', '#ba7d62', '#a8a364', '#5b9b81', '#5a829b']
+      for (let band = 0; band < palette.length; band++) {
+        const offset = (band - 2) * 7
+        line(c, palette[band], 8, ...path.map((v, i) => i % 2 ? v + offset : v))
+      }
+      c.restore()
+    }
+    channel([18, h * 0.28, w * 0.22, h * 0.28, w * 0.28, h * 0.45, w * 0.43, h * 0.45,
+      w * 0.53, h * 0.6, w * 0.72, h * 0.6, w * 0.79, h * 0.72, w - 18, h * 0.72])
+    for (let i = 0; i < 10; i++) {
+      const x = w * 0.06 + rand() * w * 0.12, y = h * 0.28 + (rand() - 0.5) * 26
+      disc(c, x, y, 2 + rand() * 4, 2.5, '#d0fff155', '#d2f3e388', 1)
+    }
+  } else if (world === 17) {
+    // Jagged basalt flags over dark magma. Ambient fissures are narrow and
+    // dimmer than actual hazards, so gameplay rings stay immediately legible.
+    c.fillStyle = '#512d39'
+    c.fillRect(0, 0, w, h)
+    const tw = 104, th = 75
+    for (let y = -th, row = 0; y < h; y += th, row++)
+      for (let x = -tw + row % 2 * tw * 0.5; x < w; x += tw) {
+        const jig = () => rand() * 6
+        const colors = ['#4f4850', '#57505a', '#62515a', '#51434d']
+        const points: [number, number][] = [
+          [x + 8 + jig(), y + 3 + jig()], [x + 70 + jig() * 2, y + 3 + jig()], [x + 98 + jig(), y + 16 + jig() * 2],
+          [x + 85 + jig() * 2, y + 57 + jig()], [x + 34 + jig() * 3, y + 67 + jig()], [x + 3 + jig() * 2, y + 49 + jig() * 2]
+        ]
+        polygon(c, points.map(([a, b]) => [a, b + 5] as const), '#322333', '#2b192b', 3)
+        polygon(c, points, colors[Math.floor(rand() * colors.length)], '#a65436', 1.6)
+        line(c, '#ac8c8560', 2, x + 18, y + 10, x + 56, y + 7, x + 72, y + 10)
+        if (rand() > 0.4) {
+          line(c, '#a35b3c', 4, x + 9, y + 57, x + 26, y + 51, x + 31, y + 37, x + 52, y + 30)
+          line(c, '#ef9d4c', 1.6, x + 9, y + 57, x + 26, y + 51, x + 31, y + 37, x + 52, y + 30)
+        }
+      }
+    // Lava stream just within the edge, with sparse orange highlights.
+    for (const y of [76, h - 53]) {
+      for (let x = 30; x < w; x += 49) {
+        disc(c, x, y + Math.sin(x * 0.029) * 10, 34, 13, '#763745', '#292032', 1.5)
+        line(c, '#c76842', 2.2, x - 18, y, x + 12, y + 2, x + 25, y - 5)
+      }
+    }
+  } else if (world === 18) {
+    // Cool marble slabs with restrained blue-grey veining and gold joints.
+    c.fillStyle = '#a4b9c9'
+    c.fillRect(0, 0, w, h)
+    for (let y = -2, row = 0; y < h; y += 73, row++)
+      for (let x = -113 + row % 2 * 55; x < w; x += 113) {
+        const colors = ['#c5d5da', '#bacdd6', '#d4dfe3', '#c4cbd0']
+        box(c, x + 1, y + 1, 110, 70, colors[Math.floor(rand() * colors.length)], 3, '#808d9b', 1.7)
+        line(c, '#fbf7dfb0', 2, x + 5, y + 5, x + 106, y + 5)
+        const ox = x + rand() * 26
+        line(c, '#7b99b05e', 2, ox, y + 16, ox + 22, y + 25, ox + 42, y + 22, ox + 79, y + 55)
+        line(c, '#eef7fb94', 1.2, ox, y + 19, ox + 28, y + 28, ox + 46, y + 26, ox + 79, y + 58)
+        if (rand() > 0.65) disc(c, x + 57, y + 37, 17, 7, '#0000', '#b09a6877', 1.8)
+      }
+  }
+}
 // Floor inlays sit below the decals. Keep the centre clear for warning circles.
 function inlays(c: Pen, room: Encounter, w: number, h: number, rand: () => number) {
   const { biome: b, world } = room
@@ -277,6 +366,54 @@ function worldInlays(c: Pen, world: number, w: number, h: number, rand: () => nu
       for (let i = 0; i < 6; i++) line(c, '#8fa070', 2, x + 6 + i * 8, 42, x + 6 + i * 8, 56)
       line(c, '#7f9f39', 2, x + 1, 62, x + 24, 68, x + 44, 63)
     }
+  } else if (world === 11) {
+    // Dark iron drains and wall pipes (scenery only).
+    for (let x = 51; x < w - 36; x += 152) {
+      line(c, '#29232f', 20, x, 2, x, 39, x + 29, 53)
+      line(c, '#879397', 12, x, 2, x, 39, x + 29, 53)
+      line(c, '#ccd0c4', 2.5, x - 3, 10, x - 3, 36, x + 22, 53)
+      disc(c, x + 31, 57, 14, 8, '#29303a', '#798687', 3)
+      line(c, '#528d75', 5, x + 31, 61, x + 36, 77, x + 48, 86)
+    }
+    for (const x of [w * 0.15, w * 0.85]) for (const y of [h * 0.38, h * 0.78]) {
+      disc(c, x, y, 28, 22, '#252b33', '#929995', 4)
+      for (let k = -15; k <= 15; k += 7) line(c, '#879193', 3, x + k, y - 15, x + k, y + 15)
+    }
+  } else if (world === 17) {
+    // Basalt ramparts and broken chunks silhouetted around the lava basin.
+    for (let x = 15; x < w; x += 94) {
+      const y = 52 + rand() * 12
+      polygon(c, [[x - 11, y + 6], [x - 15, y - 26], [x + 6, y - 41],
+        [x + 31, y - 19], [x + 27, y + 8]], '#47313c', '#2a1c2a', 3)
+      line(c, '#a4523c', 3, x + 3, y - 31, x + 11, y - 13, x + 5, y + 1)
+      line(c, '#f28d48', 1, x + 3, y - 31, x + 11, y - 13, x + 5, y + 1)
+    }
+  } else if (world === 18) {
+    // Framing cloud banks: keep the clouds off the central combat surface.
+    for (const y of [47, h - 18]) {
+      for (let x = -17; x < w + 35; x += 43 + rand()*26) {
+        const ox = x + rand()*17, oy = y + rand()*10
+        disc(c, ox, oy + 9, 47, 19, '#92adbf')
+        disc(c, ox, oy - 2, 45, 17, '#e1e9e9')
+        disc(c, ox - 17, oy - 11, 25 + rand()*9, 18 + rand()*7, '#e1e9e9')
+        disc(c, ox + 9, oy - 19, 26 + rand()*7, 20 + rand()*8, '#eef4ef')
+      }
+    }
+    // Ornamental gold gate recessed in the cloud-side wall.
+    const cx = w / 2
+    box(c, cx - 88, -7, 176, 75, '#667e92', 15, '#a18c64', 4)
+    for (let x = cx - 73; x <= cx + 73; x += 17) {
+      const top = 12 - (1 - Math.abs(x-cx)/76) * 13
+      line(c, '#9c7139', 7, x, top, x, 58)
+      line(c, '#f7d98b', 3, x - 1, top, x - 1, 58)
+      disc(c, x - 1, top, 4, 6, '#ffe4a0', '#9c7139', 1)
+    }
+    line(c, '#f6d990', 5, cx - 75, 35, cx + 75, 35)
+    disc(c, cx, 35, 7, 8, '#fce5a4', '#956a3c', 2)
+    for (const x of [cx - 84, cx + 84]) {
+      box(c, x - 6, -8, 12, 72, '#e8e4d7', 2, '#ae986d', 2)
+      disc(c, x, 0, 10, 6, '#e6c46f', '#9b7d46', 1)
+    }
   } else if (world === 19) {
     for (const y of [102, h - 76]) {
       line(c, '#160d1f9b', 27, 14, y, w - 14, y)
@@ -317,7 +454,7 @@ export class ArenaRenderer {
       th = world === 7 ? 30 : world === 8 ? 42 : 49
     c.fillStyle = b.floor
     c.fillRect(0, 0, w, h)
-    for (let i = 0; i < h / th; i++) {
+    for (let i = 0; i < h / th && world !== 11 && world !== 17 && world !== 18; i++) {
       for (let j = -1; j < w / tw; j++) {
         const x = (j + (i % 2) * (world % 3) * 0.25) * tw,
           y = i * th
@@ -367,6 +504,7 @@ export class ArenaRenderer {
           )
       }
     }
+    worldTerrain(c, world, w, h, rand)
     c.save()
     c.translate(w / 2, h / 2)
     c.scale(1, 0.72)
@@ -576,6 +714,20 @@ export function paintProp(c: Pen, o: Prop, room: Encounter, t: number) {
     } else if (room.world === 8) {
       for (let x = -r + 7; x < r - 3; x += 9)
         line(c, '#8cbd56dc', 2, x, -h + 1, x - 2, -h + 6, x + 1, -h + 13)
+    } else if (room.world === 11) {
+      // Sewer ironwork: a riveted hatch on the existing collidable prop.
+      box(c, -r + 6, -h + 3, 2 * r - 12, 14, '#3e4a4b', 3, '#202730', 1.8)
+      for (let x = -r + 10; x < r - 5; x += 7) line(c, '#97a5a0', 2, x, -h + 6, x, -h + 14)
+    } else if (room.world === 17) {
+      // Heat-fissured stone casing on the lava arena's unchanged prop geometry.
+      box(c, -r + 3, -h + 2, 2 * r - 6, 14, '#49404a', 2, '#291e30', 1.5)
+      line(c, '#db7543', 3, -r + 6, -h + 7, -r * 0.3, -h + 11, 0, -h + 5, r - 6, -h + 10)
+      line(c, '#ffb65f', 1, -r + 6, -h + 7, -r * 0.3, -h + 11, 0, -h + 5, r - 6, -h + 10)
+    } else if (room.world === 18) {
+      // Golden marble capital matching the heaven gate.
+      box(c, -r + 3, -h + 2, 2 * r - 6, 12, '#e8d5a5', 2, '#a98b58', 1.5)
+      line(c, '#ad8d55', 2, -r + 7, -h + 8, 0, -h + 11, r - 7, -h + 8)
+      disc(c, 0, -h + 6, 5, 5, '#fff0af', '#a98b58', 1)
     } else if (room.world === 19) {
       line(c, '#ffd888', 2, -r + 5, -h + 8, 0, -h + 13, r - 5, -h + 8)
       disc(c, 0, -h + 13, 3.5, 4, '#f05268', '#412033', 1)

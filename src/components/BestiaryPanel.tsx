@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { asset } from '../catalog'
+import { matchesSearch } from '../data/search'
 import { behaviors, enemies, enemyAsset } from '../data/enemies'
 import {
   claimJournalMilestone,
@@ -12,7 +13,7 @@ import {
 } from '../store/gameStore'
 import { Currency } from './phase5Ui'
 import { economyNotice } from '../store/economyResult'
-import { enemyVariant } from '../graphics/enemyVariants'
+import { enemyVariant, miniCrestFrame } from '../graphics/enemyVariants'
 
 // A bejegyzések sorrendje a mentésben rögzített fajazonosítókat követi.
 const notes = [
@@ -150,6 +151,12 @@ export function BestiaryPanel() {
       setPending(false)
     }
   }
+  const visibleEnemies = enemies
+    .map((enemy, id) => ({ ...enemy, id }))
+    .filter(({ id, rank, name: title }) =>
+      (filter === 'all' || filter === rank) &&
+      matchesSearch(save.journal[id] > 0 ? title : 'Ismeretlen lény', name),
+    )
   return (
     <div className="phase5-panel">
       <div className="gear-toolbar gear-bestiary-tools">
@@ -175,9 +182,9 @@ export function BestiaryPanel() {
       <p className="gear-notice" role="status">
         {notice}
       </p>
+      {visibleEnemies.length === 0 && <p role="status">Nincs találat</p>}
       <div className="gear-grid">
-        {enemies.map(({ name: title, ai, rank }, id) => {
-          if (filter !== 'all' && filter !== rank) return null
+        {visibleEnemies.map(({ name: title, ai, rank, id }) => {
           const kills = save.journal[id],
             visible = kills > 0,
             label = visible ? title : 'Ismeretlen lény',
@@ -186,8 +193,6 @@ export function BestiaryPanel() {
             portrait = enemyAsset(id),
             bossSilhouette = rank === 'boss' && !visible,
             variant = visible ? enemyVariant(id) : undefined
-          if (name && !label.toLocaleLowerCase('hu').includes(name.trim().toLocaleLowerCase('hu')))
-            return null
           return (
             <article className="gear-tile gear-bestiary" key={id}>
               <div className="gear-portrait-frame">
@@ -203,19 +208,21 @@ export function BestiaryPanel() {
                 />
                 {variant?.badge && (
                   <span
-                    className="gear-variant-badge"
-                    title="Színváltozat"
-                    aria-label="Színváltozat"
+                    className={'gear-variant-badge' + (variant.crest ? ' gear-mini-crest' : '')}
+                    title={variant.crest ? 'Kisfőellenfél jelvénye' : 'Színváltozat'}
+                    aria-label={variant.crest ? 'Kisfőellenfél jelvénye' : 'Színváltozat'}
                     role="img"
                   >
-                    <svg aria-hidden="true" width="14" height="14" viewBox="-7 -7 14 14">
-                      <path
-                        d="M0-5 5 0 0 5-5 0Z"
-                        fill={variant.badge}
-                        stroke="#211229"
-                        strokeWidth="1.6"
-                      />
-                    </svg>
+                    {variant.crest ? (
+                      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" data-mini-crest={id}>
+                        <path d={miniCrestFrame} fill="#251329" stroke={variant.badge} strokeWidth="2" strokeLinejoin="round" />
+                        <path d={variant.crest} fill="none" stroke={variant.badge} strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" />
+                      </svg>
+                    ) : (
+                      <svg aria-hidden="true" width="14" height="14" viewBox="-7 -7 14 14">
+                        <path d="M0-5 5 0 0 5-5 0Z" fill={variant.badge} stroke="#211229" strokeWidth="1.6" />
+                      </svg>
+                    )}
                   </span>
                 )}
               </div>

@@ -10,7 +10,8 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda exc: page_errors.append(str(exc)))
     page.goto(os.getenv("URL", "http://127.0.0.1:4173/goreberry-game/"))
     page.locator(".modes .endless").wait_for()
-    for level, danger, gore in ((level, danger, gore) for level, danger in ((11, "bricks"), (81, "acid"), (191, "rune")) for gore in range(3)):
+    for level, danger, gore in ((level, danger, gore) for level, danger in ((11, "bricks"), (81, "acid"),
+            (111, "current"), (171, "lava"), (181, "light"), (191, "rune")) for gore in range(3)):
         result = page.evaluate(r"""async ({level, danger, gore}) => {
           const base = location.pathname.replace(/\/?$/, '/');
           const [{ Room }, { SkillSystem }, { update, getState }, { paintZone }] = await Promise.all([
@@ -32,6 +33,24 @@ with sync_playwright() as pw:
           const active = room.arena.add(danger, {x: room.w * 0.35,y:room.h * 0.66}, 53, 1, 2);
           active.age = 1.2;
           room.draw();
+          // Check actual cached terrain pixels, not only the data catalogue.
+          const terrainColors = {
+            11: [[166,91,148],[91,155,129],[113,89,77]],
+            17: [[79,72,80],[239,157,76],[81,45,57]],
+            18: [[197,213,218],[247,217,139],[238,244,239]],
+          }[room.room.world];
+          const terrain = [];
+          if (terrainColors) {
+            const ground = room.renderer.ground;
+            const pixels = ground.getContext('2d').getImageData(0,0,ground.width,ground.height).data;
+            for (const [red,green,blue] of terrainColors) {
+              let count=0;
+              for (let k=0;k<pixels.length;k+=4)
+                if (Math.abs(pixels[k]-red)<=2 && Math.abs(pixels[k+1]-green)<=2 &&
+                    Math.abs(pixels[k+2]-blue)<=2 && pixels[k+3]>245) count++;
+              terrain.push(count);
+            }
+          }
           room.destroy();
           const px = document.createElement('canvas');
           px.width = px.height = 240;
@@ -43,12 +62,14 @@ with sync_playwright() as pw:
           c.clearRect(0,0,240,240);
           paintZone(c,{...warning,x:45,y:100,r:20,length:135,angle:0},0);
           const beamPale = rgb(105,79), beamDark = rgb(105,77);
-          return {world:room.room.world,pale,edge,beamPale,beamDark};
+          return {world:room.room.world,pale,edge,beamPale,beamDark,terrain};
         }""", {"level":level,"danger":danger,"gore":gore})
         assert result["world"] == (level-1)//10, result
         assert result["pale"][0] > 220 and result["pale"][1] > 200, result
         assert max(result["edge"][:3]) < 55 and result["edge"][3] > 200, result
         assert result["beamPale"][0] > 220 and max(result["beamDark"][:3]) < 70, result
+        if result["world"] in (11, 17, 18):
+            assert len(result["terrain"]) == 3 and min(result["terrain"]) > 20, result
         if out := os.getenv("SCREENSHOT_DIR"):
             Path(out).mkdir(exist_ok=True, parents=True)
             page.locator("#arena-proof").screenshot(path=str(Path(out) / f"world-{result['world']+1:02}-gore-{gore}.png"))
@@ -84,5 +105,5 @@ with sync_playwright() as pw:
     if out := os.getenv("SCREENSHOT_DIR"):
         page.locator("#arena-proof").screenshot(path=str(Path(out) / "ultrawide-3440x1440.png"))
     assert not page_errors, page_errors
-    print("Három világ, mindhárom brutalitás, 21:9 erőtér és 11. hullámos biomcsere rendben.")
+    print("Hat kiemelt világ, mindhárom brutalitás, 21:9 erőtér és 11. hullámos biomcsere rendben.")
     browser.close()

@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 BOXES = {
     13: (170, 39, 239, 112), # crown extends above the card
     14: (242, 39, 317, 114), # hat, minigun and both boots
-    16: (14, 132, 83, 205), # scales along the top edge
 }
 
 def main():

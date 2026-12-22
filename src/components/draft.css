@@ -117,6 +117,7 @@
   box-shadow: 0 4px 8px #18091f;
 }
 .skill-icon .evolution-emblem,
+.skill-icon .skill-emblem,
 .skill-icon img.item-icon {
   position: absolute;
   inset: 0;
@@ -125,6 +126,9 @@
   object-fit: contain;
   object-position: center;
   padding: 9%;
+}
+.skill-icon img.item-icon.slender-weapon {
+  padding: 3%;
 }
 .draft .skill-icon {
   width: 85%;

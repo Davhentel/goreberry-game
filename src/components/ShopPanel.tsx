@@ -109,7 +109,7 @@ export function ShopPanel() {
       setExchangeNotice(result.saved && result.applied ? 'Sikeres valutaváltás.' : economyNotice(result))
   }
   return (
-    <div className="phase5-panel">
+    <div className="phase5-panel gear-shop">
       <div className="gear-toolbar">
         <h3>Vér-ládák</h3>
         <span>
@@ -136,7 +136,7 @@ export function ShopPanel() {
               </label>
               {save.pity[i] >= chest.limit - 1 && <b>A következő nyitás garantált!</b>}
               <button
-                className="gold"
+                className="gold gear-price-button"
                 disabled={pending || full || save[chest.currency] < chest.cost}
                 aria-describedby={full ? 'chest-full-' + i : undefined}
                 onClick={(event) => open(i, event.currentTarget)}
@@ -163,9 +163,10 @@ export function ShopPanel() {
         >
           <article className={'gear-tile rank' + rarity(last)}>
             <ChestArtwork tier={openedTier} open />
-            <small>A vér-láda zsákmánya</small>
+            <small className="gear-reveal-caption">A vér-láda zsákmánya</small>
             <GearDetails id={last} save={save} />
             <button
+              className="gear-reveal-keep gold"
               onClick={() => {
                 const button = opener.current
                 clearReveal()
@@ -196,6 +197,7 @@ export function ShopPanel() {
             >
               <GearDetails id={id} save={save} />
               <button
+                className="gear-price-button"
                 disabled={pending || bought || full || save.gold < price}
                 aria-describedby={full ? 'daily-full-' + id : undefined}
                 onClick={() => buy(id)}
@@ -204,7 +206,8 @@ export function ShopPanel() {
                   'Megvásárolva'
                 ) : (
                   <>
-                    Vétel · <Currency type="gold" amount={price} />
+                    <span className="gear-chest-action">Vétel ·</span>
+                    <Currency type="gold" amount={price} />
                   </>
                 )}
               </button>
@@ -224,11 +227,14 @@ export function ShopPanel() {
           return (
             <div className="gear-exchange" key={kind}>
               <button
+                className="gear-exchange-button"
                 disabled={pending || !!blocker}
                 aria-describedby={blocker ? 'exchange-blocker-' + kind : undefined}
                 onClick={() => convert(kind)}
               >
-                {label}
+                <span>{label.split(' → ')[0]}</span>
+                {' '}
+                <span>→ {label.split(' → ')[1]}</span>
               </button>
               {blocker && (
                 <small id={'exchange-blocker-' + kind} className="gear-notice">

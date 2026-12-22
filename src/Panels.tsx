@@ -177,7 +177,7 @@ export function Preferences({ inFight }: { inFight: boolean }) {
     }
   }
   return (
-    <div className="stack">
+    <div className="stack preferences">
       <div className="row">
         <h3>Brutalitás</h3>
         {['Cuki', 'Brutális', 'Polgárpukkasztó'].map((name, i) => (
@@ -641,7 +641,7 @@ export function Admin({
                 }}
               >
                 {c ? (
-                  <SkillIcon id={c.icon} evolution={'parents' in c ? c.id : undefined} />
+                  <SkillIcon id={c.icon} skill={c.id} evolution={'parents' in c ? c.id : undefined} />
                 ) : (
                   <ItemIcon id={id} />
                 )}

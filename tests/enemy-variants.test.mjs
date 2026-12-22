@@ -13,6 +13,10 @@ test('a másodlagos ellenfelek saját palettával és jelvénnyel jelennek meg',
   for (let id = 84; id < 104; id++) {
     assert.equal(enemies[id].rank, 'mini')
     assert.match(enemyVariant(id).filter, /^hue-rotate/)
-    assert.equal(enemyVariant(id).badge, undefined)
+    assert.ok(enemyVariant(id).badge)
+    assert.ok(enemyVariant(id).crest)
   }
+  const minis = Array.from({ length: 20 }, (_, n) => enemyVariant(n + 84))
+  assert.equal(new Set(minis.map(({ crest }) => crest)).size, 20)
+  assert.equal(new Set(minis.map(({ badge }) => badge)).size, 20)
 })

@@ -48,7 +48,10 @@ def run(browser):
     assert summary.get_by_text("Rozsdás Hentesbárd", exact=True).count()
     assert summary.locator("[data-category=weapon]").count()
     assert summary.get_by_text("Kifolyt vér", exact=True).count()
-    assert summary.get_by_text("Vérgyémánt", exact=False).count()
+    # E4 wraps the price label to prevent splitting the currency name on phones.
+    # Read the complete currency row rather than the label-only child.
+    gems = summary.locator(".gear-currency").filter(has_text="Vérgyémánt")
+    assert gems.count() == 1
     for w,h in [(568,320), (844,390), (390,844), (1366,768)]:
         page.set_viewport_size({"width":w,"height":h})
         assert summary.evaluate("e => e.scrollWidth <= e.clientWidth+1")
@@ -58,7 +61,8 @@ def run(browser):
     # Campaign launch now waits for the cross-tab save lock; do not read the old summary.
     summary.wait_for(state="detached")
     complete(page)
-    assert int(summary.get_by_text("Vérgyémánt",exact=False).first.inner_text().split()[0]) >= 2
+    assert gems.count() == 1
+    assert int(gems.inner_text().split()[0]) >= 2
     summary.get_by_role("button", name="Újra").tap()
     summary.wait_for(state="detached")
     complete(page)

@@ -24,6 +24,7 @@ import { RunSummaryModal } from './components/RunSummaryModal'
 import { ReviveModal } from './components/ReviveModal'
 import { CurrencyBalanceBar } from './components/CurrencyBalanceBar'
 import { SaveRecoveryModal } from './components/SaveRecoveryModal'
+import { AudioResumePrompt } from './components/AudioResumePrompt'
 import {
   update,
   useGame,
@@ -327,9 +328,13 @@ function App() {
   }, [run])
   useEffect(() => {
     audioSynth.setVolumes({ music: s.settings.music, effects: s.settings.sound })
-  }, [s.settings.music, s.settings.sound])
+    audioSynth.setMuted(s.settings.muted)
+  }, [s.settings.music, s.settings.sound, s.settings.muted])
   useEffect(() => {
-    const syncVisibility = () => audioSynth.setHidden(document.hidden)
+    const syncVisibility = () => {
+      audioSynth.setHidden(document.hidden)
+      if (!document.hidden) void audioSynth.resumeIfCreated()
+    }
     const hide = () => audioSynth.setHidden(true)
     syncVisibility()
     document.addEventListener('visibilitychange', syncVisibility)
@@ -346,12 +351,12 @@ function App() {
     audioSynth.setScene(
       !run
         ? 'menu'
-        : screen !== 'fight' && screen !== 'draft'
-          ? 'silence'
-          : engine.current?.room.boss
+        : engine.current?.room.boss
             ? 'boss'
             : 'battle',
     )
+    audioSynth.setMusicPaused(!!run && screen !== 'fight' && screen !== 'draft')
+    audioSynth.setDucked(!!run && screen === 'draft')
   }, [run, screen, hud?.world])
   useEffect(() => {
     function close(e: KeyboardEvent) {
@@ -377,14 +382,21 @@ function App() {
   return (
     <main
       className="game h-dvh w-screen overflow-hidden select-none touch-none"
-      onPointerDown={(e) => {
-        const isButton = (e.target as Element).closest('button')
-        void audioSynth.unlock().then(() => {
-          if (isButton) audioSynth.play('click')
-        })
+      onPointerDownCapture={(e) => {
+        if (e.nativeEvent.isTrusted) void audioSynth.unlock()
       }}
-      onKeyDown={() => {
-        void audioSynth.unlock()
+      onKeyDownCapture={(e) => {
+        if (e.nativeEvent.isTrusted) void audioSynth.unlock()
+      }}
+      onClickCapture={(e) => {
+        // Native click is the common activation event for a mouse, touch,
+        // Enter and Space. Do not play again at pointerdown or on disabled
+        // controls. Explicit audio controls supply their own cue.
+        if (!e.nativeEvent.isTrusted) return
+        const button = (e.target as Element).closest('button')
+        if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true'
+          || button.hasAttribute('data-audio-silent')) return
+        void audioSynth.unlock(true).then(() => audioSynth.play('click'))
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -394,6 +406,7 @@ function App() {
             <MenuArtwork kind="camp" />
           </div>
           {page === 0 && <Camp open={open} play={launch} />}
+          {!page && <AudioResumePrompt floating />}
           <div className="top">
             <button
               className="profile"
@@ -446,6 +459,7 @@ function App() {
           />
           {screen === 'fight' && hud && game && (
             <>
+              <AudioResumePrompt floating />
               {danger > 0 && (
                 <div
                   aria-hidden="true"
@@ -526,6 +540,7 @@ function App() {
                   <h2 ref={pauseHeading} id={pauseTitle} tabIndex={-1}>
                     Szünet
                   </h2>
+                  <AudioResumePrompt />
                   {game && <RoomInfo game={game} />}
                   <p>
                     {s.settings.twin ? 'Célzás egérrel vagy a jobb karral.' : 'Állj meg a lövéshez!'}

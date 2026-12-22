@@ -55,6 +55,7 @@ export class SkillCombat {
   // Keep the volley angle and its own deadline in preallocated storage.
   private readonly bursts = new ObjectPool(32, () => ({ angle: 0, left: 0, due: 0 }))
   private bulletTime = 0
+  private rainbowActive = false
   private width = 1
   private height = 1
   shields = 0
@@ -63,13 +64,17 @@ export class SkillCombat {
   invincible = 0
   divine = 0
 
-  constructor(skills: SkillSystem, powers: HeroPowers, hud: Health) {
+  private readonly onHeal?: (before: number) => void
+  private readonly onDeflect?: () => void
+  constructor(skills: SkillSystem, powers: HeroPowers, hud: Health, onHeal?: (before: number) => void, onDeflect?: () => void) {
     this.skills = skills
     this.v = skills.power
     this.powers = powers
     this.arena = powers.arena
     this.p = this.arena.player
     this.hud = hud
+    this.onHeal = onHeal
+    this.onDeflect = onDeflect
     this.base = { ...this.arena.hero }
     this.sync()
   }
@@ -100,6 +105,7 @@ export class SkillCombat {
   }
   startWave() {
     this.cancelBurst()
+    this.rainbowActive = false
     this.shields = this.shieldCap
     this.arena.pools.SkillEffects.count = 0
   }
@@ -131,10 +137,12 @@ export class SkillCombat {
     return this.invincible > 0 || this.divine > 0
   }
   private heal(hp: number) {
+    const before = this.hud.hp
     this.leech += hp
     const n = Math.floor(this.leech)
     this.leech -= n
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + n)
+    if (this.hud.hp > before) this.onHeal?.(before)
   }
   amplify(e: Target, amount: number) {
     const v = this.v
@@ -215,6 +223,7 @@ export class SkillCombat {
       const to = this.closest(from, from, this.visited, source === 'static' ? 200 : 500)
       if (!to) break
       this.visited.add(to.slot)
+      if (i === 0) this.arena.sound?.('lightning')
       this.link(source, from, to, percent)
       from = to
     }
@@ -354,6 +363,7 @@ export class SkillCombat {
     b.walls--
     b.visited.clear()
     this.fx(this.v.pinball ? 'pinball' : 'wall', b, 25)
+    return true
   }
   impact(b: Projectile, e: Target) {
     if (b.ttl <= 0 || e.hp <= 0 || b.visited.has(e.slot)) return
@@ -465,6 +475,7 @@ export class SkillCombat {
         bad.release(i)
         left--
       }
+      if (left < v.ghost) this.onDeflect?.()
     }
     if (v.trap)
       for (let i = 0; i < 5; i++) {
@@ -523,12 +534,12 @@ export class SkillCombat {
       }
       hud.hp = Math.min(hud.max, past.hp || hud.max)
       this.fx('rewind', p, 230, 'ring', 0.8)
-      this.arena.announce('Idő visszapörgetve!')
+      this.arena.announce('Idő visszapörgetve!', 'revive')
     } else if (v.immortal && !skills.immortalUsed) {
       skills.immortalUsed = true
       hud.hp = Math.ceil((hud.max * v.immortal) / 100)
       this.fx('immortal', p, 175, 'ring', 0.8)
-      this.arena.announce('Halhatatlan düh!')
+      this.arena.announce('Halhatatlan düh!', 'revive')
     } else return false
     this.invincible = 2
     return true
@@ -728,6 +739,8 @@ export class SkillCombat {
       if (f.shape === 'field') this.field(f, dt)
       if (f.ttl > 0) continue
       if (f.shape === 'fall' && f.source) {
+        if (f.source === 'meteor' || f.source === 'supernova') this.arena.sound?.('meteor')
+        else if (f.source === 'nuke') this.arena.sound?.('nuke')
         if (f.source === 'rain')
           for (const e of this.arena.foes) {
             if (e.hp > 0 && dist(e, f) < f.radius + e.r && e.hp <= e.max / 4)
@@ -752,11 +765,13 @@ export class SkillCombat {
     } = this
     if (this.ready('freeze', 6, dt)) {
       this.freeze = v.freeze
+      this.arena.sound?.('timeFreeze')
       this.fx('freeze', p, 410, 'ring', 0.85)
     }
     if (this.ready('god', 6, dt)) this.divine = v.god
     if (this.ready('glitch', 4, dt)) {
       this.glitch = v.glitch
+      this.arena.sound?.('glitch')
       for (const e of foes) applyStun(e, v.glitch)
       this.fx('glitch', p, 500, 'ring', 0.7)
     }
@@ -770,9 +785,11 @@ export class SkillCombat {
     if (moving && this.ready('feet', 0.25, dt)) this.fx('feet', p, 42, 'field', 1.8, v.feet)
     if (this.ready('frost', 0.85, dt)) this.fx('frost', p, 100, 'field', 1.8)
     if (this.ready('meteor', 3, dt)) this.fall('meteor', v.meteor, 104, 180)
-    if (this.ready('hole', 4, dt)) this.fx('hole', target, 186, 'field', 2.8, v.hole)
+    if (this.ready('hole', 4, dt) && this.fx('hole', target, 186, 'field', 2.8, v.hole))
+      this.arena.sound?.('blackHole')
     if (this.ready('supernova', 4, dt)) {
-      if (!v.hole) this.fx('hole', target, 186, 'field', 2.8, 100)
+      if (!v.hole && this.fx('hole', target, 186, 'field', 2.8, 100))
+        this.arena.sound?.('blackHole')
       for (let i = 0; i < 3; i++) this.fx('supernova', target, 172, 'fall', 0.7 + i * 0.48, 245)
     }
     if (this.ready('boomerang', 2, dt))
@@ -798,12 +815,14 @@ export class SkillCombat {
       this.strike(target, 60, 'cage')
     }
     if (this.ready('storm', 2, dt)) this.circle('storm', p, v.storm, 95)
-    if (this.ready('zeus', 3, dt))
+    if (this.ready('zeus', 3, dt)) {
+      this.arena.sound?.('lightning')
       for (const e of foes) {
         if (e.hp <= 0) continue
         applyStun(e, 0.75)
         this.link('zeus', { x: e.x, y: 0 }, e, v.zeus)
       }
+    }
     if (this.ready('vortex', 3, dt)) this.fx('vortex', p, 156, 'field', 2.8, v.vortex)
     if (this.ready('aura', 0.5, dt)) this.blast('aura', p, 145, v.aura)
     if (this.ready('nuke', 5, dt))
@@ -819,7 +838,11 @@ export class SkillCombat {
       }
     if (firing && this.ready('minigun', 1 / v.minigun, dt))
       this.shot('minigun', p, angle(p, target), 110, 800)
-    if (this.ready('rainbow', 0.12, dt)) this.ray('rainbow', this.time * 2.35, v.rainbow, 40)
+    if (this.ready('rainbow', 0.12, dt)) {
+      if (!this.rainbowActive) this.arena.sound?.('rainbow')
+      this.rainbowActive = true
+      this.ray('rainbow', this.time * 2.35, v.rainbow, 40)
+    }
     if (this.ready('grinder', 4, dt))
       this.fx('grinder', { x: this.width / 2, y: this.height / 2 }, 285, 'field', 4, v.grinder)
     if (this.ready('rain', 2, dt)) this.fall('rain', v.rain, 95, 160)
@@ -857,6 +880,7 @@ export class SkillCombat {
     }
     const target = this.closest(this.p)
     if (target) this.periodic(dt, target, moving, firing)
+    else this.rainbowActive = false
     const sats = this.arena.pools.Satellites
     for (let i = 0; i < sats.count; i++) this.satellite(sats.entries[i], dt)
     this.effects(dt)

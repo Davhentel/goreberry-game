@@ -52,6 +52,8 @@ import { Phase5Combat, lootTier, type DamageKind } from './Phase5Combat'
 import { distributeDamage, resolvedPartsAmount, weightDamageParts, type DamagePart } from './ElementalDamage'
 import { paintFields, paintSkills, paintSkillShot, paintAilments } from '../graphics/SkillEffects'
 import { audioSynth } from './AudioSynth'
+import { DefenseAudio } from './DefenseAudio'
+import { economyAudio } from './EconomyAudio'
 
 import { HeroPowers, dist, type Target, type Point } from './HeroPowers'
 import { paintGround, paintPowers, paintShot, paintStatus } from '../graphics/HeroEffects'
@@ -86,7 +88,6 @@ export type Hud = {
 export type Screen = 'fight' | 'pause' | 'draft' | 'revive' | 'won' | 'lost' | 'ended'
 export const REVIVE_PRICE = 15
 const damageCards = new Map<string, (typeof cards)[number]>(cards.map((card) => [card.key, card]))
-const electrical = new Set(['static', 'orbs', 'tesla', 'lightning', 'zeus'])
 const executions = new Set(['execute', 'scaffold', 'rain'])
 const bound = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 const tau = Math.PI * 2
@@ -100,7 +101,7 @@ export class Room {
   private state = getState()
   private hero = stats(this.state)
   private weapon = items[this.state.equipped[0]] ?? 'Alaptámadás'
-  private shot = shotVoice(this.weapon)
+  private shot = shotVoice(this.state.equipped[0])
   private sprites = loadHero(this.state.hero)
   level: number
   room: Encounter
@@ -160,21 +161,14 @@ export class Room {
     damage: (enemy, amount, crit, source, kind, direct, parts) =>
       this.hit(enemy, amount, crit, source || undefined, kind, direct, parts),
     extraPierce: () => this.gear.penetration(),
-    announce: (title) => {
+    announce: (title, cue) => {
       this.motion.special()
       this.text(this.player, title, this.hero.color)
       this.burst(this.player, this.hero.color, 12)
       if (this.powers.beast) this.shake = 0.23
-      audioSynth.play(
-        this.hero.power === 'napalm'
-          ? 'explosion'
-          : this.hero.power === 'split'
-            ? 'bone'
-            : this.hero.power === 'rage'
-              ? 'guillotine'
-              : 'ability',
-      )
+      audioSynth.play(cue)
     },
+    sound: (cue) => audioSynth.play(cue),
     wall: (point) => {
       this.decals.splat(point.x, point.y, getState().settings.gore)
       this.shake = 0.12
@@ -184,6 +178,7 @@ export class Room {
   private combat: SkillCombat
   private gear: Phase5Combat
   private lifeFraction = 0
+  private defenseAudio = new DefenseAudio()
   private shardFifths = 0
   private barrels = new ObjectPool(24, () => ({ x: 0, y: 0, wait: 0 }))
   private teddy = { x: 0, y: 0, duration: 0 }
@@ -237,13 +232,13 @@ export class Room {
     if (this.isDaily) this.trial = run.trial.mutator
     if (this.room.boss) this.hud.banner = 1.2
     this.skills = skills
-    this.combat = new SkillCombat(skills, this.powers, this.hud)
+    this.combat = new SkillCombat(skills, this.powers, this.hud, (before) => this.healingCue(before), () => audioSynth.play('deflect'))
     this.gear = new Phase5Combat(this.hero.gear, {
       foes: this.foes,
       player: this.player,
       attack: () => this.hero.attack,
       damage: (e, amount, crit, source, kind) => this.hit(e, amount, crit, source, kind),
-      heal: (amount) => this.healFromDamage(amount),
+      heal: (amount, pickup) => this.healFromDamage(amount, pickup),
       drawEffect: (p, label, color) => {
         this.text(p, label, color)
         this.burst(p, color, 16)
@@ -500,6 +495,7 @@ export class Room {
       if (!result.saved || !result.applied) {
         this.rerollPending = false
         if (this.active) {
+          economyAudio(result, 'reroll')
           notifySaveMessage(economyNotice(result))
           this.onHud({ ...this.hud })
         }
@@ -509,6 +505,7 @@ export class Room {
       // applied, even if a recovery dialog temporarily suspends this room.
       this.whenRecovered(() => {
         const success = this.skills.reroll(false, this.draftRoom, this.hud.hp, price)
+        if (success) economyAudio(result, 'reroll')
         if (!success)
           void economy((s) => {
             if (!this.active) return rejected('stale_profile')
@@ -528,8 +525,12 @@ export class Room {
       return
     } else {
       const result = this.skills.reroll(true, this.draftRoom, this.hud.hp, getState().gold)
-      if (!result) return
+      if (!result) {
+        audioSynth.play('denied')
+        return
+      }
       this.hud.hp -= result.hp
+      audioSynth.play('bloodReroll')
     }
     this.onHud({ ...this.hud })
   }
@@ -554,6 +555,7 @@ export class Room {
   private spawn() {
     this.combat.startWave()
     const ids = waveIds(this.room, this.hud.wave, this.endless)
+    if (ids.some((id) => enemies[id].rank === 'mini')) audioSynth.play('miniBoss')
     ids.forEach((id, i) => {
       const a = (tau * (i + 0.33)) / ids.length
       const x = ids.length === 1 ? this.w * 0.5 : this.w * (0.5 + 0.385 * Math.cos(a))
@@ -594,12 +596,18 @@ export class Room {
     q.y = p.y - 22
     q.vy = -65
   }
-  private healFromDamage(amount: number) {
+  private healingCue(before: number, pickup = false) {
+    if (this.defenseAudio.heal(this.hud.hp - before, this.hud.max, this.time, pickup))
+      audioSynth.play('heal', undefined, 0.5)
+  }
+  private healFromDamage(amount: number, pickup = false) {
     if (!this.active || this.hud.hp <= 0) return
+    const before = this.hud.hp
     this.lifeFraction += amount
     const whole = Math.floor(this.lifeFraction)
     this.lifeFraction -= whole
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + whole)
+    this.healingCue(before, pickup)
   }
   private sausage(p: Point) {
     const q = this.pools.Pickups.take()
@@ -661,6 +669,7 @@ export class Room {
       const blocked = Math.min(foe.shield, damage)
       foe.shield -= blocked
       damage -= blocked
+      if (blocked > 0) audioSynth.play(foe.shield > 0 ? 'shieldHit' : 'shieldBreak')
       this.text(e, 'Pajzs −' + blocked, '#94ecff')
       if (!damage) return
     }
@@ -689,8 +698,7 @@ export class Room {
     if (crit || execution) this.shake = Math.max(this.shake, execution ? 0.16 : 0.08)
     if (execution) audioSynth.play('guillotine')
     else if (crit) audioSynth.play('crit')
-    else if (kind === 'shock' || (source && electrical.has(source))) audioSynth.play('lightning')
-    else if (!lethal) audioSynth.play(gore ? 'hit' : 'click')
+    else if (!lethal) audioSynth.play(gore ? 'hit' : 'confetti')
     if (!lethal) {
       this.gear.onHit(e, dealt, crit, direct)
       return
@@ -706,7 +714,7 @@ export class Room {
     foe.anim.die(enemies[foe.id].rank !== 'normal' ? 1.06 : 0.45)
     foe.z = Math.max(0, foe.z)
     this.fading.push(foe)
-    audioSynth.play(selfDestruct ? 'explosion' : gore ? 'kill' : 'hit')
+    audioSynth.play(selfDestruct ? 'explosion' : gore ? 'kill' : 'confetti')
     this.decals.splat(foe.x, foe.y, gore)
     if (foe.affix === 0) this.arena.add('explosion', foe, 96, 0.86, 0.27)
   }
@@ -715,6 +723,20 @@ export class Room {
     const rank = enemies[e.id].rank
     this.hud.kills++
     this.stats.kill(rank)
+    switch (this.stats.combo) {
+      case 3:
+        audioSynth.play('combo3')
+        break
+      case 10:
+        audioSynth.play('combo10')
+        break
+      case 25:
+        audioSynth.play('combo25')
+        break
+      case 50:
+        audioSynth.play('combo50')
+        break
+    }
     const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
     let loot: LootReward
     const task = update((s) => {
@@ -740,7 +762,7 @@ export class Room {
         if (tier >= 3) {
           this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
           audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
-        }
+        } else audioSynth.play('loot')
       }, false)
     })
     this.pendingLoot.add(task)
@@ -782,9 +804,15 @@ export class Room {
       const origin = attacker ?? projectile
       const angle = origin ? Math.atan2(origin.y - this.player.y, origin.x - this.player.x) : this.angle
       if (defense === 'dash') this.powers.dodge(true)
-      else this.invulnerable = 0.6
+      else {
+        this.invulnerable = 0.6
+        audioSynth.play('evade')
+      }
       this.gear.dodge(angle)
     } else if (defense === 'guard' || defense === 'skill') this.invulnerable = 0.35
+    if (defense === 'guard') audioSynth.play('parry')
+    else if (defense === 'bone') audioSynth.play('boneShield')
+    else if (defense === 'skill') audioSynth.play('holyShield')
     if (defense !== 'damage') return
     const depth = this.isDaily ? this.room.room : this.level
     const raw =
@@ -806,10 +834,7 @@ export class Room {
     if (this.hud.hp) this.combat.retaliate(attacker)
     if (!this.hud.hp) {
       this.combat.cancelBurst()
-      if (this.combat.revive()) {
-        audioSynth.play('revive')
-        return
-      }
+      if (this.combat.revive()) return
       if (!this.revived && this.state.talents[11]) {
         this.revived = true
         this.hud.hp = Math.ceil(this.hud.max * 0.3)
@@ -824,6 +849,7 @@ export class Room {
       ) {
         this.aiming = false
         this.screen('revive')
+        audioSynth.play('reviveOffer')
       } else if (!this.paidRevived) {
         // No offer can be made; close the run without a second confirmation.
         this.deathEffects()
@@ -957,12 +983,14 @@ export class Room {
       return false
     }
     let credited: CurrencyReward | undefined
+    let replayed = false
     let interrupted = false
     const saved = await update((s) => {
       if (!this.active) {
         interrupted = getSaveStatus().blocked
         return
       }
+      replayed = Object.prototype.hasOwnProperty.call(s.runCommits, pending.commitId)
       credited = commitRunReward(s, pending, () => {
         this.recordInto(s, pending.cleared, pending.maxDps)
         if (pending.won && this.run.mode === 'campaign' && this.level <= s.unlocked)
@@ -985,7 +1013,16 @@ export class Room {
       this.stats.reward(credited!.gold, credited!.gems, credited!.shards)
       this.pendingCommit = undefined
       this.commitBusy = false
-      audioSynth.play(pending.won || pending.ended ? 'victory' : 'defeat')
+      if (!replayed)
+        audioSynth.play(
+          pending.won && this.run.mode === 'campaign' && this.level === 500
+            ? 'campaignFinale'
+            : pending.won && this.isDaily && this.room.room === 10
+              ? 'dailyFinale'
+              : pending.won || pending.ended
+                ? 'victory'
+                : 'defeat',
+        )
       this.screen(this.mode)
     })
     return true
@@ -995,13 +1032,16 @@ export class Room {
   }
   private advanceWave() {
     this.combat.cancelBurst()
+    const before = this.hud.hp
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.combat.v.firstAid)
     if (this.room.mini) {
       this.hud.hp = Math.min(this.hud.max, this.hud.hp + Math.ceil(this.hud.max * 0.35))
+      this.healingCue(before)
       this.miniReward = true
       this.draft()
       return
     }
+    this.healingCue(before)
     if (!this.endless && this.hud.wave === this.room.waves) {
       this.finish(true)
       return
@@ -1286,9 +1326,13 @@ export class Room {
         const obstacle = this.arena.obstacle(b, b.z)
         if (obstacle) {
           if (pool === good) this.arena.break(obstacle, this.blast)
+          if (obstacle.hp > 0 && this.defenseAudio.bounce(this.time)) audioSynth.play('obstacleBounce')
           b.ttl = 0
         } else if (pool === bad) {
-          if (this.combat.intercept(b)) b.ttl = 0
+          if (this.combat.intercept(b)) {
+            audioSynth.play('deflect')
+            b.ttl = 0
+          }
           else if (delta > 0 && dist(b, p) < 21 * this.combat.size) {
             b.ttl = 0
             this.hurt(
@@ -1301,7 +1345,7 @@ export class Room {
             }
           }
         } else {
-          this.combat.wall(b)
+          if (this.combat.wall(b) && this.defenseAudio.bounce(this.time)) audioSynth.play('obstacleBounce')
           for (const e of this.foes) {
             if (b.ttl <= 0) break
             if (

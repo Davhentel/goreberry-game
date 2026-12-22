@@ -69,6 +69,16 @@ jobs:
           BROWSER=webkit SCREENSHOT_DIR=test-results/e4-ux/webkit python tests/e4_ux_browser.py
           BROWSER=chromium SCREENSHOT_DIR=test-results/e4-emblems/chromium python tests/e4_emblems_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/e4-emblems/webkit python tests/e4_emblems_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e5-audio-ui/chromium python tests/e5_audio_ui_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e5-audio-ui/webkit python tests/e5_audio_ui_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e5-audio-mix/chromium python tests/e5_audio_mix_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e5-audio-mix/webkit python tests/e5_audio_mix_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e5-defense/chromium python tests/e5_defense_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e5-defense/webkit python tests/e5_defense_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e5-economy/chromium python tests/e5_economy_audio_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e5-economy/webkit python tests/e5_economy_audio_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e5-skill/chromium python tests/e5_skill_audio_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e5-skill/webkit python tests/e5_skill_audio_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           BROWSER=chromium python tests/combat_art_browser.py
           BROWSER=webkit python tests/combat_art_browser.py
@@ -92,6 +102,7 @@ jobs:
             test-results/e2-*/**/*.png
             test-results/e3-*/**/*.png
             test-results/e4-*/**/*.png
+            test-results/e5-*/**/*.png
             test-results/visual-b/**/*.png
             test-results/c/**/*.png
             test-results/currency-exchange/**/*.png

@@ -69,12 +69,17 @@ test('A valóban hiányzó régi opcionális v1/v2 mezők és a ritka számozott
   assert.equal(oldV2.quantities[25], 2)
   assert.equal(oldV2.upgrades[25], 17)
   assert.equal(oldV2.settings.numbers, false)
+  assert.equal(oldV1.settings.muted, false)
+  assert.equal(oldV2.settings.muted, false)
   assert.equal(oldV2.settings.shakeStrength, 100)
   assert.equal(oldV2.records.maxDps, 58)
   assert.equal(oldV2.journal[0], 19)
   assert.deepEqual(parseSave(JSON.stringify(oldV2)), oldV2)
   assert.equal(parseSave(JSON.stringify({ version: 2, gold: MAX_CURRENCY })).gold, MAX_CURRENCY)
   assert.equal(parseSave(JSON.stringify({ version: 2, gold: 0 })).gold, 0)
+  const muted = parseSave(JSON.stringify({ version: 2, gold: 500, settings: { muted: true, music: 73, sound: 19 } }))
+  assert.deepEqual([muted.settings.muted, muted.settings.music, muted.settings.sound], [true, 73, 19])
+  assert.deepEqual(parseSave(JSON.stringify(muted)), muted)
 })
 
 test('A jelenlevő hibás v2 értékek és struktúrák nem alakulnak némán alapértelmezett értékké', () => {
@@ -113,6 +118,7 @@ test('A jelenlevő hibás v2 értékek és struktúrák nem alakulnak némán al
     [{ records: { daily: [] } }, 'records.daily'],
     [{ shop: { bought: '[]' } }, 'shop.bought'],
     [{ settings: { numbers: 'true' } }, 'settings.numbers'],
+    [{ settings: { muted: 'true' } }, 'settings.muted'],
     [{ settings: '[]' }, 'settings'],
     [{ writer: 42 }, 'writer'],
     [{ profile: {} }, 'profile'],

@@ -16,6 +16,8 @@ import {
   useGame,
 } from '../store/gameStore'
 import { Currency, GearDetails } from './phase5Ui'
+import { economyAudio } from '../engine/EconomyAudio'
+import type { AudioCue } from '../engine/AudioSynth'
 import { economyNotice } from '../store/economyResult'
 
 const curseHelp = [
@@ -35,13 +37,14 @@ export function EnchantForge() {
   const [pending, setPending] = useState(false)
   const id = save.bag.includes(picked) ? picked : save.bag[0]
   if (id === undefined) return <p>A táskában nincs kovácsolható tárgy.</p>
-  const run = async (fn: Parameters<typeof economy>[0], message: string) => {
+  const run = async (fn: Parameters<typeof economy>[0], message: string, cue: AudioCue) => {
     if (busy.current) return
     busy.current = true
     setPending(true)
     setNotice('')
     try {
       const outcome = await economy(fn, save.profile)
+      economyAudio(outcome, cue)
       setNotice(outcome.saved && outcome.applied ? message : economyNotice(outcome))
     } finally {
       busy.current = false
@@ -91,6 +94,7 @@ export function EnchantForge() {
               run(
                 (s) => upgradeItem(s, id, save.upgrades[id], upgradeCost(save, id)),
                 'A tárgy erősebb lett.',
+                'forge',
               )
             }
           >
@@ -124,6 +128,7 @@ export function EnchantForge() {
               run(
                 (s) => applyCurse(s, id, curse, save.upgrades[id], curseCost, save.curses[id]),
                 'Átok rávésve: ' + curseNames[curse],
+                'curse',
               )
             }
           >
@@ -152,6 +157,7 @@ export function EnchantForge() {
                               ? unlockAffix(s, id, index, stat)
                               : lockAffix(s, id, index, stat, lockCost),
                           locked ? 'Zárolás feloldva.' : 'Mellékstatisztika zárolva.',
+                          'lock',
                         )
                       }
                     >
@@ -185,6 +191,7 @@ export function EnchantForge() {
                         save.locks[id],
                       ),
                     'A nem zárolt mellékstatisztikák megváltoztak.',
+                    'reroll',
                   )
                 }
               >

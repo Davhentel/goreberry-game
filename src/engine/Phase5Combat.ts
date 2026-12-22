@@ -22,7 +22,7 @@ type Host = {
   foes: readonly Target[]
   attack: () => number
   damage: (target: Target, amount: number, critical: boolean, source: string, kind: DamageKind) => void
-  heal: (amount: number) => void
+  heal: (amount: number, pickup?: boolean) => void
   drawEffect: (target: Point, label: string, color: string) => void
   sausage: (target: Point) => boolean
   bomb: (angle: number) => void
@@ -206,7 +206,7 @@ export class Phase5Combat {
     return power > 0 ? Math.min(7, Math.floor(power) + Number(Math.random() < power % 1)) : 0
   }
   collectSausage(hp: number) {
-    this.host.heal(hp)
+    this.host.heal(hp, true)
     this.speedFor = 4
     this.host.drawEffect(this.host.player, 'Véres kolbász', '#ffa1a0')
   }

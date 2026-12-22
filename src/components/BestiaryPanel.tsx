@@ -12,6 +12,7 @@ import {
   useGame,
 } from '../store/gameStore'
 import { Currency } from './phase5Ui'
+import { economyAudio } from '../engine/EconomyAudio'
 import { economyNotice } from '../store/economyResult'
 import { enemyVariant, miniCrestFrame } from '../graphics/enemyVariants'
 
@@ -139,6 +140,7 @@ export function BestiaryPanel() {
     setNotice('')
     try {
       const result = await economy((s) => claimJournalMilestone(s, id, milestone), save.profile)
+      economyAudio(result, 'loot')
       setNotice(
         result.saved && result.applied
           ? title + ': mérföldkő jutalma átvéve.'

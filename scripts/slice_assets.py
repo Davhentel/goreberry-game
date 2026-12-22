@@ -11,7 +11,10 @@ from scipy import ndimage
 
 from boss_combat_crops import main as write_boss_combat_crops
 from boss_silhouettes import write_boss_silhouettes
+from e4_combat_art import combat_heroes, produce_boss_cutouts, repair_enemy_sprite
 from menu_webp import write_menu_webp
+from menu_ui_e4 import write_ui_icons
+from menu_art_e4 import clean_title, clean_berry, repair_camp
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/art-bible"
@@ -78,8 +81,24 @@ def actors():
             for col in range(4):
                 x = (xs[col] + xs[col + 1]) / 2
                 y = 62 if index == 1 and row == 0 and col == 1 else top
-                tile = cut(source, 680, (x - 56, y, x + 56, bottom))
-                save(key(tile), "enemies", index * 16 + row * 4 + col + 1, 240)
+                number = index * 16 + row * 4 + col + 1
+                # The two crowns/tall silhouettes touch the original crop.
+                # Widen only these tiles, without moving any atlas ID.
+                if number in (20, 21):
+                    tile = cut(source, 680, (x - 60, y - 0.5, x + 60, bottom + 0.5))
+                    image = repair_enemy_sprite(number, key(tile))
+                    image.save(OUT / "enemies" / f"{number}.png", optimize=True)
+                else:
+                    # The nurse's white cap begins above the old y=62 cut.
+                    tile = cut(source, 680, (x - 58, 57.5, x + 58, bottom)) if number == 18 else cut(source, 680, (x - 56, y, x + 56, bottom))
+                    image = key(tile)
+                    if number in (18, 31):
+                        image.thumbnail((240, 240), Image.Resampling.LANCZOS)
+                        image = repair_enemy_sprite(number, image)
+                        image.save(OUT / "enemies" / f"{number}.png", optimize=True)
+                    else:
+                        save(image, "enemies", number, 240)
+    combat_heroes()
 
 
 def grid(source, folder, start, xs, ys, width, height):
@@ -134,7 +153,12 @@ def gear_grid(source, folder, start, layout, masks):
             number = start + row * len(xs) + col
             tile = cut(source, 408, (x, y, x + width, y + height))
             try:
-                icon = gear_icon(tile, masks[str(number)])
+                if folder == "weapons" and number == 30:
+                    from ice_crossbow import icy_crossbow
+
+                    icon = icy_crossbow(tile, masks[str(number)])
+                else:
+                    icon = gear_icon(tile, masks[str(number)])
             except (KeyError, ValueError) as error:
                 raise ValueError(f"Érvénytelen tárgyrajzmaszk: {folder}/{number}") from error
             icon.save(OUT / folder / f"{number}.png", optimize=True)
@@ -157,6 +181,7 @@ def cards():
         )
     write_boss_silhouettes(OUT / "bosses")
     write_boss_combat_crops()
+    produce_boss_cutouts()
 
 
 def gear():
@@ -300,156 +325,10 @@ def menu():
             (464, 199),
         ],
     )
-    sprite("tooth", [(931, 34), (964, 34), (965, 52), (961, 69), (936, 69)])
-    sprite(
-        "gem", [(1061, 44), (1071, 33), (1093, 33), (1101, 44), (1084, 76), (1076, 76)]
-    )
-    sprite("shard", [(1160, 57), (1177, 29), (1195, 32), (1188, 62), (1164, 70)])
+    clean_title(OUT / "ui/title.png")
     sprite("berry", [(29, 32), (105, 32), (105, 106), (29, 106)])
-    icons = [
-        [
-            (244, 687),
-            (259, 688),
-            (273, 700),
-            (284, 686),
-            (300, 689),
-            (286, 717),
-            (302, 735),
-            (290, 746),
-            (271, 728),
-            (254, 744),
-            (241, 731),
-            (256, 715),
-        ],
-        [
-            (355, 688),
-            (371, 696),
-            (386, 696),
-            (403, 688),
-            (405, 709),
-            (396, 733),
-            (378, 740),
-            (356, 729),
-        ],
-        [(451, 734), (463, 697), (478, 688), (512, 688), (525, 729), (511, 740)],
-        [
-            (593, 714),
-            (603, 699),
-            (610, 687),
-            (632, 687),
-            (653, 712),
-            (639, 720),
-            (645, 738),
-            (598, 738),
-            (607, 720),
-        ],
-        [
-            (702, 699),
-            (758, 686),
-            (768, 701),
-            (751, 713),
-            (758, 731),
-            (717, 739),
-            (695, 715),
-        ],
-        [
-            (825, 723),
-            (827, 703),
-            (834, 691),
-            (843, 689),
-            (872, 694),
-            (881, 703),
-            (879, 729),
-            (864, 737),
-            (826, 731),
-        ],
-        [
-            (941, 723),
-            (946, 702),
-            (953, 693),
-            (955, 689),
-            (977, 690),
-            (990, 700),
-            (988, 710),
-            (977, 733),
-            (969, 736),
-            (951, 733),
-            (944, 740),
-            (943, 731),
-        ],
-        [
-            (1030, 698),
-            (1047, 692),
-            (1067, 704),
-            (1087, 691),
-            (1093, 709),
-            (1082, 718),
-            (1093, 734),
-            (1080, 741),
-            (1060, 726),
-            (1040, 740),
-            (1033, 725),
-            (1046, 712),
-        ],
-    ]
-    # Source outlines traced on 6× preview crops. Disconnected sparks and
-    # openings must not bring along the grey menu frame.
-    traced = {
-        2: (440, 678, [
-            (
-                '238,258 246,231 266,212 267,192 275,161 287,125 302,103 306,89 316,77 333,70 '
-                '358,70 371,62 394,61 413,64 425,73 434,86 439,101 463,87 479,77 494,78 510,85 '
-                '526,100 534,125 535,159 537,189 542,219 549,246 549,277 542,294 529,306 512,315 '
-                '503,326 478,339 445,346 414,356 372,363 331,360 296,353 269,342 253,326 242,311 '
-                '234,289'
-            ),
-        ]),
-        4: (690, 678, [
-            (
-                '121,207 143,203 188,203 208,195 221,185 241,177 264,185 249,162 246,141 244,103 '
-                '249,91 269,80 291,74 305,87 316,102 403,71 420,63 432,67 440,78 441,93 429,105 '
-                '322,144 333,174 362,174 398,174 426,182 449,192 453,209 446,223 419,234 390,248 '
-                '369,269 362,285 366,295 383,308 402,322 405,352 389,358 359,355 350,343 330,339 '
-                '305,338 285,345 277,359 237,365 220,359 195,335 194,317 204,302 221,295 231,275 '
-                '198,270 173,263 146,249 130,234 119,218'
-            ),
-            (
-                '159,146 170,146 208,164 213,172 207,176 196,174 160,160 155,154'
-            ),
-            (
-                '191,109 200,106 206,111 226,143 228,153 221,154 209,144 188,119 186,113'
-            ),
-        ]),
-        7: (1025, 678, [
-            (
-                '230,308 238,287 251,272 278,244 306,215 316,205 271,161 260,154 250,145 233,119 '
-                '235,102 250,82 262,79 299,103 314,127 356,169 371,156 378,144 379,120 386,99 '
-                '401,81 420,68 444,62 462,64 476,69 477,79 447,117 467,142 476,143 499,120 512,100 '
-                '522,108 530,129 528,151 520,172 509,187 492,201 474,207 439,210 429,219 443,238 '
-                '481,265 502,289 512,310 511,328 501,343 488,354 471,360 452,359 430,345 412,328 '
-                '386,298 370,272 326,320 303,346 280,360 255,363 239,351 229,334'
-            ),
-        ]),
-    }
-    gaps = {
-        2: [[(376, 94), (383, 85), (397, 86), (408, 90), (414, 102), (374, 100)]],
-        7: [[(316, 131), (375, 131), (371, 146), (357, 166)]],
-    }
-    for i, points in enumerate(icons):
-        if i not in traced:
-            sprite(f"tab-{i}", points)
-            continue
-        left, top, paths = traced[i]
-        outlines = [
-            [(left + x / 6, top + y / 6) for x, y in
-             (map(int, point.split(",")) for point in path.split())]
-            for path in paths
-        ]
-        holes = [
-            [(left + x / 6, top + y / 6) for x, y in gap]
-            for gap in gaps.get(i, [])
-        ]
-        sprite(f"tab-{i}", outlines[0], parts=outlines[1:], holes=holes, feather=0.45)
+    clean_berry(OUT / "ui/berry.png")
+    write_ui_icons(source, OUT / "ui")
 
     # Rebuild the backdrop separately from the interactive HUD and hero.
     bg = cut(source, 1360, (0, 0, 1360, 664))
@@ -479,6 +358,8 @@ def menu():
     # Continue the stone dais under the moving character, without baked-in feet.
     patch([(577, 410), (815, 410), (780, 481), (578, 482)], "#39203f", 16)
     patch([(487, 532), (865, 532), (892, 693), (466, 693)], "#402034", 10)
+    # Restore the missing masonry underneath the platform and animated hero.
+    repair_camp(bg)
     floor = ImageDraw.Draw(bg)
     floor.ellipse((1112, 920, 1596, 1060), fill="#73364d", outline="#341725", width=4)
     floor.ellipse((1110, 919, 1590, 1046), fill="#c46a7a", outline="#612843", width=4)

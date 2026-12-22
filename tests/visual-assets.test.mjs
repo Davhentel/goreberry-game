@@ -61,10 +61,41 @@ function pixels(path) {
     left = Math.min(left, x); right = Math.max(right, x)
     top = Math.min(top, y); bottom = Math.max(bottom, y); count++
   }
-  return {left, right, top, bottom, count, edgeAlpha, soft,
+  return {left, right, top, bottom, count, edgeAlpha, soft, rgba,
     width: right - left + 1, height: bottom - top + 1,
     hash: createHash('sha256').update(rgba).digest('hex')}
 }
+
+test('A kaszapenge teljes íve és a jeges számszeríj valódi keresztága megjelent', () => {
+  const count = (rgba, x0, y0, x1, y1, test) => {
+    let result = 0
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = (y * 192 + x) * 4
+      if (rgba[i + 3] >= 128 && test(rgba[i], rgba[i + 1], rgba[i + 2])) result++
+    }
+    return result
+  }
+  const blade = pixels('weapons/73.png').rgba
+  // The missing crescent was the lower-right, not the existing shaft or
+  // riveted mounting plate. Verify metal, blood-red edge, and upper hook.
+  assert.ok(count(blade, 148, 100, 174, 134, (r,g,b) => r > 1.3*g && r > 1.3*b) > 250)
+  assert.ok(count(blade, 146, 78, 171, 102, (r,g,b) =>
+    Math.max(r,g,b) - Math.min(r,g,b) < 35 && Math.max(r,g,b) > 80) > 300)
+  assert.ok(count(blade, 128, 50, 151, 66, () => true) > 100)
+  const crossbow = pixels('weapons/30.png').rgba
+  // Regions unique to the new crossbow: long diagonal stock, icy bolt
+  // and both transverse limbs (none occupied by the former flat bow).
+  assert.ok(count(crossbow, 24, 115, 72, 170, () => true) > 1300)
+  assert.ok(count(crossbow, 102, 32, 130, 71, (r,g,b) => b > 1.25*r) > 220)
+  assert.ok(count(crossbow, 20, 18, 48, 62, () => true) > 50)
+  assert.ok(count(crossbow, 138, 94, 169, 119, () => true) > 190)
+  // Item IDs still refer to the same filenames.
+  const source = readFileSync(new URL('../src/graphics/IconRegistry.tsx', import.meta.url), 'utf8')
+  const lookup = [...source.match(/const weapons = \[([^\]]+)\]/)[1].matchAll(/\d+/g)].map(([n]) => Number(n))
+  assert.equal(lookup.indexOf(55 + 1) + 1, 73)
+  assert.equal(lookup.indexOf(26 + 1) + 1, 30)
+  assert.ok(source.includes("['weapons/30', 'weapons/77', 'weapons/85']"))
+})
 
 test('A hét javított fegyverkép a megfelelő, változatlan tárgyazonosítóra mutat', () => {
   const source = readFileSync(new URL('../src/graphics/IconRegistry.tsx', import.meta.url), 'utf8')

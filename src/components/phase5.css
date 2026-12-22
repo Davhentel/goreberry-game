@@ -284,6 +284,22 @@
   right: 0.15rem;
   height: 14px;
 }
+.gear-variant-badge.gear-mini-crest {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 2px #160b18);
+}
+.gear-talent-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: stretch;
+}
+.gear-talent-mark .talent-emblem {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+}
 .gear-portrait {
   width: min(100%, 7rem);
   height: 5.2rem;
@@ -455,3 +471,106 @@
 }
 
 .gear-chest-action { white-space: nowrap; }
+
+/* E4: The result is a short receipt at the top of the scrollport, not a
+   tall pile of artwork before the action. Its remaining stats scroll below. */
+.gear-reveal > article {
+  display: grid;
+  grid-template-columns: minmax(0, 4.2rem) minmax(0, 1fr) minmax(0, 4.2rem);
+  grid-template-areas:
+    "chest caption item"
+    "chest name item"
+    "chest rarity item"
+    "keep keep keep"
+    "stats stats stats"
+    "passive passive passive";
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  width: min(100%, 28rem);
+  animation: none;
+}
+.gear-reveal .gear-chest {
+  grid-area: chest;
+  width: 100%;
+  margin: 0;
+  animation: gear-reveal 0.55s cubic-bezier(0.27, 0.75, 0.32, 1.08) both;
+}
+.gear-reveal .gear-art {
+  grid-area: item;
+  width: 100%;
+}
+.gear-reveal-caption { grid-area: caption; }
+.gear-reveal h3 { grid-area: name; }
+.gear-reveal .gear-rarity { grid-area: rarity; }
+.gear-reveal .gear-stats { grid-area: stats; }
+.gear-reveal .gear-passive { grid-area: passive; }
+.panel .gear-reveal .gear-reveal-keep:not(.square) {
+  grid-area: keep;
+  min-height: 44px;
+  min-width: 44px;
+  width: 100%;
+  margin: 0;
+}
+.gear-shop .gear-currency-name,
+.gear-shop .gear-exchange-button > span {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.gear-shop .gear-currency img { flex: none; }
+.gear-shop .gear-exchange-button { flex-wrap: wrap; }
+.panel .gear-inventory .gear-slot > button:not(.square),
+.panel .gear-inventory .gear-tile > button:not(.square) {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gear-reveal {
+    padding: 0.22rem;
+  }
+  .gear-reveal > article {
+    grid-template-columns: minmax(0, 3.2rem) minmax(0, 1fr) minmax(0, 3.2rem);
+    column-gap: 0.28rem;
+    row-gap: 0.16rem;
+    padding: 0.3rem;
+  }
+  .gear-reveal-caption,
+  .gear-reveal .gear-rarity { line-height: 1.12; }
+  .gear-equipped .gear-slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85rem) minmax(0, 1fr);
+    grid-template-rows: auto minmax(2.1rem, auto) auto;
+    align-items: center;
+    justify-items: center;
+  }
+  .gear-equipped .gear-slot > small:first-child,
+  .gear-equipped .gear-slot > button,
+  .gear-equipped .gear-slot > span:not(.gear-art) { grid-column: 1/-1; }
+  .gear-equipped .gear-art { --art-side: 1.85rem; }
+  .gear-equipped .gear-slot h3 {
+    min-height: 0;
+    font-size: clamp(10px, 2.85dvh, 12px);
+  }
+  .panel .gear-equipped .gear-slot > button:not(.square) {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 0.1em;
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  .gear-shop .gear-price-button,
+  .gear-shop .gear-exchange-button {
+    flex-direction: column;
+    white-space: normal;
+    gap: 0.16rem;
+    min-height: 44px;
+    max-width: 100%;
+    padding-inline: 0.35em;
+  }
+  .gear-shop .gear-price-button .gear-currency {
+    font-size: 0.93em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gear-reveal .gear-chest { animation: none; }
+}

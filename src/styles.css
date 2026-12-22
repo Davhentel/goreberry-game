@@ -738,6 +738,10 @@ input[type='search'] {
   object-fit: contain;
   object-position: center;
 }
+.item-icon.slender-weapon {
+  /* A subtle keyline helps narrow artwork read at inventory-list size. */
+  filter: drop-shadow(0 0 0.6px #c5b5e5) drop-shadow(0 0 1.5px #b19bb288);
+}
 .spawn svg {
   margin-left: auto;
 }
@@ -1249,5 +1253,25 @@ input[type='search'] {
   }
   .shade:not(.in-fight) {
     padding-bottom: calc(var(--nav) + 3px + env(safe-area-inset-bottom));
+  }
+}
+
+.panel .preferences .row > button:not(.square),
+.panel .preferences .row > .button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .currencies { min-height: 50px; }
+  .currencies button,
+  .settings,
+  .panel header .square,
+  .stage,
+  .rotate,
+  .panel .worlds .chapter button,
+  .panel .worlds .chapter select,
+  .panel .worlds .levels button:not(.square) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

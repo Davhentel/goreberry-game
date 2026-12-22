@@ -5,12 +5,36 @@ import { width, height, leadSide, articulated, heroRig, slash, joints, type Art 
 import { foeDefeat } from './Defeat'
 import { wings, warning, halo, aura, flying, rolling } from './ActorEffects'
 import { star, ring } from './HeroEffects'
-import { combatCrop, maskBoss } from './BossMasks'
+import { combatCrop, combatCutouts, maskBoss } from './BossMasks'
 import { enemyAsset } from '../data/enemies'
 import { asset, heroImage } from '../catalog'
 import { heroes, views } from '../data/characters'
 import type { HeroPowers } from '../engine/HeroPowers'
-import { enemyVariant } from './enemyVariants'
+import { enemyVariant, miniCrestFrame } from './enemyVariants'
+
+// Path2D caches are built only once per discovered miniboss, never per frame.
+const crestPaths = new Map<number, Path2D>()
+let crestFrame: Path2D | undefined
+function paintMiniCrest(c: CanvasRenderingContext2D, id: number, crest: string, color: string) {
+  let mark = crestPaths.get(id)
+  if (!mark) {
+    mark = new Path2D(crest)
+    crestPaths.set(id, mark)
+  }
+  crestFrame ??= new Path2D(miniCrestFrame)
+  c.save()
+  c.translate(-13, -13)
+  c.fillStyle = '#251329'
+  c.strokeStyle = color
+  c.lineWidth = 2
+  c.lineJoin = 'round'
+  c.lineCap = 'round'
+  c.fill(crestFrame)
+  c.stroke(crestFrame)
+  c.lineWidth = 1.9
+  c.stroke(mark)
+  c.restore()
+}
 
 const cache = new Map<string, HTMLImageElement>()
 export function picture(src: string, priority: 'auto' | 'low' = 'auto') {
@@ -27,11 +51,14 @@ export function preloadHeroViews(id: number) {
   views.slice(1).forEach((view) => picture(heroImage(id, view), 'low'))
 }
 export function loadHero(id: number) {
-  return views.map((view) => picture(heroImage(id, view)))
+  return views.map((view) =>
+    picture(heroImage(id, view === 'action' && (id === 5 || id === 8) ? 'action-combat' : view)),
+  )
 }
 const skins = new Map<number, { art: HTMLCanvasElement; source: HTMLImageElement }>()
 export function foeImage(id: number) {
-  const extended = combatCrop[id - 32]
+  const cutout = combatCutouts.has(id - 32)
+  const extended = combatCrop[id - 32] || cutout
     ? picture(asset('bosses/' + (id - 31) + '_combat.png'))
     : undefined
   const image = extended?.naturalWidth ? extended : picture(asset(enemyAsset(id)))
@@ -42,7 +69,10 @@ export function foeImage(id: number) {
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
   const c = canvas.getContext('2d')!
-  if (id < 52) maskBoss(c, image, id - 32, image === extended)
+  if (id < 52) {
+    if (cutout && image === extended) c.drawImage(image, 0, 0)
+    else maskBoss(c, image, id - 32, image === extended)
+  }
   else {
     c.filter = enemyVariant(id)?.filter ?? 'none'
     c.drawImage(image, 0, 0)
@@ -185,10 +215,26 @@ export function sprite(c: CanvasRenderingContext2D, e: Foe, gore: number) {
   if (e.phase > 1)
     overlay(c, image, w, h, halo[e.phase], m.shifting ? 0.48 + 0.32 * Math.sin(m.time * 47) : 0.15)
   overlay(c, image, w, h, '#fff', m.flash)
+  // The cutout's muzzle is neutral while idle. Start this short flash only
+  // when EnemyAI actually obtained a projectile from its bounded pool.
+  if (type.skin === 30 && e.muzzleFlashRemaining > 0) {
+    c.save()
+    c.translate(-w * .245, -h * .285)
+    const strength = Math.min(1, e.muzzleFlashRemaining / .1)
+    c.globalAlpha *= strength
+    c.scale(.75 + .35 * strength, .7 + .25 * strength)
+    star(c, '#ff873b')
+    c.scale(.48, .48)
+    star(c, '#fff2a1')
+    c.restore()
+  }
   c.restore()
   warning(c, e)
-  const badge = enemyVariant(e.id)?.badge
-  if (badge) {
+  const variant = enemyVariant(e.id)
+  if (variant?.crest) {
+    c.translate(w * 0.42, -h * 0.43)
+    paintMiniCrest(c, e.id, variant.crest, variant.badge)
+  } else if (variant?.badge) {
     c.translate(w * 0.38, -h * 0.41)
     c.beginPath()
     c.moveTo(0, -5)
@@ -196,7 +242,7 @@ export function sprite(c: CanvasRenderingContext2D, e: Foe, gore: number) {
     c.lineTo(0, 5)
     c.lineTo(-5, 0)
     c.closePath()
-    c.fillStyle = badge
+    c.fillStyle = variant.badge
     c.fill()
     c.strokeStyle = '#211229'
     c.lineWidth = 1.6

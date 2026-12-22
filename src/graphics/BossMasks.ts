@@ -112,8 +112,10 @@ function neutralPortrait(image: HTMLImageElement, rays: Beam[], index: number) {
 export const combatCrop: Partial<Record<number, [left: number, top: number, w: number, h: number]>> = {
   12: [0, -3, 69, 73],
   13: [-6, -3, 75, 75],
-  15: [0, -3, 69, 73],
 }
+// These numbered combat-only assets carry their own carefully traced alpha.
+// The Bonc-Napló still loads the unchanged card and locked silhouette.
+export const combatCutouts = new Set([2, 9, 15, 18, 19])
 export function maskBoss(
   c: CanvasRenderingContext2D,
   image: HTMLImageElement,

@@ -43,6 +43,7 @@ export function createFoe(
     phase: 1,
     turn: 0,
     shot: 0.9 + slot * 0.38,
+    muzzleFlashRemaining: 0,
     origin: { x: p.x, y: p.y },
     goal: { x: p.x, y: p.y },
     acid: 0,
@@ -72,6 +73,7 @@ export class EnemyAI {
     for (let i = 0; i < n; i++) {
       const b = this.shots.take()
       if (!b) return
+      if (enemies[e.id].skin === 30) e.muzzleFlashRemaining = .1
       const dir = a + (ring ? (i * tau) / n : (i - (n - 1) / 2) * 0.23),
         speed = 132 + e.phase * 22
       b.x = e.x
@@ -183,6 +185,8 @@ export class EnemyAI {
     hurt: (e: Foe) => void,
     detonate: (e: Foe) => void,
   ) {
+    // The effect follows simulation time even when a stun holds the pose.
+    e.muzzleFlashRemaining = Math.max(0, e.muzzleFlashRemaining - dt)
     const species = enemies[e.id],
       large = species.rank !== 'normal',
       arena = this.arena

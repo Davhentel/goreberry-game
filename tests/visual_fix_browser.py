@@ -109,9 +109,9 @@ with sync_playwright() as pw:
         page.set_viewport_size({"width": 667, "height": 375})
         page.locator(".launch").tap()
         page.locator(".draft").wait_for()
-        assert page.locator(".draft .skill-icon img").evaluate_all("""imgs => imgs.length === 3 && imgs.every(img => {
-          const p=img.parentElement.getBoundingClientRect(), r=img.getBoundingClientRect(),
-            style=getComputedStyle(img)
+        assert page.locator(".draft .skill-icon > img, .draft .skill-icon > svg").evaluate_all("""icons => icons.length === 3 && icons.every(icon => {
+          const p=icon.parentElement.getBoundingClientRect(), r=icon.getBoundingClientRect(),
+            style=getComputedStyle(icon)
           return Math.abs(p.width-r.width)<1 && Math.abs(p.height-r.height)<1 &&
             style.transform==='none' && style.objectFit==='contain'
         })""")

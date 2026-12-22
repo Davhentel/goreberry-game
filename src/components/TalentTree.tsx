@@ -3,6 +3,7 @@ import { talents12 } from '../data/talents12'
 import { economy, talentCost, trainTalent, useGame } from '../store/gameStore'
 import { Currency } from './phase5Ui'
 import { economyNotice } from '../store/economyResult'
+import { TalentEmblem } from '../graphics/SkillEmblem'
 
 export function TalentTree() {
   const save = useGame()
@@ -40,7 +41,10 @@ export function TalentTree() {
             price = talentCost(save, id)
           return (
             <article className={'gear-tile' + (done ? ' gear-active' : '')} key={talent.name}>
-              <small>ADOTTSÁG {id + 1}</small>
+              <div className="gear-talent-mark">
+                <TalentEmblem id={id} />
+                <small>ADOTTSÁG {id + 1}</small>
+              </div>
               <h3>{talent.name}</h3>
               <p>{talent.description}</p>
               <label className="gear-progress-label">

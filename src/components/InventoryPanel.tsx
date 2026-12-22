@@ -114,7 +114,7 @@ export function InventoryPanel() {
     if (result?.saved && result.applied) setSelected([])
   }
   return (
-    <div className="phase5-panel">
+    <div className="phase5-panel gear-inventory">
       <div className="gear-head">
         <h3>Felszerelt tárgyak</h3>
       </div>

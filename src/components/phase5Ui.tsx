@@ -13,7 +13,9 @@ export function Currency({ type, amount }: { type: 'gold' | 'gems' | 'shards'; a
   return (
     <span className="gear-currency">
       <img alt="" src={asset('ui/' + icon + '.png')} />
-      {amount.toLocaleString('hu-HU')} {label}
+      <span className="gear-currency-text">
+        {amount.toLocaleString('hu-HU')} <span className="gear-currency-name">{label}</span>
+      </span>
     </span>
   )
 }

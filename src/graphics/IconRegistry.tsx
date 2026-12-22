@@ -1,4 +1,6 @@
 import { EvolutionEmblem } from './EvolutionEmblem'
+import { SkillEmblem } from './SkillEmblem'
+import { skillEmblems } from './emblemData'
 import { asset, itemData, items } from '../catalog'
 
 // Item IDs follow SPEC.md. Artwork on the sheets is grouped by visual theme.
@@ -41,7 +43,9 @@ export function ItemIcon({ id }: { id: number }) {
   return (
     <img
       loading="lazy"
-      className="item-icon"
+      className={
+        'item-icon' + (['weapons/30', 'weapons/77', 'weapons/85'].includes(path) ? ' slender-weapon' : '')
+      }
       src={asset(path + '.png')}
       alt={items[id]}
       onError={(e) => {
@@ -51,14 +55,16 @@ export function ItemIcon({ id }: { id: number }) {
   )
 }
 
-// Skills reuse the same label-free artwork, with their own runtime rarity styling.
-export function SkillIcon({ id, evolution }: { id: number; evolution?: number }) {
+// Dedicated skill emblems take precedence over reused item art. The asset ID
+// remains unchanged for every other skill and the existing evolution art.
+export function SkillIcon({ id, skill, evolution }: { id: number; skill: number; evolution?: number }) {
+  const emblem = skillEmblems[skill]
   return (
     <span
       aria-hidden
-      className={'skill-icon ' + (evolution ? 'evolution-art' : id < 104 ? 'weapon-art' : 'armor-art')}
+      className={'skill-icon ' + (evolution ? 'evolution-art' : emblem ? 'emblem-art' : id < 104 ? 'weapon-art' : 'armor-art')}
     >
-      {evolution ? <EvolutionEmblem id={evolution} /> : <ItemIcon id={id} />}
+      {evolution ? <EvolutionEmblem id={evolution} /> : emblem ? <SkillEmblem id={skill} /> : <ItemIcon id={id} />}
     </span>
   )
 }

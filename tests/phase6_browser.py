@@ -67,11 +67,23 @@ def run(browser):
     summary.wait_for(state="detached")
     complete(page)
     summary.get_by_role("button", name="Főmenü").tap()
+    # Real-time speed for the pause interaction: at 10× a whole wave may end
+    # between the touch-down and synthesized click, replacing the HUD with a draft.
+    page.locator("nav button").nth(7).tap()
+    page.get_by_text("1×", exact=True).tap()
+    page.get_by_role("button", name="Bezárás").tap()
     page.locator(".modes .endless").tap()
     page.locator(".draft").wait_for()
     page.locator(".choices button").first.tap()
+    # Verify an actual kill (and therefore weapon damage) before closing the run.
+    page.wait_for_function("""() => {
+      const counter = document.querySelector(".hud .counter");
+      return counter && Array.from(counter.childNodes).some(\n        node => node.nodeType === Node.TEXT_NODE && Number(node.textContent.trim()) > 0\n      );
+    }""")
     page.get_by_role("button", name="Szünet / Kezelőpult").tap()
-    page.get_by_role("button", name="Mészárszék lezárása").tap()
+    pause = page.get_by_role("dialog", name="Szünet", exact=True)
+    pause.wait_for()
+    pause.get_by_role("button", name="Mészárszék lezárása").tap()
     summary.get_by_text("Mészárszék lezárva", exact=True).wait_for()
     assert summary.locator("[data-category=weapon]").count()
     summary.get_by_role("button", name="Főmenü").tap()

@@ -18,7 +18,7 @@ A fejlesztői kiszolgáló által kiírt címen a `/goreberry-game/` útvonalat 
 - A **Mészárlás indítása** az aktuális pályára visz. Az alatta lévő pályanévvel válthatsz szintet.
 - **Archero Automata** módban mozogj a WASD billentyűkkel, a nyilakkal vagy a képernyő bal oldalán húzva az ujjad. A karakter megálláskor a legközelebbi célpontra lő.
 - **Kétkaros** módban egérrel vagy a jobb hüvelykujjaddal célozhatsz mozgás közben is. A kitéréshez használd a szóközt vagy a jobb alsó gombot.
-- Az Esc és a szünetgomb megállítja a harcot. Innen is eléred az Kezelőpult és a Beállítások panelt.
+- Az Esc és a szünetgomb megállítja a harcot. Innen is eléred a Kezelőpult és a Beállítások panelt.
 - A hullámok között képességet választhatsz. A **Következő szint** gombbal ugyanazt a futamot folytatod, a megmaradt ÉP-vel és a megszerzett képességekkel. A táborba visszatérve, újrakezdéskor és végleges halálkor a futam véget ér. Az egyes fázisokat a [fejlesztési terv](docs/CODEX_FAZISOK.md) részletezi.
 
 A mentést a Beállításokban JSON-fájlként exportálhatod és betöltheted. A v2-es séma régebbi érvényes mentésekkel kompatibilis. A `verbogyo-save-write` Web Locks zárolás alatt a mentési művelet újraolvassa az aktuális állapotot, majd azt módosítja; a növekvő revíziószám (`rev`), íróazonosító (`writer`) és profilazonosító (`profile`) megakadályozza az új verziót futtató fülek egymásra írását, a `storage` esemény pedig szinkronizálja a megnyitott lapokat. A `verbogyo_save_guard` védett biztonsági példány véd a régi, revízió nélküli verzióból érkező felülírás ellen; az ilyen régi lapot zárd be és töltsd be az új verziót. A mentéshez korszerű, Web Locks API-t támogató böngésző szükséges; nélküle a mentési művelet elutasításra kerül.
@@ -56,9 +56,9 @@ Három másodpercen belüli újabb ölés folytatja a vérkombót. Három ölés
 
 ## A kilenc játszható hős
 
-A **Karakter** fülön koppints egy portréra. A nyilakkal négy nézet között válthatsz. A **Bónuszokkal** gomb a felszerelésed és a adottságaid hatását is beleszámítja az értékekbe. Fektetett telefonon a jobb oldali adatlap külön görgethető.
+A **Karakter** fülön koppints egy portréra. A nyilakkal négy nézet között válthatsz. A **Bónuszokkal** gomb a felszerelésed és az adottságaid hatását is beleszámítja az értékekbe. Fektetett telefonon a jobb oldali adatlap külön görgethető.
 
-Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyémántért oldható fel. A vásárlással rögtön ki is választod. Kipróbáláshoz az **Kezelőpult** fülön az összes hőst egyszerre feloldhatod.
+Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyémántért oldható fel. A vásárlással rögtön ki is választod. Kipróbáláshoz a **Kezelőpult** fülön az összes hőst egyszerre feloldhatod.
 
 | Hős | Mire figyelj a harcban? |
 | --- | --- |
@@ -72,7 +72,7 @@ Piroska kezdettől játszható. Egy új hős 1000 Aranyfogért vagy 10 Vérgyém
 | Vérfarkas Vilmos | Tíz másodpercenként négy másodpercre átváltozik. Mérete 40%-kal nő, páncélja 20%-ról 30%-ra emelkedik. A földrengést körkörös karmolás követi. |
 | Pestis Pál | A találatokkal halmozódik a fertőzés. A halálos savrobbanás továbbterjeszti, a szellem-százlábú pedig átsuhan az ellenfeleken. |
 
-A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll. A harctér utolsó képkockája megmarad, és csak átméretezéskor, beállításváltozáskor vagy folytatáskor frissül.
+A harctér alján látod a képesség állapotát. A szünet és a kártyaválasztás idejére a visszaszámlálás is megáll. A harctér utolsó képkockája megmarad, és csak átméretezéskor, beállításváltozáskor vagy folytatáskor frissül. A 60 Hz-es fizika minden képfrissítési módban azonos. A Beállításokban a **60 FPS (Ajánlott)** megjelenítés csak új fizikai lépés vagy szükséges frissítés esetén rajzol, a **120 FPS (Interpolált)** a mozgást vizuálisan köztes képkockákkal simítja, a **Korlátlan** a rendelkezésre álló képkockasebességgel rajzol. A **Magas (Natív)**, **Közepes (0,8×)** és **Takarékos (0,6×)** grafikai felbontás csak a Canvas képpontméretét módosítja; a találati terület, HTML HUD és az irányítás változatlan.
 
 Ha az ingyenes feltámadások (Halhatatlan Düh, Második Esély) elfogytak vagy nem érhetők el, futamonként egyszer **15 Vérgyémántért** visszatérhetsz 50% ÉP-vel (felfelé kerekítve) és 2,5 mp sebezhetetlenséggel. A levonás a friss egyenleg ellenőrzése után történik, a harc csak sikeres mentéskor folytatódik. A lehetőség nem újul meg a következő szobában; elutasítás, elégtelen egyenleg vagy sikertelen mentés esetén a Boncolási jelentés következik.
 
@@ -83,6 +83,10 @@ Figyeld a fegyvert és a talajon megjelenő jelzést. A lövész ágyúja felfú
 A kétfázisú ellenfelek fél életerőnél, a háromfázisúak 66 és 33 százaléknál váltanak alakot. Az átalakulás rövid idejére védettek. Az új aurával egyező színű lövedékek körben indulnak el, az átalakulás végén.
 
 Mind a kilenc hősnek saját haláljelenete van; az azonnali futamlezárásnál a Boncolási jelentés közvetlenül megjelenik. A **Beállítások** alatt kikapcsolhatod a képernyőrázást. A legalacsonyabb brutalitási szinten az ellenfelekből színes konfetti repül ki.
+
+### Hang és zene
+
+A játék teljes hangja külső hangfájlok nélkül, Web Audio API-val készül. A 104 fegyverhez 12 hangcsalád tartozik; 10 ellenséges támadáscsalád és 20 csapda kap külön előrejelző/aktiválási hangot. A 64 aktív forrásra korlátozott, prioritásos keverő a veszélyjelzést, védekezést és fontos jutalmakat kiemeli a kisebb effektek közül. A három 8 ütemes zenei kör szünetben vagy háttérbe kerüléskor elcsendesül, a képességválasztóban lehalkul. A Beállításokban külön zene- és effekthangerő, főnémítás és próbahang van; ha a böngésző blokkolja a hangot, a **Hang folytatása** gombbal engedélyezheted újra. A sikeres gazdasági művelet hangja csak a ténylegesen alkalmazott, mentett változást jelzi.
 
 ## Képességek és evolúciók
 
@@ -98,10 +102,10 @@ A 100 képességből választásonként három különböző kártyát kapsz, am
 
 Az adottság első szintje átcsoportosít 5 százalékpontot a Gyakoriból a jobb ritkaságokhoz; a további négy szint egyenként 1,25 pontot ad át. A Rémlátomás ezen felül megduplázza az Ultimátum súlyát a Gyakori rovására. A súlyok összege 100%. Ha egy ritkaság elfogyott, a többi megtartja egymáshoz viszonyított súlyát. A Mázlista Hulla a tárgyzsákmány sorsolásánál is számít: szintenként az alapesély további 12%-ával növeli a Ritka, Epikus, Legendás és Ultimátum tárgyak súlyát (5. szinten 1,60×). A Gyakori súlya nem változik. Nem növeli a győzelemért járó Lélekszilánkot. A harci zsákmány csak még átadható (999 alatti készletű) tárgyból sorsol; telt ritkaság esetén Aranyfog és Lélekszilánk jár a valuták 1 milliárdos plafonjáig. A jelentés a ténylegesen jóváírt jutalmakat mutatja. A bolti valutaváltás csak akkor von le forrásvalutát, ha a teljes célösszeg elfér a plafon alatt vagy pontosan a plafonon.
 
-- A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza.
+- A kártya a következő szint teljes értékét mutatja. A bónusz szintenként azonos lépéssel nő. A számokat és a magyar leírásokat a [képességlista](src/data/skills100.ts) tartalmazza. A Mesterlövész-Átütésnél az előre kilőtt lövedékek minden ellenfélen átmennek, és szintenként +40%/+80%/+120% sebzést okoznak; az oszlopok továbbra is fedezéket nyújtanak. A megjelenített százalékos statisztikák egységesen magyar tizedesvesszőt és legfeljebb egy tizedesjegyet használnak (a harci értékek nem kerekítődnek át).
 - Ha egy [titkos páros](src/data/evolutions15.ts) mindkét tagja elérte a legmagasabb szintet, a következő választásnál lila-arany **EVOLÚCIÓ** kártya jelenik meg. A két alap hatása megmarad. Egy evolúciót egyszer vehetsz fel.
 - Választásonként egy újrasorsolásra van lehetőség. Kampányban és napi módban az ár a fejezeten belüli szoba (1–10) sorszámának százszorosa Aranyfogban. A Végtelen Mészárszékben az ár 100 Aranyfog szorozva az utoljára teljesített hullámmal, legalább 100 és legfeljebb 50 000 Aranyfog. A vérrel fizetett változat ára az aktuális ÉP 15%-a, egészre felfelé kerekítve. Legalább 1 ÉP-nek maradnia kell. Az újrasorsolás megtartja az evolúciókat.
-- Az **Kezelőpult** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
+- A **Kezelőpult** fül **Képességek** és **Evolúciók** listáiban névre kereshetsz. Minden kattintás egy szintet ad, az evolúciók előfeltétel nélkül kipróbálhatók. A táborból hozzáadott hatás a következő futamban, szünetben hozzáadva a jelenlegi futamban érvényes.
 
 ## Grafikai állományok
 
@@ -116,7 +120,7 @@ A kimenet a `public/assets/` mappába kerül. Az ikonok számozása a lapok sorr
 
 A 208 tárgyrajz (204 játékbeli tárgyhoz rendelt és 4 további forrásrajz) 192×192 képpontos, valódi átlátszó hátterű, élsimított PNG; a kontúrmaszkok a forráslapokhoz tartoznak, nem a játékbeli tárgyazonosítókhoz. A színes kártyakeretet és a ritkaságot a felület rajzolja. Csak a tárgyképek a `python scripts/slice_assets.py --gear`, csak a menüképek a `python scripts/slice_assets.py --ui` paranccsal állíthatók elő. A Bonc-Napló eredeti főellenfél-portréi és feloldás előtti sziluettjei külön állományok a harci kivágástól. A lézersugarakat a harci motor a támadási állapot alapján rajzolja, nem a harci portré részeként.
 
-A menü háttere aránytartó, a logó áttetsző, két-két WebP méretben érhető el (a régi JPEG/PNG tartalékként megmarad). A másik három hősnézet a nyitóképek és az elölnézet dekódolása után, üresjáratban vagy a Karakter panel megnyitásakor töltődik be. A Vidám Óvoda, a Sav-Mocsár és Süti-Sátán Trónterme külön padló- és kellékrétegeket kapott, a veszélyzónák sötét-világos kontúrral jelzik a valódi találati területet. A Végtelen Mészárszékben a biom első szobájának akadálysablonja az adott tíz hullám alatt változatlan.
+A menü háttere aránytartó, a logó áttetsző, két-két WebP méretben érhető el (a régi JPEG/PNG tartalékként megmarad). A Karakter panel választórácsa a kilenc 144 képpontos WebP miniatűrt jeleníti meg PNG tartalékkal; a kiválasztott nagy portré és a négy teljes felbontású hősnézet veszteségmentes WebP. A 208 tárgyrajz is veszteségmentes WebP, a 20 biomelőnézet q90 WebP; az eredeti PNG-k és harci főellenfél-maszkok megmaradnak. A spotlámpa a főmenü reszponzív táborhátterét használja, a régi JPEG csak tartalék. A képek URL-jén tartalomverzió segít a gyorsítótár frissítésében. A származtatott WebP-k és miniatűrök a `python scripts/slice_assets.py --webp` paranccsal frissíthetők az eredeti kivágások változtatása nélkül. A Vidám Óvoda, a Sav-Mocsár és Süti-Sátán Trónterme külön padló- és kellékrétegeket kapott, a veszélyzónák sötét-világos kontúrral jelzik a valódi találati területet. A Végtelen Mészárszékben a biom első szobájának akadálysablonja az adott tíz hullám alatt változatlan.
 
 A három Vér-Láda nyitott és zárt rajza, valamint a tizenöt evolúció önálló emblémája SVG-ből készül. A másodlagos ellenfelek színváltozata és jelvénye a harctéren és a Bonc-Naplóban ugyanabból a meghatározásból származik.
 
@@ -133,7 +137,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, a hősök 36 nézetét, a feloldást mindkét pénznemmel, az irányítást, a harcot, az Kezelőpult funkciókat, a mentést és a törlést.
+A futó előnézet ellen másik terminálban indítható a böngészős próba. Elkülönített Chromium-munkamenetben ellenőrzi a menüket, a hősök 36 nézetét, a feloldást mindkét pénznemmel, az irányítást, a harcot, a Kezelőpult funkcióit, a mentést és a törlést.
 
 ```sh
 python3 -m pip install playwright
@@ -146,9 +150,9 @@ python3 tests/phase6_browser.py
 
 Ha a rendszerben már van `chromium`, a böngésző telepítése kihagyható. Másik kiszolgáló használatához az `URL` változóban add meg a teljes címet a `/goreberry-game/` végződéssel.
 
-A `.github/workflows/check.yml` a `main` ágra szánt PR-okon típusellenőrzést, teszteket és buildet futtat.
+A `.github/workflows/check.yml` a `main` ágra szánt PR-okon típusellenőrzést, egységteszteket, buildet, valamint Chromium és WebKit regressziós ellenőrzéseket futtat. A napi kihívás 10. szobájánál a böngészőteszt megvárja az előző jelentés leválását; a hibaképek megőrzése egy nap.
 
-A GitHubon a **Settings → Pages → Build and deployment → Source** beállítás legyen **GitHub Actions**. A `.github/workflows/deploy.yml` minden `main` ágra küldött változtatásnál típusellenőrzést és buildet futtat, majd a `dist/` mappát publikálja.
+A GitHubon a **Settings → Pages → Build and deployment → Source** beállítás legyen **GitHub Actions**. A `.github/workflows/deploy.yml` minden `main` ágra küldött változtatásnál típusellenőrzést, egységteszteket és buildet futtat, majd a `dist/` mappát publikálja.
 
 ### Mentésbiztonsági és fókuszregressziók
 
@@ -167,3 +171,7 @@ A gazdasági műveletek eredménye megkülönbözteti a mentést és a ténylege
 A Kampány, Napi Kínzó-Kihívás és Végtelen Mészárszék első lépése közös zárolt tárolópróba. A futamvégi mentési hiba megtartja az eredményt a megnyitott futamban. A **Mentés újrapróbálása** gomb ugyanazt az egyedi nyugtát használja, ezért nincs dupla jutalom, a következő szint csak sikeres mentés után választható. A v2 mentés opcionális `runCommits` mezője tárolja az egyszeri jóváírásokat, régi v2 mentésnél ez üres; profilváltáskor új nyugtateret használunk. Ha a mentés még függőben van, ne zárd be a lapot: az eredmény memóriában marad, amíg újrapróbálod vagy kifejezetten elveted.
 
 A célzott E2 Node- és Chromium/WebKit-próbákat a PR CI futtatja, az E1 próbák megőrzésével.
+
+### E6 mentési mikro-batch
+
+Az egy képkockára eső ölésnapló- és zsákmány-bejegyzéseket a játék egy Web Locks tranzakcióba csoportosítja, a friss mentési állapot és az összes plafon ellenőrzésével. A művelet a futam eredeti profiljához kötött, a szobaváltás, szünetből visszatérés és rendes kilépés megvárja a köteg mentését. A sikertelen köteg a megnyitott futamban újrapróbálható; azonnali lapbezárás vagy összeomlás esetén az aszinkron mentés befejeződése nem garantálható.

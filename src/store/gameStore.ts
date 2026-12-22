@@ -56,6 +56,8 @@ const initial = () => ({
     music: 20,
     sound: 40,
     muted: false,
+    frameRate: 60 as 60 | 120 | 0,
+    renderScale: 1 as 1 | 0.8 | 0.6,
   },
 })
 export type Save = ReturnType<typeof initial>
@@ -128,6 +130,10 @@ export function parseSave(json: string): Save {
   s.settings.shakeStrength = clamp(p.shakeStrength, s.settings.shakeStrength, 100)
   s.settings.music = clamp(p.music, s.settings.music, 100)
   s.settings.sound = clamp(p.sound, s.settings.sound, 100)
+  if (p.frameRate === 60 || p.frameRate === 120 || p.frameRate === 0)
+    s.settings.frameRate = p.frameRate
+  if (p.renderScale === 1 || p.renderScale === 0.8 || p.renderScale === 0.6)
+    s.settings.renderScale = p.renderScale
   return s
 }
 export type CopySource = 'primary' | 'guard'
@@ -368,12 +374,16 @@ const pending = new Set<Promise<boolean>>()
 export async function flushSaves() {
   while (pending.size) await Promise.all(pending)
 }
-type Cancellation = { signal?: AbortSignal; onCommit?: () => void }
-function locked(fn: () => boolean, signal?: AbortSignal): Promise<boolean> {
-  const task = transact(fn, signal)
+// A queued micro-batch is already pending even before the lock is requested.
+// Track its whole drain so callers cannot observe a gap between transactions.
+export function trackPendingSave(task: Promise<boolean>) {
   pending.add(task)
   void task.finally(() => pending.delete(task))
   return task
+}
+type Cancellation = { signal?: AbortSignal; onCommit?: () => void }
+function locked(fn: () => boolean, signal?: AbortSignal): Promise<boolean> {
+  return trackPendingSave(transact(fn, signal))
 }
 async function transact(fn: () => boolean, signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return false

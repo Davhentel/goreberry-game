@@ -1,7 +1,7 @@
 import { EvolutionEmblem } from './EvolutionEmblem'
 import { SkillEmblem } from './SkillEmblem'
 import { skillEmblems } from './emblemData'
-import { asset, itemData, items } from '../catalog'
+import { optimizedAsset, isWebpAsset, itemData, items } from '../catalog'
 
 // Item IDs follow SPEC.md. Artwork on the sheets is grouped by visual theme.
 const weapons = [
@@ -46,10 +46,12 @@ export function ItemIcon({ id }: { id: number }) {
       className={
         'item-icon' + (['weapons/30', 'weapons/77', 'weapons/85'].includes(path) ? ' slender-weapon' : '')
       }
-      src={asset(path + '.png')}
+      src={optimizedAsset(path)}
       alt={items[id]}
       onError={(e) => {
-        if (!e.currentTarget.src.startsWith('data:')) e.currentTarget.src = fallback
+        const img = e.currentTarget
+        if (isWebpAsset(img.src)) img.src = optimizedAsset(path, 'png')
+        else if (!img.src.startsWith('data:')) img.src = fallback
       }}
     />
   )

@@ -207,7 +207,11 @@ function App() {
     // Keep audio unlock inside the initiating user gesture, before the save lock waits.
     void audioSynth.unlock()
     try {
+      const previous = engine.current
+      if (previous && !(await previous.flushCombatLoot())) return
       if (
+        launching.current !== request ||
+        engine.current !== previous ||
         !(await preflightSave(profileId)) ||
         launching.current !== request ||
         !checkProfile(profileId) ||
@@ -276,9 +280,14 @@ function App() {
       trial,
     )
   }
-  function camp() {
+  async function camp() {
     launching.current = null
-    engine.current?.destroy()
+    const previous = engine.current
+    if (previous && previous.profileId === getState().profile) {
+      if (!(await previous.flushCombatLoot())) return
+      if (engine.current !== previous || previous.profileId !== getState().profile) return
+    }
+    previous?.destroy()
     engine.current = null
     queued.skills = new SkillSystem(Math.random, getState().profile)
     queued.carry = undefined

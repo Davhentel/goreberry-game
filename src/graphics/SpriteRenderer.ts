@@ -37,22 +37,32 @@ function paintMiniCrest(c: CanvasRenderingContext2D, id: number, crest: string, 
 }
 
 const cache = new Map<string, HTMLImageElement>()
-export function picture(src: string, priority: 'auto' | 'low' = 'auto') {
+export function picture(src: string, priority: 'auto' | 'low' = 'auto', fallback?: string) {
   let image = cache.get(src)
   if (!image) {
     image = new Image()
     image.fetchPriority = priority
+    if (fallback && fallback !== src) {
+      const loading = image
+      loading.onerror = () => {
+        loading.onerror = null
+        loading.src = fallback
+      }
+    }
     image.src = src
     cache.set(src, image)
   } else if (priority === 'auto' && image.fetchPriority === 'low') image.fetchPriority = 'auto'
   return image
 }
+function heroPicture(id: number, view: string, priority: 'auto' | 'low' = 'auto') {
+  return picture(heroImage(id, view), priority, heroImage(id, view, 'png'))
+}
 export function preloadHeroViews(id: number) {
-  views.slice(1).forEach((view) => picture(heroImage(id, view), 'low'))
+  views.slice(1).forEach((view) => heroPicture(id, view, 'low'))
 }
 export function loadHero(id: number) {
   return views.map((view) =>
-    picture(heroImage(id, view === 'action' && (id === 5 || id === 8) ? 'action-combat' : view)),
+    heroPicture(id, view === 'action' && (id === 5 || id === 8) ? 'action-combat' : view),
   )
 }
 const skins = new Map<number, { art: HTMLCanvasElement; source: HTMLImageElement }>()

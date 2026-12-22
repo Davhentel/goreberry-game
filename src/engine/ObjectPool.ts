@@ -6,17 +6,29 @@ export type Shape = 'ring' | 'beam' | 'field' | 'fall'
 export class ObjectPool<T> {
   readonly entries: T[]
   count = 0
+  private serial = 0
+  private readonly renderStamps: Uint32Array
   constructor(capacity: number, create: () => T) {
     this.entries = Array.from({ length: capacity }, create)
+    this.renderStamps = new Uint32Array(capacity)
   }
   take(): T | undefined {
-    if (this.count < this.entries.length) return this.entries[this.count++]
+    if (this.count < this.entries.length) {
+      // The dense-prefix pool and capacity are unchanged; this visual identity
+      // stamp distinguishes a recycled entry from the prior rendered actor.
+      this.renderStamps[this.count] = ++this.serial
+      return this.entries[this.count++]
+    }
+  }
+  generationAt(index: number) {
+    return this.renderStamps[index]
   }
   // Iterate backwards when releasing. Active entries form a dense prefix.
   release(index: number) {
     const retired = this.entries[index]
     this.entries[index] = this.entries[--this.count]
     this.entries[this.count] = retired
+    this.renderStamps[index] = this.renderStamps[this.count]
   }
 }
 function body() {

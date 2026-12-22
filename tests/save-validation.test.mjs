@@ -72,6 +72,14 @@ test('A valóban hiányzó régi opcionális v1/v2 mezők és a ritka számozott
   assert.equal(oldV1.settings.muted, false)
   assert.equal(oldV2.settings.muted, false)
   assert.equal(oldV2.settings.shakeStrength, 100)
+  assert.deepEqual([oldV1.settings.frameRate, oldV1.settings.renderScale], [60, 1])
+  assert.deepEqual([oldV2.settings.frameRate, oldV2.settings.renderScale], [60, 1])
+  for (const [frameRate, renderScale] of [[60, 1], [120, 0.8], [0, 0.6]]) {
+    const saved = parseSave(JSON.stringify({version: 2, gold: 500, settings: {frameRate, renderScale}}))
+    assert.deepEqual([saved.settings.frameRate, saved.settings.renderScale], [frameRate, renderScale])
+    assert.deepEqual(parseSave(JSON.stringify(saved)), saved)
+  }
+
   assert.equal(oldV2.records.maxDps, 58)
   assert.equal(oldV2.journal[0], 19)
   assert.deepEqual(parseSave(JSON.stringify(oldV2)), oldV2)
@@ -119,6 +127,10 @@ test('A jelenlevő hibás v2 értékek és struktúrák nem alakulnak némán al
     [{ shop: { bought: '[]' } }, 'shop.bought'],
     [{ settings: { numbers: 'true' } }, 'settings.numbers'],
     [{ settings: { muted: 'true' } }, 'settings.muted'],
+    [{ settings: { frameRate: 250 } }, 'settings.frameRate'],
+    [{ settings: { frameRate: '60' } }, 'settings.frameRate'],
+    [{ settings: { renderScale: 0.7 } }, 'settings.renderScale'],
+    [{ settings: { renderScale: '0.6' } }, 'settings.renderScale'],
     [{ settings: '[]' }, 'settings'],
     [{ writer: 42 }, 'writer'],
     [{ profile: {} }, 'profile'],

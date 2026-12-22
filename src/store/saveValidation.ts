@@ -135,6 +135,12 @@ export function validateV2Save(raw: ObjectMap, currencyCap: number) {
       music: integer(0, 100),
       sound: integer(0, 100),
       muted: bool,
+      frameRate: (value, path) => {
+        if (value !== 60 && value !== 120 && value !== 0) fail(path, 'ismeretlen képfrissítési mód')
+      },
+      renderScale: (value, path) => {
+        if (value !== 1 && value !== 0.8 && value !== 0.6) fail(path, 'ismeretlen grafikai felbontás')
+      },
     }),
   })
 

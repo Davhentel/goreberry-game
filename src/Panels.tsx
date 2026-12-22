@@ -222,6 +222,40 @@ export function Preferences({ inFight }: { inFight: boolean }) {
         <Switch label="Képkockaszám" active={s.fps} click={() => set({ fps: !s.fps })} />
       </div>
       <div className="row">
+        <h3>Képfrissítési mód</h3>
+        {([
+          [60, '60 FPS (Ajánlott)'],
+          [120, '120 FPS (Interpolált)'],
+          [0, 'Korlátlan'],
+        ] as const).map(([rate, name]) => (
+          <button
+            key={rate}
+            aria-pressed={s.frameRate === rate}
+            className={s.frameRate === rate ? 'selected' : ''}
+            onClick={() => set({ frameRate: rate })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <h3>Grafikai felbontás</h3>
+        {([
+          [1, 'Magas (Natív)'],
+          [0.8, 'Közepes (0,8×)'],
+          [0.6, 'Takarékos (0,6×)'],
+        ] as const).map(([scale, name]) => (
+          <button
+            key={scale}
+            aria-pressed={s.renderScale === scale}
+            className={s.renderScale === scale ? 'selected' : ''}
+            onClick={() => set({ renderScale: scale })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="row">
         {(['music', 'sound'] as const).map((key) => (
           <label key={key}>
             {key === 'music' ? 'Zene' : 'Hanghatások'} {s[key]}%

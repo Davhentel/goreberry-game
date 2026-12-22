@@ -227,8 +227,8 @@ export const biomes: Biome[] = [
     bossPattern: ['rain', 'beam', 'leap', 'ring'],
   },
   {
-    name: 'Guillotine Vidámpark',
-    boss: 'Guillotine-Körhinta',
+    name: 'Nyaktiló Vidámpark',
+    boss: 'Nyaktiló-Körhinta',
     mini: 'Vurstli Vili',
     trap: 'Hullámvasút-kocsi',
     floor: '#846580',

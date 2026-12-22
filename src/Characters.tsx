@@ -23,8 +23,10 @@ import {
   UnlockKeyhole,
 } from 'lucide-react'
 import { heroes, unlockPrice, views, viewLabels } from './data/characters'
-import { asset, heroImage } from './catalog'
+import { asset, heroImage, heroThumbnail, isWebpAsset } from './catalog'
+import { MenuArtwork } from './components/MenuArtwork'
 import { sets6 } from './data/sets6'
+import { formatStatPercent, formatStatRate } from './data/statFormat'
 import { chooseHero, stats, useGame } from './store/gameStore'
 import { economyAudio } from './engine/EconomyAudio'
 import { economyNotice } from './store/economyResult'
@@ -32,13 +34,20 @@ import { fallbackImage, preloadHeroViews } from './graphics/SpriteRenderer'
 
 const theme = (id: number) => ({ '--aura': heroes[id].color }) as CSSProperties
 
-export function HeroImage({ id, view = 0, alt = '' }: { id: number; view?: number; alt?: string }) {
+export function HeroImage({
+  id, view = 0, alt = '', thumbnail = false,
+}: { id: number; view?: number; alt?: string; thumbnail?: boolean }) {
+  const source = thumbnail
+    ? (format: 'webp' | 'png') => heroThumbnail(id, format)
+    : (format: 'webp' | 'png') => heroImage(id, views[view], format)
   return (
     <img
       alt={alt}
-      src={heroImage(id, views[view])}
+      src={source('webp')}
       onError={(e) => {
-        if (!e.currentTarget.src.startsWith('data:')) e.currentTarget.src = fallbackImage(id, view)
+        const img = e.currentTarget
+        if (isWebpAsset(img.src)) img.src = source('png')
+        else if (!img.src.startsWith('data:')) img.src = fallbackImage(id, view)
       }}
     />
   )
@@ -92,26 +101,26 @@ export function Characters() {
   const lines = [
     [Heart, 'ÉP', values.hp, '#ff7789'],
     [Swords, 'TÁM', values.attack, '#ffa34d'],
-    [Crosshair, 'Kritikus esély', values.crit + '%', '#ffcb6e'],
-    [Zap, 'Kritikus sebzés', values.critDamage + '%', '#e9a1f2'],
-    [Wind, 'Támadási sebesség', values.rate.toLocaleString('hu-HU') + '×', '#8cdeff'],
-    [Footprints, 'Mozgási sebesség', values.speed + '%', '#8de7cd'],
+    [Crosshair, 'Kritikus esély', formatStatPercent(values.crit), '#ffcb6e'],
+    [Zap, 'Kritikus sebzés', formatStatPercent(values.critDamage), '#e9a1f2'],
+    [Wind, 'Támadási sebesség', formatStatRate(values.rate), '#8cdeff'],
+    [Footprints, 'Mozgási sebesség', formatStatPercent(values.speed), '#8de7cd'],
     [
       Shield,
       'Páncél',
-      values.armor.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      formatStatPercent(values.armor),
       '#b5bbff',
     ],
     [
       ShieldHalf,
       'Kitérés',
-      values.evasion.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      formatStatPercent(values.evasion),
       '#ade687',
     ],
     [
       Droplet,
       'Életelszívás',
-      values.leech.toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + '%',
+      formatStatPercent(values.leech),
       '#ff818e',
     ],
   ] as const
@@ -137,7 +146,7 @@ export function Characters() {
                 turn(0)
               }}
             >
-              <HeroImage id={i} />
+              <HeroImage id={i} thumbnail />
               <span>{hero.name}</span>
               {i === s.hero ? <Check className="worn" /> : !s.characters.includes(i) && <Lock />}
             </button>
@@ -145,6 +154,7 @@ export function Characters() {
         </div>
       </div>
       <div className="spotlight">
+        <MenuArtwork kind="camp" spotlight />
         <div className="hero-name">
           <h3>{h.name}</h3>
           <span>{h.role}</span>
@@ -219,7 +229,7 @@ export function Characters() {
             Alapértékek
           </button>
           <button
-            title="Felszereléssel és talentekkel"
+            title="Felszereléssel és adottságokkal"
             aria-pressed={boosted}
             onClick={() => boost(true)}
           >

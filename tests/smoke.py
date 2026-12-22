@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -221,7 +222,8 @@ def run(p):
         for direction in ["front", "side", "back", "action"]:
             img = p.locator(".carousel img")
             img.evaluate("img => img.decode()")
-            assert img.get_attribute("src").endswith(f"/{i + 1}-{direction}.png")
+            assert urlparse(img.get_attribute("src")).path.endswith(f"/{i + 1}-{direction}.webp")
+            assert urlparse(img.get_attribute("src")).query.startswith("v=")
             p.get_by_role("button", name="Jobbra forgatás").tap()
     p.get_by_role("button", name="Balra forgatás").tap()
     assert p.locator(".carousel img").get_attribute("alt") == "Akciópóz"

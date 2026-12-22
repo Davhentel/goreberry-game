@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
@@ -21,13 +22,21 @@ def run(page):
     def save():
         return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.verbogyo))")
 
+    def pick():
+        # A tap commits the choice immediately, but React may still have the
+        # outgoing draft mounted. Track that specific node, not a future draft.
+        choices = page.locator(".choices").element_handle()
+        assert choices is not None
+        page.locator(".choices button").first.tap()
+        page.wait_for_function("(old) => !old.isConnected", arg=choices)
+
     def complete():
         while True:
             page.locator(".choices, .run-summary").first.wait_for()
             if page.locator(".choices").count() == 0:
                 assert "GYŐZELEM!" in page.inner_text(".run-summary").upper(), page.inner_text(".run-summary")
                 return
-            click(".choices button")
+            pick()
 
     def jump(level):
         page.locator("nav button").nth(7).tap()
@@ -44,7 +53,25 @@ def run(page):
         assert page.locator(".levels button").count() == 10
     for w, h in [(568, 320), (320, 568), (812, 375)]:
         page.set_viewport_size(dict(width=w, height=h))
-        assert page.locator(".scroll").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w,h)
+        # WebKit may deliver the viewport event before the new media query
+        # and layout are painted. Assert after the actual new viewport.
+        page.wait_for_function("([w,h]) => innerWidth === w && innerHeight === h", arg=[w,h])
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        scroll = page.locator(".scroll")
+        fits = scroll.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if not fits:
+            print("World panel geometry:", scroll.evaluate("""e => {
+              const root = e.getBoundingClientRect();
+              return {client:e.clientWidth, scroll:e.scrollWidth, viewport:innerWidth,
+                root:[root.left,root.right], children:[...e.querySelectorAll("*")]
+                 .map(x=>{const r=x.getBoundingClientRect();return {
+                  tag:x.tagName,cls:typeof x.className==="string"?x.className:"",
+                  text:x.textContent?.trim().slice(0,45),left:r.left,right:r.right,width:r.width,
+                  client:x.clientWidth,scroll:x.scrollWidth
+                 }}).filter(x=>x.right>root.left+e.clientWidth+1 || x.scroll>x.client+2)
+                 .sort((a,b)=>b.right-a.right).slice(0,20)}
+            }"""), flush=True)
+        assert fits, (w,h)
     page.locator("nav button").nth(7).tap()
     for switch in ["Halhatatlanság", "Együtéses ölés"]:
         page.get_by_role("switch", name=switch).tap()
@@ -57,7 +84,7 @@ def run(page):
         assert "GYAKORI" not in page.inner_text(".choices").upper()
         if page.locator(".draft .row button").count():
             click(".draft .row button:last-child")
-    click(".choices button")
+    pick()
     page.wait_for_selector(".portal")
     assert "Bűnös Kereskedő" in page.inner_text(".portal")
     click(".portal button")
@@ -69,6 +96,7 @@ def run(page):
     click(".portal button")
     maximum = page.get_by_text("Új maximális ÉP", exact=False).inner_text().split()[-1]
     tap("Következő szint")
+    page.locator(".run-summary").wait_for(state="detached")
     page.wait_for_selector(".boss-intro")
     assert f"/ {maximum} ÉP" in page.inner_text(".health")
     complete()
@@ -89,6 +117,9 @@ def run(page):
         assert data["gems"] == previous["gems"] + 2 * (i + 1)
         if i < 9:
             tap("Következő szint")
+            # The next room starts only after the asynchronous save/lock check.
+            # Do not let complete() inspect the previous room’s summary.
+            page.locator(".run-summary").wait_for(state="detached")
     assert "Napi kihívás teljesítve!" in page.inner_text(".run-summary")
     assert data["records"]["dailyDps"] > 0
     tap("Főmenü")
@@ -97,7 +128,7 @@ def run(page):
     for wave in range(1, 12):
         page.wait_for_selector(".draft")
         assert save()["records"]["waves"] == wave
-        click(".choices button")
+        pick()
     click(".hud button")
     assert "Vidám Óvoda Romjai" in page.inner_text(".dialog")
     tap("Mészárszék lezárása")
@@ -116,6 +147,17 @@ def run(page):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"))
-        run(browser.new_page(has_touch=True, viewport=dict(width=568, height=320)))
-        browser.close()
+        kind = os.getenv("BROWSER", "chromium")
+        executable = os.getenv("CHROMIUM_PATH") or shutil.which("chromium")
+        options = {"executable_path": executable} if kind == "chromium" and executable else {}
+        browser = getattr(pw, kind).launch(**options)
+        page = browser.new_page(has_touch=True, viewport=dict(width=568, height=320))
+        try:
+            run(page)
+        except Exception:
+            out = Path(os.getenv("SCREENSHOT_DIR", "test-results/e6-worlds"))
+            out.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(out / "failure.png"))
+            raise
+        finally:
+            browser.close()

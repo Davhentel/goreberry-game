@@ -436,3 +436,65 @@
 .trial:has(+ .boss-hp) {
   top: 21%;
 }
+
+/* On narrow portrait screens WebKit's native select and minimum tap widths
+   must not force a five-column level grid outside its scroll pane. */
+@media (orientation: portrait) and (max-width: 360px) {
+  .worlds, .worlds .chapter, .worlds .levels, .worlds .atlas {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .worlds .chapter {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 0.3em;
+    /* Native WebKit select text contributes anonymous scroll overflow even
+       when the three controls' visible boxes fit. Keep it in the row. */
+    overflow: clip;
+    overflow-clip-margin: 3px;
+  }
+  .panel .worlds .chapter select {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding-right: 1.65em;
+    background: #24172d
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ffe7bd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='m3 6 5 5 5-5'/%3E%3C/svg%3E")
+      no-repeat right 0.5em center / 0.9em;
+  }
+  .worlds .levels {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    gap: 0.35em;
+  }
+  .worlds > * {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .worlds .world-card > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .worlds .atlas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .panel .worlds .levels button:not(.square),
+  .worlds .atlas button:not(.square) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .worlds .levels button small,
+  .worlds .atlas span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

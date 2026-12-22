@@ -27,6 +27,16 @@ const renditions = {
 export function MenuArtwork({ kind, spotlight = false }: { kind: Art; spotlight?: boolean }) {
   const [failed, fail] = useState(false)
   const { small, large, fallback, sizes, alt, className } = renditions[kind]
+  // React creates the img before inserting it beneath picture. In WebKit a
+  // legacy src can start downloading before the WebP source is selected.
+  // Provide a real WebP initial src too, then use the old format only on error.
+  const w = typeof window === 'undefined' ? 840 : window.innerWidth
+  const h = typeof window === 'undefined' ? 520 : window.innerHeight
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
+  const handheld = w <= 840 || (h <= 520 && w > h)
+  const artWidth = kind === 'camp' ? w : w / h <= 4 / 3
+    ? Math.min(w * 0.9, h * 0.46) : Math.min(w * 0.37, h * 0.61)
+  const initial = handheld || artWidth * dpr <= small ? small : large
   return (
     <picture className={spotlight ? 'spotlight-art' : className}>
       {!failed && (
@@ -45,7 +55,7 @@ export function MenuArtwork({ kind, spotlight = false }: { kind: Art; spotlight?
         </>
       )}
       <img
-        src={asset(`ui/${fallback}`)}
+        src={asset(failed ? `ui/${fallback}` : `ui/${kind}-${initial}.webp`)}
         alt={alt}
         data-menu-art={spotlight ? undefined : kind}
         fetchPriority={spotlight ? 'low' : 'high'}

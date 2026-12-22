@@ -22,13 +22,21 @@ def run(page):
     def save():
         return page.evaluate("navigator.locks.request('verbogyo-save-write', () => JSON.parse(localStorage.verbogyo))")
 
+    def pick():
+        # A tap commits the choice immediately, but React may still have the
+        # outgoing draft mounted. Track that specific node, not a future draft.
+        choices = page.locator(".choices").element_handle()
+        assert choices is not None
+        page.locator(".choices button").first.tap()
+        page.wait_for_function("(old) => !old.isConnected", arg=choices)
+
     def complete():
         while True:
             page.locator(".choices, .run-summary").first.wait_for()
             if page.locator(".choices").count() == 0:
                 assert "GYŐZELEM!" in page.inner_text(".run-summary").upper(), page.inner_text(".run-summary")
                 return
-            click(".choices button")
+            pick()
 
     def jump(level):
         page.locator("nav button").nth(7).tap()
@@ -58,7 +66,7 @@ def run(page):
         assert "GYAKORI" not in page.inner_text(".choices").upper()
         if page.locator(".draft .row button").count():
             click(".draft .row button:last-child")
-    click(".choices button")
+    pick()
     page.wait_for_selector(".portal")
     assert "Bűnös Kereskedő" in page.inner_text(".portal")
     click(".portal button")
@@ -102,7 +110,7 @@ def run(page):
     for wave in range(1, 12):
         page.wait_for_selector(".draft")
         assert save()["records"]["waves"] == wave
-        click(".choices button")
+        pick()
     click(".hud button")
     assert "Vidám Óvoda Romjai" in page.inner_text(".dialog")
     tap("Mészárszék lezárása")

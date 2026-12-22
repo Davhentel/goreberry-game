@@ -9,7 +9,7 @@ import {
   Flame,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { asset, ranks } from '../catalog'
+import { asset, optimizedAsset, isWebpAsset, ranks } from '../catalog'
 import { daily, biomes, trials, difficulty, encounter, type RunMode } from '../data/biomes20'
 import { stats, useGame, type Save } from '../store/gameStore'
 import { previewCurrency } from '../engine/LootReward'
@@ -69,6 +69,19 @@ function RewardPreview({ save, reward }: { save: Save; reward: { gems: number; s
     </p>
   )
 }
+function BiomeImage({ id, alt, lazy = false }: { id: number; alt: string; lazy?: boolean }) {
+  const stem = `biomes/${id + 1}`
+  return (
+    <img
+      src={optimizedAsset(stem)}
+      alt={alt}
+      loading={lazy ? 'lazy' : 'eager'}
+      onError={(e) => {
+        if (isWebpAsset(e.currentTarget.src)) e.currentTarget.src = optimizedAsset(stem, 'png')
+      }}
+    />
+  )
+}
 export function Levels({ play }: { play: (level: number) => void }) {
   const s = useGame()
   const [chapter, set] = useState(Math.floor((s.level - 1) / 10))
@@ -81,7 +94,7 @@ export function Levels({ play }: { play: (level: number) => void }) {
   return (
     <div className="stack worlds">
       <div className="world-card">
-        <img src={asset('biomes/' + (id + 1) + '.png')} alt={area.name} />
+        <BiomeImage id={id} alt={area.name} />
         <div>
           <small>
             {difficulty(base + 1)} • {base + 1}–{base + 10}. szint
@@ -166,7 +179,7 @@ export function Levels({ play }: { play: (level: number) => void }) {
                 e.currentTarget.closest('.scroll')?.scrollTo({ top: 0 })
               }}
             >
-              <img src={asset('biomes/' + (id + 1) + '.png')} alt="" loading="lazy" />
+              <BiomeImage id={id} alt="" lazy />
               <small>
                 {n * 10 + 1}–{n * 10 + 10}
               </small>

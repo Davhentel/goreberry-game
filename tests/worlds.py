@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
@@ -69,6 +70,7 @@ def run(page):
     click(".portal button")
     maximum = page.get_by_text("Új maximális ÉP", exact=False).inner_text().split()[-1]
     tap("Következő szint")
+    page.locator(".run-summary").wait_for(state="detached")
     page.wait_for_selector(".boss-intro")
     assert f"/ {maximum} ÉP" in page.inner_text(".health")
     complete()
@@ -89,6 +91,9 @@ def run(page):
         assert data["gems"] == previous["gems"] + 2 * (i + 1)
         if i < 9:
             tap("Következő szint")
+            # The next room starts only after the asynchronous save/lock check.
+            # Do not let complete() inspect the previous room’s summary.
+            page.locator(".run-summary").wait_for(state="detached")
     assert "Napi kihívás teljesítve!" in page.inner_text(".run-summary")
     assert data["records"]["dailyDps"] > 0
     tap("Főmenü")
@@ -116,6 +121,17 @@ def run(page):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"))
-        run(browser.new_page(has_touch=True, viewport=dict(width=568, height=320)))
-        browser.close()
+        kind = os.getenv("BROWSER", "chromium")
+        executable = os.getenv("CHROMIUM_PATH") or shutil.which("chromium")
+        options = {"executable_path": executable} if kind == "chromium" and executable else {}
+        browser = getattr(pw, kind).launch(**options)
+        page = browser.new_page(has_touch=True, viewport=dict(width=568, height=320))
+        try:
+            run(page)
+        except Exception:
+            out = Path(os.getenv("SCREENSHOT_DIR", "test-results/e6-worlds"))
+            out.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(out / "failure.png"))
+            raise
+        finally:
+            browser.close()

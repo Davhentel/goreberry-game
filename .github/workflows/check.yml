@@ -9,7 +9,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,8 +27,10 @@ jobs:
           python-version: '3.12'
       - name: Böngészőteszt telepítése
         run: |
-          python -m pip install playwright==1.62.0
+          python -m pip install playwright==1.62.0 Pillow==13.0.0
           python -m playwright install --with-deps chromium webkit
+      - name: WebP képpont- és alfavizsgálat
+        run: python scripts/asset_webp.py --verify
       - name: Mentésbiztonság, billentyűfókusz, grafika, gazdaság és reszponzív nézet
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/verbogyo-vite.log 2>&1 &
@@ -79,6 +81,16 @@ jobs:
           BROWSER=webkit SCREENSHOT_DIR=test-results/e5-economy/webkit python tests/e5_economy_audio_browser.py
           BROWSER=chromium SCREENSHOT_DIR=test-results/e5-skill/chromium python tests/e5_skill_audio_browser.py
           BROWSER=webkit SCREENSHOT_DIR=test-results/e5-skill/webkit python tests/e5_skill_audio_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-worlds/chromium python tests/worlds.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-worlds/webkit python tests/worlds.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-loot-batch/chromium python tests/e6_loot_batch_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-loot-batch/webkit python tests/e6_loot_batch_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-assets/chromium python tests/e6_assets_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-assets/webkit python tests/e6_assets_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-render/chromium python tests/e6_render_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-render/webkit python tests/e6_render_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/e6-locale/chromium python tests/e6_locale_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/e6-locale/webkit python tests/e6_locale_browser.py
           VISUAL_SCREENSHOTS=test-results/visual-b python tests/visual_b_browser.py
           BROWSER=chromium python tests/combat_art_browser.py
           BROWSER=webkit python tests/combat_art_browser.py
@@ -88,7 +100,8 @@ jobs:
           python tests/daily_finale_browser.py
           python tests/pause_render_browser.py
           python tests/phase6_browser.py
-          python tests/menu_art_browser.py
+          BROWSER=chromium SCREENSHOT_DIR=test-results/menu-art/chromium python tests/menu_art_browser.py
+          BROWSER=webkit SCREENSHOT_DIR=test-results/menu-art/webkit python tests/menu_art_browser.py
           VISUAL_SCREENSHOTS=test-results/d-ux python tests/ux_d_browser.py
           python tests/search_balance_browser.py
           SCREENSHOT_DIR=test-results/d-world python tests/world-art-browser.py
@@ -103,6 +116,7 @@ jobs:
             test-results/e3-*/**/*.png
             test-results/e4-*/**/*.png
             test-results/e5-*/**/*.png
+            test-results/e6-*/**/*.png
             test-results/visual-b/**/*.png
             test-results/c/**/*.png
             test-results/currency-exchange/**/*.png

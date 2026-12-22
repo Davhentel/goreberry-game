@@ -24,11 +24,11 @@ const renditions = {
   },
 } as const
 
-export function MenuArtwork({ kind }: { kind: Art }) {
+export function MenuArtwork({ kind, spotlight = false }: { kind: Art; spotlight?: boolean }) {
   const [failed, fail] = useState(false)
   const { small, large, fallback, sizes, alt, className } = renditions[kind]
   return (
-    <picture className={className}>
+    <picture className={spotlight ? 'spotlight-art' : className}>
       {!failed && (
         <>
           {/* Keep mobile transfers bounded even on a 3× Retina landscape phone. */}
@@ -47,8 +47,8 @@ export function MenuArtwork({ kind }: { kind: Art }) {
       <img
         src={asset(`ui/${fallback}`)}
         alt={alt}
-        data-menu-art={kind}
-        fetchPriority="high"
+        data-menu-art={spotlight ? undefined : kind}
+        fetchPriority={spotlight ? 'low' : 'high'}
         onError={() => fail(true)}
       />
     </picture>

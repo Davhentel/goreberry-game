@@ -5,21 +5,23 @@
 # 1. KONCEPCIÓ, TECHNIKAI ARCHITEKTÚRA ÉS GRAFIKAI MOTOR
 
 * **Cím:** **VÉRBOGYÓ: Vidám Kis Mészárlás**
-* **Műfaj:** Böngészőben futó, 60 FPS-es top-down 2D akció-roguelite (**Archero 2** alapú harcrendszer: mozgás közben kitérés, megálláskor automatikus lövés VAGY választható Twin-Stick egércélzás).
+* **Műfaj:** Böngészőben futó, fix 60 Hz-es fizikájú top-down 2D akció-roguelite (**Archero 2** alapú harcrendszer: mozgás közben kitérés, megálláskor automatikus lövés VAGY választható Twin-Stick egércélzás).
 * **Hangulat & Művészeti Irány:** Cukin rajzfilmes, vastag sötét kontúros (`#1A0F14`), élénk cukorka-színpalettájú grafika éles kontrasztban a polgárpukkasztóan morbid, véres, fekete humorú brutalitással (*Happy Tree Friends* × *Cult of the Lamb* × *Archero 2*).
 * **Tech Stack:** React + TypeScript + Vite + Tailwind CSS (UI/menük) + egyedi, moduláris HTML5 Canvas 2D játékmotor (`requestAnimationFrame` delta-time loop) + GitHub Actions automatikus deploy GitHub Pages-re (`.github/workflows/deploy.yml`).
 * **Tartós Vérréteg (`DecalCanvas.ts`):** A padlón minden szobában megmaradnak a fröccsenő vérfoltok, cukormáz-bélmaradványok, égésnyomok és kirepülő rajzfilmes csontok/szemgolyók a szoba végéig.
 * **Grafikai rétegek:** A menü- és valutaikonok tiszta, átlátszó vászonra kerülnek; a harci akcióvariánsokból kivett festett lövedékek és torkolattüzek helyett a motor állapotvezérelt effektjei látszanak. A karaktermenü 36 eredeti illusztrációja, a Bonc-Napló főellenfél-portréi és zárt sziluettjei változatlanok. A kisfőellenfelek saját jelvényt és színvariánst kapnak, amely az arénában és a feloldott naplóbejegyzésben egyezik.
 * **Juice & Hang:** Squash-and-stretch animációk, 30–60 ms hitstop kritikusnál, képernyőrázás, dinamikus vér-vignette 25% ÉP alatt, Boss VS Splash-banner, Web Audio API szintetizált hangmotor (`AudioSynth.ts`) és dark-cartoon háttérzene-loop.
-* **Hangmotor (E5):** 104 fegyver azonosítóhoz kötött 12 hangcsaládja; az ellenség előkészített és tényleges támadásai, a csapdák hat hangcsaládja távolságfüggő és korlátozott ismétléssel, pajzs, kitérés, gyógyulás, tárgyak, képességek és kombómérföldkövek külön jelzései. A gazdasági sikerhang csak sikeresen alkalmazott és mentett művelethez tartozik. A prioritásos keverő legfeljebb 64 aktív szintetizált forrást enged; a három 8 ütemes zenei kör szünetben és háttérbe kerüléskor elcsendesül, a képességválasztásnál lehalkul. A böngésző által blokkolt hang feloldható a Hang bekapcsolása gombbal.
-* **Perzisztencia (`localStorage`):** A futam végleges lezárásakor a szoba, futamképességek és futam-ÉP nem vihetők tovább, de a megvásárolt karakterek, felszerelések, bűbájok, talentek, valuták, Bonc-Napló és feloldott pályák **megmaradnak**. A v2-es JSON mentés régebbi érvényes sémákkal kompatibilis, növekvő revíziószámmal (`rev`), íróazonosítóval (`writer`) és profilazonosítóval (`profile`). Azonos eredetű füleknél a `verbogyo-save-write` Web Locks zárolás alatt a motor mindig az aktuális mentést olvassa újra, azon hajtja végre a módosítást, és a `storage` eseménnyel szinkronizál. A `verbogyo_save_guard` védett biztonsági példány megakadályozza a revízió nélküli régi fül felülírását; importáláskor vagy törléskor a profilazonosító is változik. Web Locks hiányában a mentési művelet nem hajtható végre.
+* **Hangmotor (E5):** 104 fegyver azonosítóhoz kötött 12 hangcsaládja; az ellenség előkészített és tényleges támadásai, a csapdák hat hangcsaládja távolságfüggő és korlátozott ismétléssel, pajzs, kitérés, gyógyulás, tárgyak, képességek és kombómérföldkövek külön jelzései. A gazdasági sikerhang csak sikeresen alkalmazott és mentett művelethez tartozik. A prioritásos keverő legfeljebb 64 aktív szintetizált forrást enged; a három 8 ütemes zenei kör szünetben és háttérbe kerüléskor elcsendesül, a képességválasztásnál lehalkul. A böngésző által blokkolt hang feloldható a Hang folytatása gombbal.
+* **Megjelenítés (E6):** Alapértelmezésben `60 FPS (Ajánlott)`: új szimulációs lépés vagy szükséges képkocka-frissítés nélkül nem ismétli a Canvas rajzolását. A `120 FPS (Interpolált)` vizuálisan a korábbi és aktuális pozíciók közé illeszti a mozgó entitásokat, a kamerát és a lövedékeket/effekteket, a `Korlátlan` az elérhető kijelző-képkockasebességgel rajzol. A fix 60 Hz fizika, a hitstop és a 0 ismétlődő rajzolás szünetben megmarad. A grafikai felbontás `Magas (Natív)`, `Közepes (0,8×)` vagy `Takarékos (0,6×)`: kizárólag a Canvas backing store méretét módosítja, a korábbi natív, legfeljebb 2-es képpontsűrűséghez képest. A CSS-méret, HTML HUD, logikai aréna, találati alakzatok és érintési bemenet változatlan.
+* **Képbetöltés (E6):** 9 darab 144 képpontos WebP karakterminiatűr a választórácshoz, PNG fallbackkel. A nagy portréhoz és a négy hősnézethez 36 teljes méretű, veszteségmentes WebP, a 208 tárgyrajzhoz veszteségmentes WebP, a 20 biomelőnézethez q90 WebP készül. Minden eredeti PNG, a harci főellenfél-maszkok és a képek azonosítói megmaradnak. A spotlámpa a már használt reszponzív táborhátteret tölti be; a régi JPEG fallback. Az optimalizált kép-URL-ek tartalomverziót kapnak a gyorsítótár felülírásához.
+* **Perzisztencia (`localStorage`):** A futam végleges lezárásakor a szoba, futamképességek és futam-ÉP nem vihetők tovább, de a megvásárolt karakterek, felszerelések, bűbájok, talentek, valuták, Bonc-Napló és feloldott pályák **megmaradnak**. A v2-es JSON mentés régebbi érvényes sémákkal kompatibilis, növekvő revíziószámmal (`rev`), íróazonosítóval (`writer`) és profilazonosítóval (`profile`). Azonos eredetű füleknél a `verbogyo-save-write` Web Locks zárolás alatt a motor mindig az aktuális mentést olvassa újra, azon hajtja végre a módosítást, és a `storage` eseménnyel szinkronizál. A `verbogyo_save_guard` védett biztonsági példány megakadályozza a revízió nélküli régi fül felülírását; importáláskor vagy törléskor a profilazonosító is változik. Web Locks hiányában a mentési művelet nem hajtható végre. Az azonos képkockán keletkezett ölésnapló- és zsákmányjóváírások egy atomi mikro-batchben egyesülnek. A függő köteg a profilazonosítóhoz kötött, a 999 darabos és az 1 milliárdos plafonok a friss zárolt állapoton érvényesek; hullám- és szobaváltás, illetve a szünet utáni folytatás és rendes kilépés a mentés rendezésére vár. Sikertelen mentés a megnyitott futamban újrapróbálható; a zárás vagy háttérbe kerülés utolsó mentési kísérlete nem garantálja a kényszerített böngészőleállás túlélését.
 * **Mentés helyreállítása:** Sérült vagy ismeretlen verziójú aktív mentés vagy biztonsági példány esetén a játék megőrzi az eredeti nyers adatot, blokkolja az írásokat és lehetőség szerint a `verbogyo_save_quarantine` kulcsban is karanténba helyezi a nyers adatot. A jelenlévő, szemantikailag hibás v2 adatmezők nem írhatók felül csendben. A helyreállító ablak mindkét nyers példányt külön állapottal, olvasható revízióval, egyedi exporttal és teljes helyreállítási csomaggal mutatja. Ép példány helyreállítása vagy új profil csak külön jóváhagyással, előzetes kétpéldányos archiválással és írási próba után történik. A félbeszakadt profilcsere tartós tranzakciójelzője zárolja a mentést; sikertelen visszagörgetésnél nem állítunk ellenőrizetlen adatmegőrzést. Aktív harc közben a helyreállító ablak megállítja a motort és blokkolja a harci bevitelt. A futam, képességkészlet, fizetett újraéledés és statisztika a profilazonosítóhoz kötött; reset/import után a régi futam lezárul. A normál kampányindítás nem oldhat fel új szintet, a szándékos kezelőpulti pályaugrás külön művelet.
 
 ---
 
 # 2. FŐMENÜ, NAVIGÁCIÓ, BEÁLLÍTÁSOK ÉS ADMIN FÜL
 
-A főmenü (`docs/art-bible/fomenu.png` alapján) egy animált **Kínzó-Tábor** háttérrel jelenik meg, középen a kiválasztott karakter élő animációjával, alul navigációs sávval:
+A főmenü (`docs/art-bible/fomenu.jpg` alapján) egy animált **Kínzó-Tábor** háttérrel jelenik meg, középen a kiválasztott karakter élő animációjával, alul navigációs sávval:
 
 1. **JÁTÉK:** Fejezetválasztó (1–50. fejezet / 1–500. szint), **VÉGTELEN MÉSZÁRSZÉK (Endless Arena)**, **NAPI KÍNZÓ-KIHÍVÁS (Mutátorok)**, várható zsákmány előnézet, nagy `MÉSZÁRLÁS INDÍTÁSA` gomb.
 2. **KARAKTER:** 9 karakter választó, 4 irányba forgatható nézet (Elölnézet / Oldalnézet / Hátulnézet / Akciópóz), statisztikai panel (`ÉP, TÁM, Kritikus Esély, Kritikus Sebzés, Támadási Sebesség, Mozgási Sebesség, Páncél, Kitérés, Életelszívás`).
@@ -29,7 +31,7 @@ A főmenü (`docs/art-bible/fomenu.png` alapján) egy animált **Kínzó-Tábor*
 6. **BOLT (Shop):** Gyakori / Epikus / Ultimátum Vér-Ládák látványos nyitási animációval és Pity rendszerrel, napi 6 rotálódó tárgy, valutaváltó.
 7. **BONC-NAPLÓ (Bestiárium):** Összes ellenség, Mini-Boss és Főboss portréja, morbid leírása, ölés-mérföldkövek (10/100/500 ölés, Bossoknál 1/5/15 → Vérgyémánt + permanens +2%/+5% faj-specifikus sebzés).
    * Ékezetfüggetlen keresés a feloldott nevekre; a lezárt lények neve kereséssel sem fedhető fel.
-8. **BEÁLLÍTÁSOK:** Zene és hangeffektek külön hangereje, főnémítás és próbahang, **Vér-szint kapcsoló** (`Cuki` / `Brutális` / `Polgárpukkasztó Max`), Képernyőrázás BE/KI, Sebzésszámok BE/KI, Irányítás mód (`Archero Auto-Tűz` / `Twin-Stick Egércélzás`), FPS kijelző, Mentés Export/Import JSON.
+8. **BEÁLLÍTÁSOK:** Zene és hangeffektek külön hangereje, főnémítás és próbahang, **Vér-szint kapcsoló** (`Cuki` / `Brutális` / `Polgárpukkasztó Max`), Képernyőrázás BE/KI, Sebzésszámok BE/KI, Irányítás mód (`Archero Auto-Tűz` / `Twin-Stick Egércélzás`), FPS kijelző, Képfrissítési mód (60 FPS / 120 FPS interpolált / korlátlan) és Grafikai felbontás (natív / 0,8× / 0,6×), Mentés Export/Import JSON.
 9. **KEZELŐPULT (a főmenüből és a szünetmenüből is elérhető):**
    * Valuta hozzáadása: `+10k / +1M Aranyfog`, `+1k / +100k Vérgyémánt`, `+1k Lélekszilánk`.
    * **Összes karakter és összes pálya (1–500) feloldása.**
@@ -44,7 +46,7 @@ A főmenü (`docs/art-bible/fomenu.png` alapján) egy animált **Kínzó-Tábor*
 
 # 3. A 9 JÁTSZHATÓ KARAKTER (4 SZÖGBŐL, ANIMÁCIÓKKAL ÉS EGYEDI KÉPESSÉGEKKEL)
 
-Referencia lapok: `docs/art-bible/karakterek_1.png`, `karakterek_2.png`, `karakterek_3.png`. Minden karakternek van: Elöl/Oldal/Hátul/Akciópóz sprite-ja, Idle/Futás/Támadás/Skill/Találat/Morbid Halál animációja.
+Referencia lapok: `docs/art-bible/karakterek_1.jpg`, `karakterek_2.jpg`, `karakterek_3.jpg`. Minden karakternek van: Elöl/Oldal/Hátul/Akciópóz sprite-ja, Idle/Futás/Támadás/Skill/Találat/Morbid Halál animációja.
 
 1. **Piroska (Piromán Mágus):** ÉP: 90 | TÁM: 28 | Seb: 1.1 | Krit: 15% | Mozgás: 100%. *Passzív:* Minden 4. lövés robbanó Napalm-muffin (területi égés).
 2. **Bömbölő Béla (Vér-Monk):** ÉP: 135 | TÁM: 22 | Seb: 1.6 | Krit: 12% | Mozgás: 112%. *Passzív:* Chi-lökéshullámok; minden 5. ütés tenyér-robbanás (hátralökés + fali szétkenés).
@@ -90,22 +92,22 @@ Referencia lapok: `docs/art-bible/karakterek_1.png`, `karakterek_2.png`, `karakt
 
 # 5. A 104 EGYEDI FEGYVER (`src/data/weapons100.ts`)
 
-Referencia lapok: `docs/art-bible/fegyverek_1.png` … `fegyverek_7.png`.
+Referencia lapok: `docs/art-bible/fegyverek_1.jpg` … `fegyverek_7.jpg`.
 
 A 100 alapfegyver mellett négy bónuszfegyver is a tényleges játék része. A teljes ritkasági megoszlás: 21 Gyakori, 26 Ritka, 26 Epikus, 20 Legendás és 11 Ultimátum. Az alábbi sorszámok a katalógus sorrendjét követik, a mentett azonosítók nullától indulnak.
 
 * **Gyakori (1–20):** 1. Rozsdás Hentesbárd, 2. Szöges Baseballütő, 3. Fog-Csúzli, 4. Gyufa-Pálca, 5. Törött Sörösüveg, 6. Csorba Kenyérkés, 7. Óvodás Olló, 8. Bádog Lapát, 9. Kerti Gereblye, 10. Fakéreg Íj, 11. Vízágyú (Hígítóval), 12. Repedt Sodrófa, 13. Horgászbot Horoggal, 14. Élezett Vonalzó, 15. Krumplinyomó Pöröly, 16. Drótkefe-Buzogány, 17. Gumilabda-Vető, 18. Csont-Fúvócső, 19. Füstölgő Vasaló, 20. Rozsdás Csavarhúzó.
 * **Ritka (21–45):** 21. Cukorka-Csíkos Tőr, 22. Véres Serpenyő, 23. Plüss-Bélésű Sörétes, 24. TNT Dinamit-Csokor, 25. Varázsceruza, 26. Vágóhídi Húskampó, 27. Jégcsap-Számszeríj, 28. Savas Habverő, 29. Sokkoló Zseblámpa, 30. Szöges Deszka, 31. Gumicsirke-Pöröly, 32. Mézeskalács Dobócsillag, 33. Lángoló Pizza-Lapát, 34. Fogorvosi Kézi Fúró, 35. Szögesdrót Korbi, 36. Patkány-Katapult, 37. Csont-Bumeráng, 38. Tűzijáték-Vető, 39. Zsugorfej-Parittya, 40. Tűznyelő Cső, 41. Üvegszilánk-Vető, 42. Mérges Gomba-Bot, 43. Bohóc Hangágyú, 44. Vérző Rózsa-Tőr, 45. Elektro Légycsapó.
 * **Epikus (46–70):** 46. Körfűrész-Pár, 47. Csont-Pöröly, 48. Bordakosár Számszeríj, 49. Koponya-Bot, 50. Szegecsbelövő Géppuska, 51. Vér-Láncos Sarló, 52. Fagyis-Ágyú, 53. Krematórium Lángszóró, 54. Defibrillátor-Kesztyű, 55. Porcelánbaba-Vető, 56. Hentes-Kaszapenge, 57. Savas Tűzoltókészülék, 58. Karmesteri Csontpálca, 59. Cukormázas Sörétes, 60. Villámhárító Lándzsa, 61. Óriás Sebészszike, 62. Lufi-Bomba Készlet, 63. Mágneses Ágyú, 64. Kaktusz-Buzogány, 65. Gőz-Kalapács, 66. Vámpír-Bumeráng, 67. Kényszerzubbony-Hálóvető, 68. Neon-Lézerpálca, 69. Kenyérpirító-Ágyú, 70. Gördeszka-Bárd.
-* **Legendás (71–90):** 71. Cukorkacsíkos Láncfűrész, 72. Óriás Kertészolló, 73. Izzó Koponya-Bárd, 74. Pestis-Fecskendő Lándzsa, 75. Cukor-Gépágyú, 76. Sikoltó Vudu-Bábu, 77. Télapó-Terminátor Ágyú, 78. Gép-Tehén Tőgylézer, 79. Szent Diabétesz Lándzsája, 80. Guillotine-Körfűrész Vető, 81. Karamell-Hentes Nagyszekerce, 82. Fekete Özvegy Nyílpuska, 83. Káosz-Bohóc Ágyú, 84. Agy-Hullám Pálca, 85. Vérfarkas-Karmok, 86. Szellem-Százlábú Ostor, 87. Kripta-Rakétavető, 88. Röntgen-Mesterlövész Puska, 89. Láva-Bárány Harangja, 90. Angyali Géppisztoly.
-* **Ultimátum (91–100):** 91. VÉR-KASZA, 92. HÚSDARÁLÓ JOGAR, 93. KÁOSZ-KATANA, 94. NAPALM-MUFFIN ÁGYÚ, 95. SZEMGOLYÓ-LÉZER PUSKA, 96. FEKETE LYUK BOT, 97. SÜTI-SÁTÁN LÁNGSZÓRÓJA, 98. IDŐ-GUILLOTINE PUSKA, 99. PLÜSS KARMESTERBOT, 100. MINDEN-DARÁLÓ Ω.
+* **Legendás (71–90):** 71. Cukorkacsíkos Láncfűrész, 72. Óriás Kertészolló, 73. Izzó Koponya-Bárd, 74. Pestis-Fecskendő Lándzsa, 75. Cukor-Gépágyú, 76. Sikoltó Vudu-Bábu, 77. Télapó-Terminátor Ágyú, 78. Gép-Tehén Tőgylézer, 79. Szent Diabétesz Lándzsája, 80. Nyaktiló-Körfűrész Vető, 81. Karamell-Hentes Nagyszekerce, 82. Fekete Özvegy Nyílpuska, 83. Káosz-Bohóc Ágyú, 84. Agy-Hullám Pálca, 85. Vérfarkas-Karmok, 86. Szellem-Százlábú Ostor, 87. Kripta-Rakétavető, 88. Röntgen-Mesterlövész Puska, 89. Láva-Bárány Harangja, 90. Angyali Géppisztoly.
+* **Ultimátum (91–100):** 91. VÉR-KASZA, 92. HÚSDARÁLÓ JOGAR, 93. KÁOSZ-KATANA, 94. NAPALM-MUFFIN ÁGYÚ, 95. SZEMGOLYÓ-LÉZER PUSKA, 96. FEKETE LYUK BOT, 97. SÜTI-SÁTÁN LÁNGSZÓRÓJA, 98. IDŐ-NYAKTILÓ PUSKA, 99. PLÜSS KARMESTERBOT, 100. MINDEN-DARÁLÓ Ω.
 * **Bónuszfegyverek (101–104):** 101. Véres Tégla (Gyakori), 102. Síp-Gránát (Ritka), 103. Piranha Bot (Epikus), 104. Vérbogyó Gránátvető (Ultimátum).
 
 ---
 
 # 6. A 100 EGYEDI FELSZERELÉS ÉS 6 SZETT (`src/data/armors100.ts`)
 
-Referencia lapok: `docs/art-bible/felszerelesek_1.png` … `felszerelesek_7.png`.
+Referencia lapok: `docs/art-bible/felszerelesek_1.jpg` … `felszerelesek_7.jpg`.
 
 ### A 6 Tematikus Item-Szett (2/4 és 4/4 bónuszok):
 
@@ -127,7 +129,7 @@ Referencia lapok: `docs/art-bible/felszerelesek_1.png` … `felszerelesek_7.png`
 
 # 7. A 20 EGYEDI VILÁG (200 ALAP SZOBA, 10 FIZIKAI SABLON, SKÁLÁZÁS 500 SZINTIG)
 
-Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `ellensegek_2.png`, `fobossok_1.png`, `fobossok_2.png`.
+Referencia lapok: `palyak_1_10.jpg`, `palyak_11_20.jpg`, `ellensegek_1.jpg`, `ellensegek_2.jpg`, `fobossok_1.jpg`, `fobossok_2.jpg`.
 
 * **Struktúra:** 1 világ = 10 szoba (5. szoba: Mini-Boss, 9. szoba: Elit + Vér-Oltár, 10. szoba: 2–3 fázisú Nagy Boss).
 * **Arenageometria:** A 20 világ 10-10 szobájához (összesen 200 alap szoba) a `src/data/biomes20.ts` határozza meg a sablonsorrendet, a világ saját ellenfeleit, csapdáit és harci mintáit. A fizikai akadályok elrendezése a `src/engine/Arena.ts` 10 újrahasznált sablonjára épül, nem 200 külön geometriai pályára. Az 500 kampányszint a világokat újrahasznosítva skálázódik, az 500. szint Süti-Sátán tróntermében zárul.
@@ -147,7 +149,7 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
   12. Szivárvány Csatorna → *Patkány-Császár*
   13. Édesség Inkvizíció → *Szent Diabétesz*
   14. Hógolyós Fagyasztó → *Télapó-Terminátor*
-  15. Guillotine Vidámpark → *Guillotine-Körhinta*
+  15. Nyaktiló Vidámpark → *Nyaktiló-Körhinta*
   16. Apokalipszis Sivatag → *Vér-Homokféreg*
   17. Neon-Kórterem → *Nagy Agy Üvegben*
   18. Lávakatlan → *Láva-Bárány*
@@ -161,11 +163,11 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
 * **Sorsolási esélyek:** Gyakori `44%` (Max Lv 5) | Ritka `30%` (Max Lv 5) | Epikus `16%` (Max Lv 3) | Legendás `8%` (Max Lv 3) | Ultimátum `2%` (Max Lv 2).
 * **Újrasorsolás (1x / választás):** Aranyfog (`100 × aktuális szoba`) VAGY **Vér-Újrasorsolás** (`15% aktuális ÉP feláldozása`).
 * **Harci szinergiák:** A Sorozatlövés minden leadott alap-sortűzhöz önálló, előre lefoglalt, 75 ms-os szimulációs időközű utólövéseket ütemez. Szünet és hitstop nem lépteti az ütemezést, halál és szobaváltás törli. Az elemi időszakos sebzés egyetlen ÉP-tranzakcióban, de tűz/méreg/vérzés típusonként eltérő szettszorzóval és külön naplósorral számolódik. Az erősebb aktív lassítás és a hosszabb kábítás nem írható felül gyengébb hatással.
-* **Gyakori (1–30):** 1. Élesebb Penge, 2. Gyorsabb Rángatózás, 3. Kövér Szív, 4. Koffein-Lövés, 5. Szemre Célzás, 6. Brutális Krit, 7. Vastagabb Bőr, 8. Elsősegély-Nyalka, 9. Hosszabb Lövedék, 10. Szikra-Lövedék, 11. Jégkocka-Lövedék, 12. Puki-Méreg, 13. Statikus Csípés, 14. Hátralökő Fülest, 15. Vér-Mágnes, 16. Aranyfog-Éhség, 17. Gyorsabb Kitérés, 18. Nagyobb Kaliber, 19. Összetört Csontok, 20. Első Vér, 21. Tüskés Bőr, 22. Hulla-Nasi, 23. Kisebb Célpont, 24. Üres Tár Düh, 25. Futó-Adrenalin, 26. Pajzs-Törő, 27. Főellenfél-Alázó, 28. Részecske-Fröccs, 29. Szellem-Lépés, 30. Tanulékony Mészáros.
+* **Gyakori (1–30):** 1. Élesebb Penge, 2. Gyorsabb Rángatózás, 3. Kövér Szív, 4. Koffein-Lövés, 5. Szemre Célzás, 6. Brutális Kritikus, 7. Vastagabb Bőr, 8. Elsősegély-Nyalka, 9. Hosszabb Lövedék, 10. Szikra-Lövedék, 11. Jégkocka-Lövedék, 12. Puki-Méreg, 13. Statikus Csípés, 14. Hátralökő Fülest, 15. Vér-Mágnes, 16. Aranyfog-Éhség, 17. Gyorsabb Kitérés, 18. Nagyobb Kaliber, 19. Összetört Csontok, 20. Első Vér, 21. Tüskés Bőr, 22. Hulla-Nasi, 23. Kisebb Célpont, 24. Üres Tár Düh, 25. Futó-Adrenalin, 26. Pajzs-Törő, 27. Főellenfél-Alázó, 28. Részecske-Fröccs, 29. Szellem-Lépés, 30. Tanulékony Mészáros.
 * **Ritka (31–55):** 31. Dupla Cső, 32. Átlós Szórás, 33. Oldalsó Lövedékek, 34. Hátbalövő, 35. Pattogó Golyók, 36. Fal-Pattogás, 37. Átszúró Nyíl, 38. Keringő Bárdok, 39. Keringő Tűzgömbök, 40. Keringő Jégcsapok, 41. Keringő Áramgömbök, 42. Rázó Lövedék, 43. Vérző Sebek, 44. Öngyilkos Plüss-Pók, 45. Kritikus Robbanás, 46. Szent Védőburok, 47. Fagyos Föld, 48. Lángoló Talpak, 49. Vámpír-Harapás, 50. Szilánk-Halál, 51. Célkövető Szemgolyók, 52. Óriás-Gyilkos, 53. Fúró-Körfűrész, 54. Pestis-Tócsa, 55. Dühös Visszacsapás.
-* **Epikus (56–75):** 56. Sorozatlövés, 57. Láncvillám-Vihar, 58. Vér-Szökőkút, 59. Meteor-Muffin, 60. Fekete Lyuk Gránát, 61. Tükörkép-Klón, 62. Láncfűrész-Bumeráng, 63. Fagyasztó Széttörés, 64. Tűznóva Gyűrű, 65. Hentes-Kampó, 66. Savas Eső, 67. Pajzs-Pörgettyű, 68. Kivégző-Guillotine, 69. Mérgező Csapda-Vonal, 70. Őrjöngő Szívverés, 71. Kacagó Átok, 72. Túlterhelt Lézer, 73. Csont-Ketrec, 74. Adrenalin-Golyóidő, 75. Szárnyas Mini-Kísérő.
+* **Epikus (56–75):** 56. Sorozatlövés, 57. Láncvillám-Vihar, 58. Vér-Szökőkút, 59. Meteor-Muffin, 60. Fekete Lyuk Gránát, 61. Tükörkép-Klón, 62. Láncfűrész-Bumeráng, 63. Fagyasztó Széttörés, 64. Tűznóva Gyűrű, 65. Hentes-Kampó, 66. Savas Eső, 67. Pajzs-Pörgettyű, 68. Kivégző-Nyaktiló, 69. Mérgező Csapda-Vonal, 70. Őrjöngő Szívverés, 71. Kacagó Átok, 72. Túlterhelt Lézer, 73. Csont-Ketrec, 74. Adrenalin-Golyóidő, 75. Szárnyas Mini-Kísérő.
 * **Legendás (76–90):** 76. Golyó-Vihar, 77. Zeusz Kínzószéke, 78. Vér-Mágus Örvény, 79. Káosz-Prizma, 80. Halhatatlan Düh, 81. Krematórium-Aura, 82. Nukleáris Plüss-Bomba, 83. Idő-Fagyasztó Óra, 84. Vámpír-Nagyúr, 85. Dupla Elemi Fúzió, 86. Húsdaráló-Tornádó, 87. Mesterlövész-Átütés, 88. Nekro-Hadsereg, 89. Kísértet-Fegyvertár, 90. Mohó Ördög Alkuja.
-* **Ultimátum (91–100):** 91. APOKALIPSZIS-GÉPÁGYÚ, 92. VÉRISZONY-ISTEN MÓD, 93. SZIVÁRVÁNYOS HALÁLSUGÁR, 94. A NAGY HÚSDARÁLÓ, 95. VÉGTELEN KLÓN-MÉSZÁRLÁS, 96. ISTENI GUILLOTINE-ESŐ, 97. HIBA-VALÓSÁGTÖRÉS, 98. SÜTI-SÁTÁN ÁLDÁSA, 99. IDŐ-PARADOXON VISSZAPÖRGETŐ, 100. POLGÁRPUKKASZTÓ FINÁLÉ (VÉRNÓVA).
+* **Ultimátum (91–100):** 91. APOKALIPSZIS-GÉPÁGYÚ, 92. VÉRISZONY-ISTEN MÓD, 93. SZIVÁRVÁNYOS HALÁLSUGÁR, 94. A NAGY HÚSDARÁLÓ, 95. VÉGTELEN KLÓN-MÉSZÁRLÁS, 96. ISTENI NYAKTILÓ-ESŐ, 97. HIBA-VALÓSÁGTÖRÉS, 98. SÜTI-SÁTÁN ÁLDÁSA, 99. IDŐ-PARADOXON VISSZAPÖRGETŐ, 100. POLGÁRPUKKASZTÓ FINÁLÉ (VÉRNÓVA).
 
 ### A 15 Titkos Skill-Evolúció (Max Lv párok összeolvadása):
 
@@ -179,13 +181,13 @@ Referencia lapok: `palyak_1_10.png`, `palyak_11_20.png`, `ellensegek_1.png`, `el
  8. Puki-Méreg + Pestis-Tócsa → **CSERNOBIL-MOCSÁR**
  9. Célkövető Szemgolyók + Túlterhelt Lézer → **HALÁLCSILLAG-TEKINTET**
 10. Öngyilkos Plüss-Pók + Szárnyas Mini-Kísérő → **PLÜSS-DRÓN RAJ**
-11. Kivégző-Guillotine + Mesterlövész-Átütés → **KIRÁLYI VÉRPAD**
+11. Kivégző-Nyaktiló + Mesterlövész-Átütés → **KIRÁLYI VÉRPAD**
 12. Láncfűrész-Bumeráng + Fúró-Körfűrész → **VISSZATÉRŐ DARÁLÓGÉP**
 13. Szent Védőburok + Pajzs-Pörgettyű → **ÁTTÖRHETETLEN KOPONYA-BUNKER**
 14. Tükörkép-Klón + Sorozatlövés → **SKIZOFRÉN SORTŰZ**
 15. Kacagó Átok + Nekro-Hadsereg → **ŐRÜLT ZOMBI-SZEKTA**
 
-A PLÜSS-DRÓN RAJ célkövető, robbanó plüsspók-lövedékeinek sebzése az evolúció saját sorára kerül. A Mesterlövész-Átütés előre kilőtt lövedékei minden ellenfélen áthatolnak (`+40% / +80% / +120%`), de az oszlopok továbbra is fedezéket adnak.
+A PLÜSS-DRÓN RAJ célkövető, robbanó plüsspók-lövedékeinek sebzése az evolúció saját sorára kerül. A Mesterlövész-Átütés leírása: „Az előre kilőtt lövedékek minden ellenfélen áthatolnak és +40%/+80%/+120%-ot sebeznek.” A három érték az 1., 2. és 3. képességszinthez tartozik; az oszlopok továbbra is fedezéket adnak.
 
 ---
 

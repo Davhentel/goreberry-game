@@ -32,7 +32,7 @@ export const skills100 = [
   skill(3, 'heart', 'Kövér Szív', 152, 30, '+# maximális ÉP. Ugyanennyit gyógyulsz.'),
   skill(4, 'coffee', 'Koffein-Lövés', 196, 10, '+#% mozgási sebesség.'),
   skill(5, 'aim', 'Szemre Célzás', 90, 5, '+# százalékpont kritikus esély.'),
-  skill(6, 'crit', 'Brutális Krit', 93, 20, '+# százalékpont kritikus sebzés.'),
+  skill(6, 'crit', 'Brutális Kritikus', 93, 20, '+# százalékpont kritikus sebzés.'),
   skill(7, 'skin', 'Vastagabb Bőr', 139, 1, 'Minden ellenséges ütés # ponttal gyengébb.'),
   skill(8, 'firstAid', 'Elsősegély-Nyalka', 65, 8, 'Hullám végén # ÉP-t gyógyulsz.'),
   skill(9, 'range', 'Hosszabb Lövedék', 10, 20, '+#% lövedéksebesség és hatótáv.'),
@@ -223,7 +223,7 @@ export const skills100 = [
   skill(
     68,
     'execute',
-    'Kivégző-Guillotine',
+    'Kivégző-Nyaktiló',
     98,
     7,
     'A megsebzett ellenfél #% ÉP alatt azonnal a nyaktiló alá kerül.',
@@ -419,7 +419,7 @@ export const skills100 = [
   skill(
     96,
     'rain',
-    'ISTENI GUILLOTINE-ESŐ',
+    'ISTENI NYAKTILÓ-ESŐ',
     98,
     2,
     'Két másodpercenként # nyaktiló sújt le. Negyed ÉP alatt azonnal kivégez.',

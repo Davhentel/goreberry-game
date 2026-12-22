@@ -1,13 +1,14 @@
 """Responsive artwork, old-format fallback and on-demand hero views (real UI)."""
 import asyncio
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
 from playwright.async_api import async_playwright, expect
 
 URL = os.getenv('URL', 'http://127.0.0.1:4173/goreberry-game/')
-PORTRAITS = {'1-side.png', '1-back.png', '1-action.png'}
+PORTRAITS = {'1-side.webp', '1-back.webp', '1-action.webp'}
 IDLE_GATE = '''
   window.menuIdle = new Map();
   let menuIdleId = 0;
@@ -26,8 +27,13 @@ async def check(browser, width, height, dpr, expected, action='idle'):
     await ctx.add_init_script(IDLE_GATE)
     page = await ctx.new_page()
     seen = set()
+    paths = []
     errors = []
-    page.on('request', lambda r: seen.add(urlparse(r.url).path.rsplit('/', 1)[-1]))
+    def observe(request):
+        parsed = urlparse(request.url)
+        seen.add(parsed.path.rsplit('/', 1)[-1])
+        paths.append((parsed.path, parsed.query))
+    page.on('request', observe)
     page.on('pageerror', lambda error: errors.append(str(error)))
     if action == 'fallback':
         await page.route('**/assets/ui/*.webp', lambda route: route.abort())
@@ -40,7 +46,7 @@ async def check(browser, width, height, dpr, expected, action='idle'):
         actual = await page.evaluate('''() => [...document.querySelectorAll('[data-menu-art]')]
                            .map(i => i.currentSrc.split('/').pop())''')
         assert actual == expected, (width, height, dpr, actual)
-        assert '1-front.png' in seen and not seen.intersection(PORTRAITS), seen
+        assert '1-front.webp' in seen and not seen.intersection(PORTRAITS), seen
         await page.wait_for_function('window.menuIdle.size > 0')
         # No eager alternative pose request before the first visual pair is decoded.
         assert not seen.intersection(PORTRAITS), seen
@@ -51,19 +57,34 @@ async def check(browser, width, height, dpr, expected, action='idle'):
             await page.locator('.camp .hero').click()
             await expect(page.get_by_role('dialog', name='KARAKTER')).to_be_visible()
         if action != 'fallback':
-            await page.wait_for_function('''() => ['1-side.png','1-back.png','1-action.png'].every(
-              n => performance.getEntriesByType('resource').some(r => r.name.endsWith(n)))''')
+            await page.wait_for_function('''() => ['1-side.webp','1-back.webp','1-action.webp'].every(
+              n => performance.getEntriesByType('resource').some(r => new URL(r.name).pathname.endsWith(n)))''')
             assert PORTRAITS.issubset(seen), seen
         if action == 'panel':
+            await page.wait_for_function('''() => {
+              const thumbs = [...document.querySelectorAll('.lineup button img')];
+              const spot = document.querySelector('.spotlight-art img');
+              const bg = document.querySelector('[data-menu-art=camp]');
+              return thumbs.length === 9 && thumbs.every(img => img.complete && img.naturalWidth > 0)
+                && spot?.complete && spot.naturalWidth > 0 && spot.currentSrc === bg?.currentSrc;
+            }''')
+            # Cold character panel may load the selected hero's full-res poses,
+            # but all nine selection-grid images must be compact thumbnails.
+            thumbnails = {p for p, q in paths if '/characters/thumbs/' in p and q.startswith('v=')}
+            assert len(thumbnails) == 9, thumbnails
+            assert all(p.endswith('.webp') for p in thumbnails), thumbnails
+            assert 'camp.jpg' not in seen, seen
+            for i in range(2, 10):
+                assert f'{i}-front.webp' not in seen and f'{i}-front.png' not in seen, seen
             await page.get_by_role('button', name='Jobbra forgatás').click()
-            await expect(page.locator('.carousel img')).to_have_attribute('src', urlparse(URL).path + 'assets/characters/1-side.png')
+            await expect(page.locator('.carousel img')).to_have_attribute('src', re.compile(r'/assets/characters/1-side\.webp\?v=[0-9a-f]{12}$'))
             await page.wait_for_function('''() => {
                 const img=document.querySelector('.carousel img'); return img?.complete && img.naturalWidth > 0;
             }''')
         assert not errors, errors
         print(f'{width}×{height} @{dpr}x {action}: {actual} — PASS', flush=True)
     except Exception:
-        path = Path(f'test-results/menu-art/{width}-{action}.png')
+        path = Path(os.getenv('SCREENSHOT_DIR','test-results/menu-art')) / f'{width}-{action}.png'
         path.parent.mkdir(parents=True, exist_ok=True)
         await page.screenshot(path=path)
         raise
@@ -73,7 +94,8 @@ async def check(browser, width, height, dpr, expected, action='idle'):
 
 async def main():
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+        kind = os.getenv('BROWSER', 'chromium')
+        browser = await getattr(pw, kind).launch(executable_path=os.getenv('CHROMIUM_PATH') if kind == 'chromium' else None)
         try:
             await check(browser, 667, 375, 2, ['camp-1360.webp', 'title-480.webp'])
             await check(browser, 874, 402, 3, ['camp-1360.webp', 'title-480.webp'])

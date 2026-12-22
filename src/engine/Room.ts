@@ -38,12 +38,15 @@ import { createFoe, EnemyAI, phaseFloor, type Foe } from './Enemies'
 import { RunStats, type DamageCategory } from './RunStats'
 import { roomVictoryReward } from './VictoryReward'
 import { commitRunReward, newCommitId, type PendingRunCommit } from './RunRewardCommit'
-import { grantCombatLoot, type CurrencyReward, type LootReward } from './LootReward'
+import { type CurrencyReward, type LootReward } from './LootReward'
+import { CombatLootBatch, type CombatKill } from './CombatLootBatch'
 import { hitStopMilliseconds, lowHealthStrength, shotVoice } from './CombatFeedback'
 import { TouchControls } from './TouchControls'
 import { createPools, ObjectPool, type Projectile } from './ObjectPool'
 import { DecalCanvas } from './DecalCanvas'
 import { GameLoop } from './GameLoop'
+import { RenderInterpolation } from './RenderInterpolation'
+import { backingSize, backingRatio } from './RenderResolution'
 import { SkillSystem, cards, goldPrice } from './SkillSystem'
 import { SkillCombat } from './SkillCombat'
 import { resolveProtection, resolveSelfDetonation } from './CombatResolution'
@@ -97,6 +100,8 @@ export class Room {
   private pools = createPools()
   private decals = new DecalCanvas(1, 1)
   private loop: GameLoop
+  private interpolation = new RenderInterpolation()
+  private previousVisualTime = 0
   private unwatchSettings: () => void
   private state = getState()
   private hero = stats(this.state)
@@ -120,7 +125,8 @@ export class Room {
   pendingCommit?: PendingRunCommit
   commitBusy = false
   private discardedCommit = false
-  private pendingLoot = new Set<Promise<void>>()
+  private lootBatch: CombatLootBatch
+  private waitingForLoot = false
   get endless() {
     return this.run.mode === 'endless'
   }
@@ -229,6 +235,13 @@ export class Room {
     this.hud.world = this.room.world
     this.stats = carry?.stats ?? new RunStats(run.profileId)
     this.drops = this.stats.drops
+    this.lootBatch = new CombatLootBatch(
+      this.profileId,
+      (kill, loot) => this.recordLoot(kill, loot),
+      () => {
+        if (this.active && this.mode === 'fight') this.screen('pause')
+      },
+    )
     if (this.isDaily) this.trial = run.trial.mutator
     if (this.room.boss) this.hud.banner = 1.2
     this.skills = skills
@@ -281,17 +294,23 @@ export class Room {
       () => !this.active,
     )
     this.loop = new GameLoop(
-      (dt) => this.step(dt),
-      () => this.draw(),
+      (dt) => {
+        if (getState().settings.frameRate === 120) this.captureRenderPositions()
+        this.step(dt)
+      },
+      (alpha) => this.draw(alpha),
       () =>
         this.active && this.mode === 'fight'
           ? this.slow > 0 || this.dying || this.hud.banner > 0
             ? 1
             : this.cheats().speed
           : 0,
+      () => getState().settings.frameRate,
     )
     this.resize()
     window.addEventListener('resize', this.resize)
+    window.addEventListener('pagehide', this.flushOnHide)
+    document.addEventListener('visibilitychange', this.flushOnHide)
     let settings = getState().settings
     this.unwatchSettings = watch(() => {
       if (getState().profile !== this.profileId) {
@@ -313,6 +332,8 @@ export class Room {
           (key) => next[key as keyof typeof next] !== settings[key as keyof typeof settings],
         )
       ) {
+        if (next.renderScale !== settings.renderScale) this.resizeBacking()
+        if (next.frameRate !== settings.frameRate) this.interpolation.begin()
         settings = next
         this.loop.invalidate()
       }
@@ -350,8 +371,17 @@ export class Room {
     else if (!this.destroyed && getSaveStatus().blocked && getState().profile === this.profileId)
       this.afterRecovery.push(fn)
   }
+  // Normal UI navigation waits for this promise. Browser shutdown can only
+  // request a best-effort drain: an async Web Lock cannot delay tab close.
+  flushCombatLoot() {
+    return this.lootBatch.flush()
+  }
+  private flushOnHide = () => {
+    void this.flushCombatLoot()
+  }
   destroy() {
     if (this.destroyed) return
+    void this.flushCombatLoot()
     this.destroyed = true
     this.combat.cancelBurst()
     this.afterRecovery.length = 0
@@ -361,12 +391,24 @@ export class Room {
     this.loop.stop()
     this.unwatchSettings()
     window.removeEventListener('resize', this.resize)
+    window.removeEventListener('pagehide', this.flushOnHide)
+    document.removeEventListener('visibilitychange', this.flushOnHide)
+  }
+  private resizeBacking() {
+    const canvas = this.canvas
+    const size = backingSize(
+      canvas.clientWidth,
+      canvas.clientHeight,
+      window.devicePixelRatio || 1,
+      getState().settings.renderScale,
+    )
+    if (canvas.width !== size.width) canvas.width = size.width
+    if (canvas.height !== size.height) canvas.height = size.height
   }
   private resize = () => {
     const canvas = this.canvas
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.round(canvas.clientWidth * ratio)
-    canvas.height = Math.round(canvas.clientHeight * ratio)
+    this.resizeBacking()
+    this.interpolation.begin()
     this.scale = Math.max(1, Math.min(canvas.clientWidth, canvas.clientHeight)) / 540
     const width = canvas.clientWidth / this.scale,
       height = canvas.clientHeight / this.scale
@@ -402,18 +444,39 @@ export class Room {
   private screen(mode: Screen) {
     if (this.destroyed) return
     this.mode = mode
-    if (mode === 'fight') this.loop.wake()
-    else this.nextBeat = 0
+    if (mode === 'fight') {
+      this.interpolation.begin()
+      this.loop.wake()
+    } else this.nextBeat = 0
     this.canvas.inert = mode !== 'fight' || getSaveStatus().blocked
     this.controls.reset()
     this.onHud({ ...this.hud })
     this.onScreen(mode)
   }
   pause() {
-    if (this.mode === 'fight' && !this.dying) this.screen('pause')
+    if (this.mode !== 'fight' || this.dying) return
+    // Freeze immediately; publish the pause screen after pending loot is
+    // durable. On failure keep it paused so the player can retry.
+    if (!this.lootBatch.pending) {
+      this.screen('pause')
+      return
+    }
+    this.mode = 'pause'
+    this.nextBeat = 0
+    audioSynth.setMusicPaused(true)
+    this.canvas.inert = true
+    this.controls.reset()
+    void this.flushCombatLoot().then(() => {
+      if (!this.destroyed && this.mode === 'pause') this.screen('pause')
+    })
   }
   resume() {
-    if (this.verifyProfile() && this.mode === 'pause') this.screen('fight')
+    if (!this.verifyProfile() || this.mode !== 'pause') return
+    if (!this.lootBatch.pending) this.screen('fight')
+    else
+      void this.flushCombatLoot().then((saved) => {
+        if (saved && this.verifyProfile() && this.mode === 'pause') this.screen('fight')
+      })
   }
   endEndless() {
     if (this.verifyProfile() && this.endless && this.mode === 'pause') this.finish(false, true)
@@ -738,35 +801,7 @@ export class Room {
         break
     }
     const tier = lootTier(this.state.talents[8], this.room.ultimate, rank)
-    let loot: LootReward
-    const task = update((s) => {
-      if (!this.active) return
-      s.journal[e.id]++
-      loot = grantCombatLoot(s, tier)
-    }, this.profileId).then((saved) => {
-      // A rejected save must never generate an item, currency, or UI receipt.
-      if (!saved || !loot || loot.kind === 'none') return
-      const reward = loot
-      this.whenRecovered(() => {
-        if (reward.kind === 'converted') {
-          this.stats.convertLoot(reward.credit.gold, reward.credit.shards)
-          const { gold, shards } = reward.credit
-          this.text(
-            e,
-            gold || shards ? 'Tárgykészlet megtelt – átváltva' : 'Tárgy- és valutaplafon',
-            '#ffd776',
-          )
-          return
-        }
-        this.drops.push(items[reward.id])
-        if (tier >= 3) {
-          this.text(e, tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
-          audioSynth.play(tier === 4 ? 'ultimatum' : 'legendary')
-        } else audioSynth.play('loot')
-      }, false)
-    })
-    this.pendingLoot.add(task)
-    void task.finally(() => this.pendingLoot.delete(task))
+    this.lootBatch.enqueue({ id: e.id, tier, x: e.x, y: e.y })
     const coin = this.pools.Pickups.take()
     if (coin) {
       coin.x = e.x
@@ -777,6 +812,26 @@ export class Room {
         10 * (1 + this.state.talents[7] * 0.1) * this.combat.lootMultiplier * this.stats.gold,
       )
     }
+  }
+  private recordLoot(kill: CombatKill, reward: LootReward) {
+    if (reward.kind === 'none') return
+    this.whenRecovered(() => {
+      if (reward.kind === 'converted') {
+        this.stats.convertLoot(reward.credit.gold, reward.credit.shards)
+        const { gold, shards } = reward.credit
+        this.text(
+          kill,
+          gold || shards ? 'Tárgykészlet megtelt – átváltva' : 'Tárgy- és valutaplafon',
+          '#ffd776',
+        )
+        return
+      }
+      this.drops.push(items[reward.id])
+      if (kill.tier >= 3) {
+        this.text(kill, kill.tier === 4 ? 'Ultimátum!' : 'Legendás!', '#ffd776')
+        audioSynth.play(kill.tier === 4 ? 'ultimatum' : 'legendary')
+      } else audioSynth.play('loot')
+    }, false)
   }
   private hurt(attacker?: Target, projectile?: Point) {
     if (!this.active || this.mode !== 'fight') return
@@ -960,7 +1015,6 @@ export class Room {
     this.commitBusy = true
     this.canvas.inert = true
     this.controls.reset()
-    await Promise.all(this.pendingLoot)
     if (this.destroyed || getState().profile !== this.profileId) return
     await this.completeFinish(this.pendingCommit)
   }
@@ -977,9 +1031,13 @@ export class Room {
     return true
   }
   private async completeFinish(pending: PendingRunCommit): Promise<boolean> {
-    if (!this.verifyProfile()) {
+    const lootSaved = await this.flushCombatLoot()
+    if (this.destroyed || getState().profile !== this.profileId || this.pendingCommit !== pending)
+      return false
+    if (!lootSaved || !this.verifyProfile()) {
       this.commitBusy = false
       if (getSaveStatus().blocked) this.whenRecovered(() => void this.retryPendingCommit())
+      else this.screen(this.mode)
       return false
     }
     let credited: CurrencyReward | undefined
@@ -1031,6 +1089,16 @@ export class Room {
     this.healFromDamage(this.state.talents[6] * 2)
   }
   private advanceWave() {
+    // Don't carry an uncommitted room/wave reward into the next encounter.
+    if (this.lootBatch.pending) {
+      if (!this.waitingForLoot) {
+        this.waitingForLoot = true
+        void this.flushCombatLoot().then(() => {
+          this.waitingForLoot = false
+        })
+      }
+      return
+    }
     this.combat.cancelBurst()
     const before = this.hud.hp
     this.hud.hp = Math.min(this.hud.max, this.hud.hp + this.combat.v.firstAid)
@@ -1399,12 +1467,21 @@ export class Room {
   }
   private foot = (a: Layer) => (a === 'hero' ? this.player.y + 26 : a.y + ('slot' in a ? a.r : 20))
   private depth = (a: Layer, b: Layer) => this.foot(a) - this.foot(b)
-  private draw() {
+  private forRenderPositions(visit: (p: { x: number; y: number; z?: number }, generation?: number) => void) {
+    visit(this.player)
+    visit(this.camera)
+    for (const e of this.foes) visit(e)
+    for (const e of this.fading) visit(e)
+    for (const pool of [...Object.values(this.pools), this.barrels])
+      for (let i = 0; i < pool.count; i++) visit(pool.entries[i], pool.generationAt(i))
+  }
+  private captureRenderPositions() {
+    this.interpolation.begin()
+    this.previousVisualTime = this.time
+    this.forRenderPositions((p, generation) => this.interpolation.capture(p, generation))
+  }
+  private draw(alpha = 1) {
     if (this.destroyed) return
-    const c = this.ctx,
-      p = this.player,
-      s = getState().settings
-    const ratio = this.canvas.width / this.canvas.clientWidth
     const now = performance.now()
     if (this.active && now > this.nextHud && this.mode === 'fight') {
       this.nextHud = now + 100
@@ -1421,32 +1498,57 @@ export class Room {
         this.nextBeat = now + 1040 - danger * 430
       }
     } else this.nextBeat = 0
-    c.setTransform(ratio * this.scale, 0, 0, ratio * this.scale, 0, 0)
+    // Keep coordinates from the last two physics steps in the renderer only.
+    // No collision/input/state mutations can observe the presentation values.
+    if (alpha >= 1) {
+      this.drawScene(this.time)
+      return
+    }
+    try {
+      this.forRenderPositions((p, generation) => this.interpolation.apply(p, alpha, generation))
+      this.drawScene(this.previousVisualTime + (this.time - this.previousVisualTime) * alpha)
+    } finally {
+      this.interpolation.restore()
+    }
+  }
+  private drawScene(time: number) {
+    const c = this.ctx,
+      p = this.player,
+      s = getState().settings
+    const ratio = backingRatio(
+      this.canvas.width,
+      this.canvas.height,
+      this.canvas.clientWidth,
+      this.canvas.clientHeight,
+    )
+    c.setTransform(ratio.x * this.scale, 0, 0, ratio.y * this.scale, 0, 0)
     c.fillStyle = '#42233f'
     c.fillRect(0, 0, this.w, this.h)
     if (s.shake && this.shake > 0 && s.shakeStrength) {
       const amplitude = (Math.min(7, 45 * this.shake) * s.shakeStrength) / 100
-      c.translate((Math.random() * 2 - 1) * amplitude, (Math.random() * 2 - 1) * amplitude)
+      // Visual shake is derived from presentation time, not the gameplay RNG.
+      // Rendering more/less often cannot consume extra critical/loot rolls.
+      c.translate(Math.sin(time * 117) * amplitude, Math.sin(time * 163 + 1.7) * amplitude)
     }
     c.translate(this.camera.x, this.camera.y)
     this.renderer.floor(c)
     this.decals.setBrutality(s.gore)
     this.decals.draw(c)
-    paintFields(c, this.combat, this.time)
-    paintGround(c, this.powers, this.time)
+    paintFields(c, this.combat, time)
+    paintGround(c, this.powers, time)
     const pools = this.pools
     const layers = this.layers
     layers.length = 0
     const hazards = this.arena.hazards
     for (let i = 0; i < hazards.count; i++) {
       const a = hazards.entries[i]
-      paintZone(c, a, this.time)
+      paintZone(c, a, time)
       layers.push(a)
     }
     for (const o of this.arena.props)
       if (o.hp) {
         shadow(c, o.x, o.y + 20, o.r * 1.3)
-        if (o.kind === 'switch') paintProp(c, o, this.room, this.time)
+        if (o.kind === 'switch') paintProp(c, o, this.room, time)
         else layers.push(o)
       }
     shadow(c, p.x, p.y + 26, 26 * this.powers.size)
@@ -1504,12 +1606,12 @@ export class Room {
       c.save()
       c.strokeStyle = this.hero.gear.glow ? '#ff995d' : '#f1e5c4'
       c.lineWidth = 2
-      c.globalAlpha = 0.5 + 0.2 * Math.sin(this.time * 6)
+      c.globalAlpha = 0.5 + 0.2 * Math.sin(time * 6)
       c.beginPath()
       c.ellipse(p.x, p.y + 16, 43, 16, 0, 0, tau)
       c.stroke()
       for (let i = 0; i < this.gear.shields; i++) {
-        const angle = this.time * 1.8 + (i * tau) / 3
+        const angle = time * 1.8 + (i * tau) / 3
         c.fillStyle = '#fff6db'
         c.beginPath()
         c.arc(p.x + Math.cos(angle) * 41, p.y + Math.sin(angle) * 16, 5, 0, tau)
@@ -1544,14 +1646,14 @@ export class Room {
             Math.abs(layer.x - p.x) < layer.r + 13
           )
             c.globalAlpha = 0.58
-          paintProp(c, layer, this.room, this.time)
+          paintProp(c, layer, this.room, time)
           c.globalAlpha = 1
-        } else if ('age' in layer) paintHazard(c, layer, this.time)
+        } else if ('age' in layer) paintHazard(c, layer, time)
         else {
           paintFoe(c, layer, s.gore)
           if (layer.hp <= 0) continue
-          paintAilments(c, layer, this.time)
-          paintStatus(c, layer, this.hero.power, this.time)
+          paintAilments(c, layer, time)
+          paintStatus(c, layer, this.hero.power, time)
         }
         continue
       }
@@ -1578,8 +1680,8 @@ export class Room {
         c.stroke()
       }
     }
-    paintSkills(c, this.combat, this.time, this.sprites[0], s.gore)
-    paintPowers(c, this.powers, this.time, s.gore)
+    paintSkills(c, this.combat, time, this.sprites[0], s.gore)
+    paintPowers(c, this.powers, time, s.gore)
     for (const pool of [pools.PlayerProjectiles, pools.EnemyProjectiles]) {
       const friendly = pool === pools.PlayerProjectiles
       for (let i = 0; i < pool.count; i++) {
@@ -1595,8 +1697,8 @@ export class Room {
             c.ellipse(b.x, b.y, 11, 13, 0, 0, tau)
             c.fill()
             c.stroke()
-          } else if (b.sourceKey) paintSkillShot(c, b, this.time)
-          else paintShot(c, b, this.hero.power, this.hero.color, this.time)
+          } else if (b.sourceKey) paintSkillShot(c, b, time)
+          else paintShot(c, b, this.hero.power, this.hero.color, time)
           c.restore()
           continue
         }
@@ -1609,7 +1711,7 @@ export class Room {
         c.restore()
       }
     }
-    this.renderer.atmosphere(c, this.room, this.time, this.w, this.h)
+    this.renderer.atmosphere(c, this.room, time, this.w, this.h)
     for (let i = 0; i < pools.Particles.count; i++) {
       const q = pools.Particles.entries[i]
       c.fillStyle = q.color
@@ -1626,7 +1728,7 @@ export class Room {
       c.fillText(q.text, q.x, q.y)
     }
 
-    c.setTransform(ratio, 0, 0, ratio, 0, 0)
+    c.setTransform(ratio.x, 0, 0, ratio.y, 0, 0)
     this.controls.draw(c)
   }
 }

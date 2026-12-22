@@ -718,7 +718,7 @@ export const weapons100: WeaponDefinition[] = [
   },
   {
     id: 79,
-    name: 'Guillotine-Körfűrész Vető',
+    name: 'Nyaktiló-Körfűrész Vető',
     soundFamily: 'blade',
     slot: 0,
     rarity: 3,
@@ -880,7 +880,7 @@ export const weapons100: WeaponDefinition[] = [
   },
   {
     id: 97,
-    name: 'IDŐ-GUILLOTINE PUSKA',
+    name: 'IDŐ-NYAKTILÓ PUSKA',
     soundFamily: 'blade',
     slot: 0,
     rarity: 4,

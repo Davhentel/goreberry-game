@@ -1,5 +1,6 @@
 import { asset, itemData, ranks, rarity, slots, slot } from '../catalog'
 import { passiveNames, statNames, type GearStat } from '../data/equipmentTypes'
+import { formatStatNumber } from '../data/statFormat'
 import { ItemIcon } from '../graphics/IconRegistry'
 import type { Save } from '../store/gameStore'
 import './phase5.css'
@@ -51,7 +52,7 @@ export function GearDetails({
             {(Object.entries(data.stats) as [GearStat, number][]).map(([key, value]) => (
               <li key={key}>
                 {value > 0 ? '+' : ''}
-                {value.toLocaleString('hu-HU')}
+                {formatStatNumber(value)}
                 {percentStats.has(key) ? '%' : ''} {statNames[key]}
               </li>
             ))}

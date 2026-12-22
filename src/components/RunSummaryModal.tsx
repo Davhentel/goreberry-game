@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import type { RunStats } from '../engine/RunStats'
+import { formatStatPercent } from '../data/statFormat'
 import { Currency } from './phase5Ui'
 import { AudioResumePrompt } from './AudioResumePrompt'
 import './runSummary.css'
@@ -201,7 +202,7 @@ export function RunSummaryModal({
                         <small>{categoryName[kind]}</small>
                       </div>
                       <span>
-                        {huPrecise.format(amount)} <b>{huPrecise.format(percent)}%</b>
+                        {huPrecise.format(amount)} <b>{formatStatPercent(percent)}</b>
                       </span>
                     </div>
                     <div className="run-summary-track" aria-hidden="true">

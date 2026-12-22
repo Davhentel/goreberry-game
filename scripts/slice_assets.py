@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from scipy import ndimage
 
+from asset_webp import write_asset_webp
 from boss_combat_crops import main as write_boss_combat_crops
 from boss_silhouettes import write_boss_silhouettes
 from e4_combat_art import combat_heroes, produce_boss_cutouts, repair_enemy_sprite
@@ -378,8 +379,11 @@ if __name__ == "__main__":
     only = parser.add_mutually_exclusive_group()
     only.add_argument("--gear", action="store_true", help="Rebuild only the two gear packs")
     only.add_argument("--ui", action="store_true", help="Rebuild only the menu artwork")
+    only.add_argument("--webp", action="store_true", help="Write E6 renditions from existing PNGs")
     args = parser.parse_args()
-    if args.gear:
+    if args.webp:
+        write_asset_webp(OUT)
+    elif args.gear:
         for name in ("weapons", "armors"):
             (OUT / name).mkdir(exist_ok=True, parents=True)
         gear()
@@ -393,6 +397,8 @@ if __name__ == "__main__":
         cards()
         gear()
         menu()
+    if not args.webp and not args.ui:
+        write_asset_webp(OUT)
     for folder in sorted(OUT.iterdir()):
         if (not args.gear and not args.ui
             or args.gear and folder.name in ("weapons", "armors")
